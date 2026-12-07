@@ -548,7 +548,58 @@ func (g *Gateway) roomRecipients(channelID string, skip *client) []*client {
 	return out
 }
 
+// sendEvent applies the room audience policy before any socket payload is queued.
+// The original event remains intact for the persistence queue and audit records.
 func (g *Gateway) sendEvent(recipients []*client, event Event) {
+	switch event.Type {
+	case EventTypeModeration, EventTypeReport, EventTypeAutoMod:
+		var privileged []*client
+		var public []*client
+		channelID := event.channelID()
+		var channel domain.Channel
+		var channelExists bool
+		if g.store != nil {
+			channel, channelExists = g.store.GetChannel(channelID)
+		}
+		for _, recipient := range recipients {
+			// Re-read current server-side roles for sensitive fan-out rather
+			// than trusting the identity snapshot from socket establishment.
+			if channelExists {
+				user, exists := g.store.GetUser(recipient.user.ID)
+				if exists && (user.ID == channel.OwnerID || user.HasRole("admin") || user.HasRole("moderator")) {
+					privileged = append(privileged, recipient)
+					continue
+				}
+			}
+			public = append(public, recipient)
+		}
+		g.sendRoomPayload(privileged, event)
+		if event.Type == EventTypeModeration && event.Moderation != nil {
+			// Explicitly allowlist fields. Future audit fields are private
+			// unless intentionally added to the public protocol.
+			m := event.Moderation
+			summary := Event{
+				Type:       EventTypeModeration,
+				OccurredAt: event.OccurredAt,
+				Moderation: &ModerationEvent{
+					Action:    m.Action,
+					ChannelID: m.ChannelID,
+					ActorID:   m.ActorID,
+					TargetID:  m.TargetID,
+					ExpiresAt: m.ExpiresAt,
+				},
+			}
+			g.sendRoomPayload(public, summary)
+		}
+	default:
+		g.sendRoomPayload(recipients, event)
+	}
+}
+
+func (g *Gateway) sendRoomPayload(recipients []*client, event Event) {
+	if len(recipients) == 0 {
+		return
+	}
 	payload, err := json.Marshal(outboundMessage{Type: "event", Event: &event})
 	if err != nil {
 		if g.logger != nil {
