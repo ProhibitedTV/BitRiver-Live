@@ -187,10 +187,31 @@ audit destination.
 
 ### Moderation, reports, and automod
 
-`moderation`, `report`, and `automod` event payloads retain their existing
-shape. Moderation actions still use the existing commands: `timeout`,
-`remove_timeout`, `ban`, and `unban`. Moderation events may include `reason`
-when the client supplied one.
+Moderation actions still use the existing commands: `timeout`,
+`remove_timeout`, `ban`, and `unban`. The server classifies every recipient
+of a sensitive broadcast using the current stored user and channel ownership.
+Channel owners, administrators and moderators are privileged; all other
+connections, including unrelated creators, are ordinary. Missing user or
+channel records never grant privileged access. Display badges and client
+role claims are not used for authorization.
+
+| Event / fields | Ordinary room subscriber | Privileged room subscriber | Persistence queue |
+| --- | --- | --- | --- |
+| Moderation action, channelId, actorId, targetId, expiresAt | Yes | Yes | Unchanged |
+| Moderation reason | Omitted | If provided | Unchanged |
+| Report (all fields, including reporter, reason, messageId, evidenceUrl) | No broadcast | Yes | Unchanged |
+| Automod (all fields, including filter ID/kind/pattern and blocked message) | No broadcast | Yes | Unchanged |
+
+A reporter still receives the direct `ack` containing their own submitted
+report; this is not a room broadcast. A blocked author receives the existing
+generic automod error, not the filter definition. Normal chat, presence
+and system events are unaffected.
+
+Existing clients retain the same event types and field names, but must
+tolerate omitted moderation reasons and absent report/automod broadcasts.
+Ordinary clients should display the moderation action and target without
+assuming private reasons are available. This transport policy does not
+change stored reports, moderation audit history or command permissions.
 
 ## Lightweight JS client
 
