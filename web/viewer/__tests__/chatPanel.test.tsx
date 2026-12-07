@@ -344,12 +344,11 @@ test("joins live chat over websocket and renders inbound events without waiting 
   expect(screen.getAllByText("A live hello")).toHaveLength(1);
 });
 
-test("renders moderation events as system rows", async () => {
+test("renders a public moderation summary without private fields or restricted rows", async () => {
   (global as any).WebSocket = MockChatWebSocket;
   fetchChatMock.mockResolvedValue([]);
 
   render(<ChatPanel channelId="chan-mod" roomId="room-1" />);
-
   await waitFor(() => expect(MockChatWebSocket.instances).toHaveLength(1));
   const socket = MockChatWebSocket.instances[0];
 
@@ -358,25 +357,118 @@ test("renders moderation events as system rows", async () => {
     socket.receive({
       type: "event",
       event: {
-        type: "automod",
+        type: "moderation",
         occurredAt: "2026-05-07T18:00:00Z",
-        targetId: "viewer-2",
-        reason: "link spam",
-        filter: {
-          name: "Blocked links",
-          action: "hold",
+        moderation: { action: "timeout", targetId: "viewer-2", expiresAt: "2026-05-07T18:05:00Z" },
+      },
+    });
+    // Legacy or unexpected payloads must not expose private details in the UI.
+    socket.receive({
+      type: "event",
+      event: {
+        type: "moderation",
+        occurredAt: "2026-05-07T18:01:00Z",
+        moderation: { action: "ban", targetId: "viewer-2", reason: "private ban reason" },
+      },
+    });
+    socket.receive({
+      type: "event",
+      event: {
+        type: "automod",
+        occurredAt: "2026-05-07T18:02:00Z",
+        automod: { userId: "viewer-2", filterKind: "word", filterPattern: "private pattern", message: "rejected text", action: "blocked" },
+      },
+    });
+    for (const type of ["event", "ack"]) {
+      socket.receive({
+        type,
+        event: {
+          type: "report",
+          occurredAt: "2026-05-07T18:03:00Z",
+          report: { reporterId: "viewer-1", targetId: "viewer-2", reason: "private report reason", status: "open" },
         },
+      });
+    }
+  });
+
+  const log = await screen.findByRole("log");
+  const timeout = within(log).getByText("Timeout").closest("li");
+  expect(timeout).toHaveClass("chat-system-row--moderation");
+  expect(timeout).toHaveTextContent("Target: viewer-2");
+  expect(timeout).toHaveTextContent("Expires:");
+  const ban = within(log).getByText("Ban").closest("li");
+  expect(ban).toHaveTextContent("Target: viewer-2");
+  expect(log).not.toHaveTextContent("private ban reason");
+  expect(log).not.toHaveTextContent("private pattern");
+  expect(log).not.toHaveTextContent("rejected text");
+  expect(log).not.toHaveTextContent("private report reason");
+  expect(within(log).queryByText("Automod")).not.toBeInTheDocument();
+  expect(within(log).queryByText("Report")).not.toBeInTheDocument();
+});
+
+test("renders operator moderation detail and removes it on permission loss", async () => {
+  (global as any).WebSocket = MockChatWebSocket;
+  const moderator = buildAuthUser({ roles: ["moderator"] });
+  mockUseAuth.mockReturnValue(signedInAuthState(moderator));
+  fetchChatMock.mockResolvedValue([]);
+
+  const { rerender } = render(<ChatPanel channelId="chan-mod" roomId="room-1" />);
+  await waitFor(() => expect(MockChatWebSocket.instances).toHaveLength(1));
+  const socket = MockChatWebSocket.instances[0];
+
+  await act(async () => {
+    socket.open();
+    socket.receive({
+      type: "event",
+      event: {
+        type: "moderation",
+        occurredAt: "2026-05-07T18:00:00Z",
+        moderation: { action: "ban", targetId: "viewer-2", reason: "private ban reason" },
+      },
+    });
+    socket.receive({
+      type: "event",
+      event: {
+        type: "automod",
+        occurredAt: "2026-05-07T18:01:00Z",
+        automod: { userId: "viewer-2", filterKind: "word", filterPattern: "private pattern", action: "blocked" },
+      },
+    });
+    socket.receive({
+      type: "event",
+      event: {
+        type: "report",
+        occurredAt: "2026-05-07T18:02:00Z",
+        report: { reporterId: "viewer-1", targetId: "viewer-2", reason: "private report reason", status: "open" },
+      },
+    });
+    socket.receive({
+      type: "event",
+      event: {
+        type: "system",
+        occurredAt: "2026-05-07T18:03:00Z",
+        system: { kind: "stream_live", message: "Stream went live." },
       },
     });
   });
 
   const log = await screen.findByRole("log");
-  const notice = within(log).getByText("Automod").closest("li");
-  expect(notice).toHaveClass("chat-system-row--moderation");
-  expect(notice).toHaveTextContent("Filter: Blocked links");
-  expect(notice).toHaveTextContent("Action: hold");
-  expect(notice).toHaveTextContent("Target: viewer-2");
-  expect(notice).toHaveTextContent("Reason: link spam");
+  expect(within(log).getByText("Ban").closest("li")).toHaveTextContent("Reason: private ban reason");
+  const automod = within(log).getByText("Automod").closest("li");
+  expect(automod).toHaveClass("chat-system-row--moderation");
+  expect(automod).toHaveTextContent("Filter kind: word");
+  expect(automod).toHaveTextContent("Filter: private pattern");
+  expect(automod).toHaveTextContent("Action: blocked");
+  expect(within(log).getByText("Report").closest("li")).toHaveTextContent("Reason: private report reason");
+
+  mockUseAuth.mockReturnValue(signedInAuthState({ ...moderator, roles: [] }));
+  rerender(<ChatPanel channelId="chan-mod" roomId="room-1" />);
+  await waitFor(() => {
+    expect(screen.getByRole("log")).not.toHaveTextContent("private ban reason");
+    expect(screen.getByRole("log")).not.toHaveTextContent("private pattern");
+    expect(screen.getByRole("log")).not.toHaveTextContent("private report reason");
+    expect(screen.getByRole("log")).toHaveTextContent("Stream went live.");
+  });
 });
 
 test("preserves scroll position and offers jump to latest for background messages", async () => {
