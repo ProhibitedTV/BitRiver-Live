@@ -7,6 +7,7 @@
   - Result: commits 4512b19e8995cd66d3041f14561d55d8d6bcc8c7 and 4dc0585b399eb6a4c85d444b323ff7ef0b5cd1b4 add current-store audience classification, explicit public moderation allowlist, and operator-only report/automod fan-out; the socket test checks five principals, all four moderation actions, report acknowledgement, private event omission before a sentinel, and unchanged queue payloads. Existing unauthorized-command test remains.
   - Focused Go execution is blocked: Go is installed but the repository is not mounted and git ls-remote fails DNS resolution; Docker is absent. Tests are committed but not executed.
 - [ ] Task 3 - Document the wire compatibility and verify focused Go and full repository checks before PR qualification.
+  - Protocol documentation committed in e89014e987946596448d657f3b9d7f197de333fc. Remaining: focused Go test, full verifier, viewer presentation checks and protected exact-head PR CI. No deployment or CI edits, no merge, issue remains open.
 
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
 
