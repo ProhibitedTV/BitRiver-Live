@@ -1,5 +1,13 @@
 # PLAN
 
+## Current scope - restore missing viewer optional lockfile entries (#1459) (2026-12-07)
+
+- Exact-head read-only diagnosis: runtime PR #1448 (ff40963bd174d043f38e7a62403aeedfbb7ff62a) fails npm ci in CI run 43793160615 with missing @emnapi/core and @emnapi/runtime 1.11.3. Both entries exist on main fbcaf9b359da0139d5685d9d7dc3ef0637b6850c; the retained wasm32 sharp and resolver dependency graph still references the relevant packages. Tooling PR #1445 and brace-expansion PR #1463 show the same error.
+- On an isolated branch based on #1448, restore only the two exact optional-package records from main, including integrity, resolution and dependency metadata. Preserve all other candidate lockfile entries and package.json. This is a targeted repair candidate, not a substitute for npm's lockfile regeneration or a proof of audit remediation.
+- Validate JSON, exact restored metadata and absence of unrelated semantic changes; require Node 24/npm 11 clean npm ci, lint, tests, build, npm audit --audit-level=high, native arm64 and full ./scripts/verify.sh before merge. No local checkout/network/Docker is available here; do not assert those commands passed.
+- Independent scan blocker: run 44240895325's Collect Compose images step fails to find the root .env, but its pipeline masks the failure. OME Trivy never ran. Workflow repair requires explicit approval under AGENTS.md; preserve severity and failure behavior, and do not claim an OS CVE result.
+- No deployment, workflow, security threshold, published artifact or real host changes. Keep #1459 open pending full evidence.
+
 ## Current scope - bind restored PostgreSQL trio to host recovery manifest (#1299) (2026-11-11)
 
 - Read-only finding: `build_restore_report` validates a recovered Postgres backup trio but discards the returned verified hashes and fingerprint, while `verify_backup_set` checks only the nested trio's filenames. A rechecksummed outer host manifest can therefore carry a different Postgres hash/fingerprint identity, yet a restored host report can claim `status: passed` and propagate the wrong binding into disaster-recovery evidence.
