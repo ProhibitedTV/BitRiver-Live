@@ -25,6 +25,7 @@ type ChatRoomNotice = {
   message: string;
   occurredAt: string;
   occurredAtTs: number;
+  privateFor?: string;
 };
 
 type ChatTranscriptEntry =
@@ -286,7 +287,10 @@ function formatNoticeEventType(type: string) {
     .join(" ");
 }
 
-function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomNotice | undefined {
+function chatNoticeFromGatewayEnvelope(
+  envelope: ChatGatewayEnvelope,
+  privateAudience?: string,
+): ChatRoomNotice | undefined {
   if (envelope.type === "error") {
     const now = new Date().toISOString();
     return {
@@ -311,6 +315,11 @@ function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomN
   const automod = event.automod;
   const system = event.system;
   const moderationTypes = new Set(["automod", "moderation", "timeout", "ban", "unban", "remove_timeout"]);
+  const restricted = eventType === "report" || eventType === "automod";
+  if (restricted && !privateAudience) {
+    return undefined;
+  }
+  const showPrivate = Boolean(privateAudience);
   const label =
     eventType === "automod"
       ? "Automod"
@@ -320,23 +329,26 @@ function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomN
           ? formatNoticeEventType(system.kind)
           : formatNoticeEventType(eventType);
   const targetId = event.targetId ?? moderation?.targetId ?? report?.targetId ?? system?.targetId ?? automod?.userId;
-  const reason = event.reason ?? moderation?.reason ?? report?.reason;
-  const filterAction = event.filter?.action ?? automod?.action;
+  const reason = showPrivate ? event.reason ?? moderation?.reason ?? report?.reason : undefined;
+  const filterAction = showPrivate ? event.filter?.action ?? automod?.action : undefined;
   const detailParts = [
     system?.message,
-    event.filter?.name ? `Filter: ${event.filter.name}` : undefined,
+    showPrivate && event.filter?.name ? `Filter: ${event.filter.name}` : undefined,
     filterAction ? `Action: ${filterAction}` : undefined,
-    automod?.filterKind ? `Filter kind: ${automod.filterKind}` : undefined,
-    automod?.filterPattern ? `Filter: ${automod.filterPattern}` : undefined,
+    showPrivate && automod?.filterKind ? `Filter kind: ${automod.filterKind}` : undefined,
+    showPrivate && automod?.filterPattern ? `Filter: ${automod.filterPattern}` : undefined,
     targetId ? `Target: ${targetId}` : undefined,
     reason ? `Reason: ${reason}` : undefined,
-    report?.status ? `Status: ${report.status}` : undefined,
+    showPrivate && report?.status ? `Status: ${report.status}` : undefined,
     moderation?.expiresAt ? `Expires: ${new Date(moderation.expiresAt).toLocaleString()}` : undefined,
   ].filter(Boolean);
 
   return {
     id: `${eventType}-${occurredAt}-${targetId ?? event.actorId ?? moderation?.actorId ?? report?.reporterId ?? detailParts.join("-")}`,
     tone: moderationTypes.has(eventType) ? "moderation" : "system",
+    privateFor: showPrivate && (restricted || reason || filterAction || event.filter?.name || automod?.filterKind || automod?.filterPattern || report?.status)
+      ? privateAudience
+      : undefined,
     label,
     message: detailParts.length > 0 ? detailParts.join(" - ") : `${label} event received.`,
     occurredAt,
@@ -381,6 +393,12 @@ export function ChatPanel({
   const [socketReady, setSocketReady] = useState(false);
   const [newMessagesWaiting, setNewMessagesWaiting] = useState(false);
   const canModerate = canModerateRoom(user, channelOwnerId);
+  const privateAudience = canModerate && user ? JSON.stringify([channelId, user.id]) : undefined;
+
+  // Defensive presentation only: the gateway is the authorization boundary.
+  useEffect(() => {
+    setNoticeEntries((prev) => prev.filter((notice) => !notice.privateFor || notice.privateFor === privateAudience));
+  }, [privateAudience]);
 
   const isUnauthorizedError = (err: unknown) => {
     if (!(err instanceof Error)) {
@@ -536,7 +554,7 @@ export function ChatPanel({
         setAuthRequired(false);
         return;
       }
-      const notice = chatNoticeFromGatewayEnvelope(envelope);
+      const notice = chatNoticeFromGatewayEnvelope(envelope, privateAudience);
       if (notice) {
         appendNotice(notice);
       }
@@ -576,7 +594,7 @@ export function ChatPanel({
         socket.close();
       }
     };
-  }, [channelId, user]);
+  }, [channelId, user, privateAudience]);
 
   const participantPreview = useMemo(() => {
     const participants = new Map<string, NonNullable<ChatMessage["user"]>>();
@@ -639,14 +657,16 @@ export function ChatPanel({
   const transcriptEntries = useMemo<ChatTranscriptEntry[]>(() => {
     const entries: ChatTranscriptEntry[] = [
       ...messageEntries.map((entry) => ({ type: "message" as const, entry })),
-      ...noticeEntries.map((notice) => ({ type: "notice" as const, notice })),
+      ...noticeEntries
+        .filter((notice) => !notice.privateFor || notice.privateFor === privateAudience)
+        .map((notice) => ({ type: "notice" as const, notice })),
     ];
     return entries.sort((left, right) => {
       const leftTime = left.type === "message" ? left.entry.sentAtTs : left.notice.occurredAtTs;
       const rightTime = right.type === "message" ? right.entry.sentAtTs : right.notice.occurredAtTs;
       return leftTime - rightTime;
     });
-  }, [messageEntries, noticeEntries]);
+  }, [messageEntries, noticeEntries, privateAudience]);
 
   useLayoutEffect(() => {
     const scrollElement = transcriptScrollRef.current;
