@@ -1,5 +1,12 @@
 # PLAN
 
+## Current scope - qualify viewer moderation presentation (#1383) (2026-12-07)
+
+- Read-only finding: ChatPanel currently renders legacy filter, report and reason fields regardless of the current role; its existing automod test uses a normal viewer. The backend branch already enforces the actual security boundary.
+- Add defensive presentation filtering: ordinary viewers see only public moderation fields and no report/automod rows even if an older backend delivers them. Privileged details remain scoped to the current channel and authenticated identity; remove private notices on permission/identity changes. Keep generic errors, message, system and presence behavior unchanged.
+- Update socket tests to exercise canonical server shapes, ordinary-viewer redaction, privileged detail, report ACK omission, and removal on role loss. Document that viewer filtering is not a transport authorization mechanism.
+- No changes to storage, commands, routes, deployment or CI. Run targeted Jest and lint/full verification if a checkout and Node 24/npm 11 are available; otherwise report unavailable checks and leave issue open.
+
 ## Current scope - enforce chat moderation broadcast audience (#1383) (2026-12-07)
 
 - Read-only finding: Gateway.sendEvent marshals one shared payload for all room connections, exposing moderation reasons, reports including evidence URLs, and automod filter patterns/rejected text. Preserve queue and audit payloads.
