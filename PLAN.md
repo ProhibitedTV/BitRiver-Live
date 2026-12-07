@@ -1,5 +1,13 @@
 # PLAN
 
+## Current scope - enforce chat moderation broadcast audience (#1383) (2026-12-07)
+
+- Read-only finding: Gateway.sendEvent marshals one shared payload for all room connections, exposing moderation reasons, reports including evidence URLs, and automod filter patterns/rejected text. Preserve queue and audit payloads.
+- Scope this branch to backend transport and protocol documentation. Public moderation events retain action, room, actor, target and expiry but omit reason. Report/automod broadcasts are operator-only; a report submitter retains the direct acknowledgement of their own report. Determine operator status from the current store user and channel owner, fail closed on missing records, never trust client claims or display badges. Resolve recipients outside the room lock; marshal at most one payload per audience.
+- Reuse existing command authorization and event shapes. Cover actual socket recipients (owner without admin, admin, moderator, ordinary viewer, unrelated creator), all four moderation actions, report and automod confidentiality, and a public sentinel message proving private events did not arrive. Keep existing unauthorized-command and persistence tests.
+- Run go test ./internal/chat -count=1 -timeout=120s and ./scripts/verify.sh where available. No local checkout/Docker access; do not claim tests passed. Require exact-head CI and review. Viewer-specific presentation tests and revocation of command authorization remain follow-ups; #1383 stays open.
+- No CI/workflow, deployment, schema, persistence or real host changes.
+
 ## Current scope - bind restored PostgreSQL trio to host recovery manifest (#1299) (2026-11-11)
 
 - Read-only finding: `build_restore_report` validates a recovered Postgres backup trio but discards the returned verified hashes and fingerprint, while `verify_backup_set` checks only the nested trio's filenames. A rechecksummed outer host manifest can therefore carry a different Postgres hash/fingerprint identity, yet a restored host report can claim `status: passed` and propagate the wrong binding into disaster-recovery evidence.
