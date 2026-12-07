@@ -106,6 +106,11 @@ Room events are visually and semantically separate from normal messages:
   summary. Private reasons remain limited to authorized viewers.
 - **Automod:** an authorized moderation notice. Filter internals and rejected
   message content are not disclosed to ordinary viewers.
+- **Reports:** privileged room notices only; a reporter's direct acknowledgement
+  is not a transcript row. The gateway enforces the audience before fan-out.
+  The viewer additionally redacts legacy moderation details for ordinary users
+  and removes private notices when the current account, channel or moderation
+  permission changes. This UI behavior is defense in depth, not authorization.
 - **Error/local status:** send failure, reconnect state, or local transcript
   clearing. Local state must not masquerade as a server event.
 
