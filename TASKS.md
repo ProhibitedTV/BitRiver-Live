@@ -1,5 +1,11 @@
 # TASKS
 
+## Scoped change: qualify viewer moderation presentation (#1383)
+
+- [x] Task 1 - Inspect existing viewer event rendering and test fixtures; document the defensive presentation scope.
+- [ ] Task 2 - Implement audience-aware presentation and private notice scoping; add public and privileged socket fixture tests.
+- [ ] Task 3 - Review documentation and run targeted viewer and full verification checks before PR qualification.
+
 ## Scoped change: enforce chat moderation broadcast audience (#1383)
 
 - [x] Task 1 - Inspect gateway, protocol and existing socket tests; document the shared-payload leak and audience scope in PLAN.
