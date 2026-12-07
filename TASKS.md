@@ -3,8 +3,10 @@
 ## Scoped change: qualify viewer moderation presentation (#1383)
 
 - [x] Task 1 - Inspect existing viewer event rendering and test fixtures; document the defensive presentation scope.
-- [ ] Task 2 - Implement audience-aware presentation and private notice scoping; add public and privileged socket fixture tests.
+- [x] Task 2 - Implement audience-aware presentation and private notice scoping; add public and privileged socket fixture tests.
+  - Result: commits e06574dbe49b1ba85dc08ff94fb351fcf841d28c and 84890090ae66f38b74ee30feacd4104f56c74aab implement and cover public summaries, legacy field redaction, operator-only rows, direct report ACK omission, and removal on permission loss. Source and fixture shapes reviewed against the Go protocol. Tests not executed.
 - [ ] Task 3 - Review documentation and run targeted viewer and full verification checks before PR qualification.
+  - Product documentation updated in 448886b24b46f14382077ae7b86a9f3f5bbd7c0f. Local probes confirmed GitHub DNS resolution fails, no checkout or Docker, and Node 22.16.0/npm 10.9.2 rather than the required Node 24/npm 11. Run targeted Jest, lint, Go chat tests and ./scripts/verify.sh on a qualified environment before opening a PR. No merge or deployment.
 
 ## Scoped change: enforce chat moderation broadcast audience (#1383)
 
