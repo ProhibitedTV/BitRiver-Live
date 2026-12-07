@@ -1,5 +1,12 @@
 # TASKS
 
+## Scoped change: repair runtime dependency lockfile (#1459)
+
+- [x] Task 1 - Audit failing dependency PR and source records.
+  - Result: exact-head CI reports two missing 1.11.3 @emnapi entries; main contains both. PLAN records isolated repair and validation boundaries.
+- [ ] Task 2 - Restore the exact two entries from main; verify parsed metadata equality and no unrelated lockfile changes.
+- [ ] Task 3 - Run clean Node 24/npm 11 install, lint, test, build, audit, arm64 and full verification; require exact-head CI and review before merge.
+
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
 
 - [x] Task 1 - Audit nested Postgres host manifest vs recovered evidence
