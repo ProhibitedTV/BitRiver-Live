@@ -3,7 +3,9 @@
 ## Scoped change: enforce chat moderation broadcast audience (#1383)
 
 - [x] Task 1 - Inspect gateway, protocol and existing socket tests; document the shared-payload leak and audience scope in PLAN.
-- [ ] Task 2 - Enforce server-side recipient policy and add socket regression coverage for public and privileged audiences, preserving audit payloads.
+- [x] Task 2 - Enforce server-side recipient policy and add socket regression coverage for public and privileged audiences, preserving audit payloads.
+  - Result: commits 4512b19e8995cd66d3041f14561d55d8d6bcc8c7 and 4dc0585b399eb6a4c85d444b323ff7ef0b5cd1b4 add current-store audience classification, explicit public moderation allowlist, and operator-only report/automod fan-out; the socket test checks five principals, all four moderation actions, report acknowledgement, private event omission before a sentinel, and unchanged queue payloads. Existing unauthorized-command test remains.
+  - Focused Go execution is blocked: Go is installed but the repository is not mounted and git ls-remote fails DNS resolution; Docker is absent. Tests are committed but not executed.
 - [ ] Task 3 - Document the wire compatibility and verify focused Go and full repository checks before PR qualification.
 
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
