@@ -145,6 +145,7 @@ test.describe("creator live setup", () => {
     });
 
     await page.goto(`/creator/live/${channelId}`);
+    const expectedViewerUrl = new URL(`/channels/${channelId}`, page.url()).href;
 
     await expect(page.getByRole("heading", { level: 2, name: /creator live setup studio/i })).toBeVisible();
     const studioNav = page.getByRole("navigation", { name: /creator live setup channel tools/i });
@@ -226,7 +227,7 @@ test.describe("creator live setup", () => {
     clipboardWrites = await page.evaluate(
       () => (window as typeof window & { __clipboardWrites: string[] }).__clipboardWrites
     );
-    expect(clipboardWrites).toContain(`http://127.0.0.1:3000/channels/${channelId}`);
+    expect(clipboardWrites).toContain(expectedViewerUrl);
 
     const playbackBeforeLive = playbackChecks;
     const sessionsBeforeLive = sessionChecks;
@@ -238,10 +239,10 @@ test.describe("creator live setup", () => {
       page.getByTestId("test-stream-status-card").getByText("Live", { exact: true })
     ).toBeVisible();
     await expect(page.getByText("Preview is live. Check video and audio, then share.")).toBeVisible();
-    await expect(page.getByLabel("Viewer link")).toHaveValue(`http://127.0.0.1:3000/channels/${channelId}`);
+    await expect(page.getByLabel("Viewer link")).toHaveValue(expectedViewerUrl);
     await expect(page.getByRole("link", { name: "Open viewer" })).toHaveAttribute(
       "href",
-      `http://127.0.0.1:3000/channels/${channelId}`
+      expectedViewerUrl
     );
   });
 });
