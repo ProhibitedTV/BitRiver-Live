@@ -144,6 +144,166 @@ func TestGatewayModerationFlow(t *testing.T) {
 	})
 }
 
+func TestGatewayModerationAudience(t *testing.T) {
+	store := newTestStorage(t)
+	owner := mustCreateUser(t, store, storage.CreateUserParams{DisplayName: "owner", Email: "owner@example.com"})
+	admin := mustCreateUser(t, store, storage.CreateUserParams{DisplayName: "admin", Email: "admin@example.com", Roles: []string{"admin"}})
+	mod := mustCreateUser(t, store, storage.CreateUserParams{DisplayName: "mod", Email: "mod@example.com", Roles: []string{"moderator"}})
+	viewer := mustCreateUser(t, store, storage.CreateUserParams{DisplayName: "viewer", Email: "viewer@example.com"})
+	creator := mustCreateUser(t, store, storage.CreateUserParams{DisplayName: "creator", Email: "creator@example.com", Roles: []string{"creator"}})
+	target := mustCreateUser(t, store, storage.CreateUserParams{DisplayName: "target", Email: "target@example.com"})
+	channel := mustCreateChannel(t, store, owner.ID, "Main")
+	if _, err := store.CreateChatFilter(channel.ID, domain.ChatFilterCreateParams{
+		Kind: "word", Pattern: "spoiler", Enabled: true,
+	}); err != nil {
+		t.Fatalf("CreateChatFilter: %v", err)
+	}
+
+	queue := chat.NewMemoryQueue(32)
+	sub := queue.Subscribe()
+	defer sub.Close()
+	gateway := chat.NewGateway(chat.GatewayConfig{Store: store, Queue: queue})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := store.GetUser(r.URL.Query().Get("user"))
+		if !ok {
+			http.Error(w, "unknown user", http.StatusUnauthorized)
+			return
+		}
+		gateway.HandleConnection(w, r, user)
+	}))
+	defer server.Close()
+	wsURL := strings.Replace(server.URL, "http", "ws", 1)
+	type participant struct {
+		user       domain.User
+		privileged bool
+		conn       *chat.Conn
+	}
+	participants := []participant{
+		{user: owner, privileged: true},
+		{user: admin, privileged: true},
+		{user: mod, privileged: true},
+		{user: viewer},
+		{user: creator},
+	}
+	for i := range participants {
+		p := &participants[i]
+		p.conn = mustDial(t, wsURL+"?user="+p.user.ID)
+		defer p.conn.Close()
+		sendJSON(t, p.conn, map[string]string{"type": "join", "channelId": channel.ID})
+		waitForType(t, p.conn, "ack")
+		waitForEventType(t, p.conn, "presence_snapshot")
+	}
+
+	ctx := context.Background()
+	expiry := time.Now().Add(time.Minute).UTC()
+	for _, action := range []chat.ModerationAction{
+		chat.ModerationActionTimeout, chat.ModerationActionRemoveTimeout,
+		chat.ModerationActionBan, chat.ModerationActionUnban,
+	} {
+		event := chat.ModerationEvent{
+			Action: action, ChannelID: channel.ID, ActorID: owner.ID,
+			TargetID: target.ID, Reason: "private moderation reason",
+		}
+		if action == chat.ModerationActionTimeout {
+			event.ExpiresAt = &expiry
+		}
+		if err := gateway.ApplyModeration(ctx, owner, event); err != nil {
+			t.Fatalf("ApplyModeration(%s): %v", action, err)
+		}
+		for _, p := range participants {
+			m := eventSection(t, waitForEventType(t, p.conn, "moderation"), "moderation")
+			if m["action"] != string(action) || m["channelId"] != channel.ID ||
+				m["targetId"] != target.ID || m["actorId"] != owner.ID {
+				t.Fatalf("%s: missing public moderation fields: %#v", p.user.DisplayName, m)
+			}
+			if action == chat.ModerationActionTimeout && m["expiresAt"] == nil {
+				t.Fatal("timeout summary lost expiry")
+			}
+			if p.privileged {
+				if m["reason"] != event.Reason {
+					t.Fatalf("%s: missing privileged reason", p.user.DisplayName)
+				}
+			} else if _, exists := m["reason"]; exists {
+				t.Fatalf("%s: received private moderation reason", p.user.DisplayName)
+			}
+		}
+		select {
+		case saved := <-sub.Events():
+			if saved.Moderation == nil || saved.Moderation.Reason != event.Reason {
+				t.Fatal("audience filtering changed persisted moderation payload")
+			}
+		case <-time.After(time.Second):
+			t.Fatal("missing moderation queue event")
+		}
+	}
+
+	// The submitter may receive their own report acknowledgement, but no
+	// ordinary subscriber (including the reporter) receives a report broadcast.
+	reporterConn := participants[3].conn
+	sendJSON(t, reporterConn, map[string]string{
+		"type": "report", "channelId": channel.ID, "targetId": target.ID,
+		"reason": "private report reason", "messageId": "reported-message",
+		"evidenceUrl": "https://example.com/private-evidence",
+	})
+	ack := readJSON(t, reporterConn)
+	if ack["type"] != "ack" {
+		t.Fatalf("expected direct report acknowledgement, got %#v", ack)
+	}
+	reportAck := eventSection(t, sectionMap(t, ack, "event"), "report")
+	if reportAck["reason"] != "private report reason" {
+		t.Fatal("report acknowledgement lost submitter's own reason")
+	}
+	if _, err := gateway.CreateMessage(ctx, viewer, channel.ID, "blocked spoiler text"); err == nil {
+		t.Fatal("expected automod rejection")
+	}
+	if _, err := gateway.CreateMessage(ctx, owner, channel.ID, "public sentinel"); err != nil {
+		t.Fatalf("CreateMessage: %v", err)
+	}
+
+	for _, p := range participants {
+		if p.privileged {
+			report := eventSection(t, waitForEventType(t, p.conn, "report"), "report")
+			if report["reason"] != "private report reason" ||
+				report["evidenceUrl"] != "https://example.com/private-evidence" ||
+				report["messageId"] != "reported-message" {
+				t.Fatalf("%s: incomplete authorized report: %#v", p.user.DisplayName, report)
+			}
+			auto := eventSection(t, waitForEventType(t, p.conn, "automod"), "automod")
+			if auto["filterPattern"] != "spoiler" || auto["message"] != "blocked spoiler text" {
+				t.Fatalf("%s: incomplete authorized automod: %#v", p.user.DisplayName, auto)
+			}
+		}
+		// Read directly, not via a helper that skips unexpected envelopes.
+		// The public sentinel is queued after the private events, making
+		// absence of those events deterministic without sleeps.
+		envelope := readJSON(t, p.conn)
+		if envelope["type"] != "event" {
+			t.Fatalf("%s: expected public event, got %#v", p.user.DisplayName, envelope)
+		}
+		event := sectionMap(t, envelope, "event")
+		if event["type"] != "message" ||
+			eventSection(t, event, "message")["content"] != "public sentinel" {
+			t.Fatalf("%s: received unexpected event before sentinel: %#v", p.user.DisplayName, event)
+		}
+	}
+	select {
+	case saved := <-sub.Events():
+		if saved.Report == nil || saved.Report.EvidenceURL != "https://example.com/private-evidence" {
+			t.Fatal("report audit payload was lost")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missing report queue event")
+	}
+	select {
+	case saved := <-sub.Events():
+		if saved.AutoMod == nil || saved.AutoMod.FilterPattern != "spoiler" || saved.AutoMod.Message != "blocked spoiler text" {
+			t.Fatal("automod audit payload was lost")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("missing automod queue event")
+	}
+}
+
 func TestGatewayRejectsUnauthorizedModeration(t *testing.T) {
 	store := newTestStorage(t)
 	owner := mustCreateUser(t, store, storage.CreateUserParams{DisplayName: "owner", Email: "owner@example.com", Roles: []string{"admin"}})
