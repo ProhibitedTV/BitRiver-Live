@@ -1,5 +1,11 @@
 # TASKS
 
+## Scoped change: enforce chat moderation broadcast audience (#1383)
+
+- [x] Task 1 - Inspect gateway, protocol and existing socket tests; document the shared-payload leak and audience scope in PLAN.
+- [ ] Task 2 - Enforce server-side recipient policy and add socket regression coverage for public and privileged audiences, preserving audit payloads.
+- [ ] Task 3 - Document the wire compatibility and verify focused Go and full repository checks before PR qualification.
+
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
 
 - [x] Task 1 - Audit nested Postgres host manifest vs recovered evidence
