@@ -4,7 +4,8 @@
 
 - [x] Task 1 - Audit failing dependency PR and source records.
   - Result: exact-head CI reports two missing 1.11.3 @emnapi entries; main contains both. PLAN records isolated repair and validation boundaries.
-- [ ] Task 2 - Restore the exact two entries from main; verify parsed metadata equality and no unrelated lockfile changes.
+- [x] Task 2 - Restore the exact two entries from main; verify parsed metadata equality and no unrelated lockfile changes.
+  - Result: commit 32a8e18b56432efbbe4a12553c0817eb87ed3935 restores the two verbatim optional package records. JSON parsing succeeded, both restored records match main exactly (including integrity), and removing those two records yields a parsed object identical to the original PR lockfile. No runtime install or audit pass is claimed.
 - [ ] Task 3 - Run clean Node 24/npm 11 install, lint, test, build, audit, arm64 and full verification; require exact-head CI and review before merge.
 
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
