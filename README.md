@@ -1,5 +1,9 @@
 # BitRiver Live
 
+[English](README.md) · [Español](docs/i18n/es.md) · [Français](docs/i18n/fr.md) · [Deutsch](docs/i18n/de.md) · [Português (Brasil)](docs/i18n/pt-BR.md) · [日本語](docs/i18n/ja.md) · [简体中文](docs/i18n/zh-CN.md)
+
+[Documentation languages and translation scope](docs/i18n/README.md)
+
 [![CI](https://github.com/ProhibitedTV/BitRiver-Live/actions/workflows/ci.yml/badge.svg)](https://github.com/ProhibitedTV/BitRiver-Live/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ProhibitedTV/BitRiver-Live?include_prereleases&sort=semver)](https://github.com/ProhibitedTV/BitRiver-Live/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -39,6 +43,8 @@ capture, not concept art._
   a boot-managed Ubuntu Compose lifecycle.
 
 ![BitRiver Live live directory](docs/assets/screenshots/live-directory.png)
+
+[Refresh these product captures](docs/assets/screenshots/README.md) using a disposable demo stack.
 
 ## Choose your path
 
