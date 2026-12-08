@@ -1,5 +1,12 @@
 # TASKS
 
+## Scoped change: localized onboarding and product captures
+
+- [x] Audit English onboarding, screenshot assets, viewer routes and existing PRs; plan first. Result: two existing genuine captures, no localization or capture utility; #1432 handles release identity separately.
+- [ ] Add translated first-run guides and navigation with canonical commands and clear English source-of-truth boundary. Check paths and command parity.
+- [ ] Add read-only local demo browser capture helper; check syntax and exercise against a disposable real stack when available. Do not replace old images without visual and privacy review.
+- [ ] Run repository verification and documentation checks; record blocked checks and leave unverified work unmerged.
+
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
 
 - [x] Task 1 - Audit nested Postgres host manifest vs recovered evidence
