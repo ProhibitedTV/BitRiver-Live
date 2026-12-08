@@ -4,8 +4,8 @@
 
 - [x] Audit English onboarding, screenshot assets, viewer routes and existing PRs; plan first. Result: two existing genuine captures, no localization or capture utility; #1432 handles release identity separately.
 - [x] Add six translated first-run guides (es, fr, de, pt-BR, ja, zh-CN) and README navigation with canonical commands and clear English source-of-truth boundary. Result: generated code blocks match across all six guides and canonical linked targets exist in the pinned repository tree. Native-speaker review and full Markdown checker remain pending.
-- [ ] Add read-only local demo browser capture helper; check syntax and exercise against a disposable real stack when available. Do not replace old images without visual and privacy review.
-- [ ] Run repository verification and documentation checks; record blocked checks and leave unverified work unmerged.
+- [x] Implement local demo browser capture helper and runbook; fresh anonymous contexts, same-origin local request restriction, exact demo title readiness check, four desktop/mobile captures, manifest and review-only temporary output. Syntax, browser execution and manual image review remain pending; existing captures unchanged.
+- [ ] Run repository verification and documentation checks; checkout cannot be cloned in this environment (DNS unavailable), Docker is absent and a real demo stack is not running. No browser capture, full verifier or required CI pass claimed. Leave branch unmerged.
 
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
 

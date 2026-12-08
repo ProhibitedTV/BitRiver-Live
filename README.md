@@ -44,6 +44,8 @@ capture, not concept art._
 
 ![BitRiver Live live directory](docs/assets/screenshots/live-directory.png)
 
+[Refresh these product captures](docs/assets/screenshots/README.md) using a disposable demo stack.
+
 ## Choose your path
 
 | Goal | Supported entry point | What has been proved |
