@@ -1,5 +1,12 @@
 # PLAN
 
+## Current scope - localized onboarding and repeatable product captures (2026-12-08)
+
+- Main has English onboarding and two existing real viewer images; no translated guides or dedicated capture command. Release onboarding PR #1432 is open, so avoid changing candidate identity or evidence claims.
+- Add localized first-run guides with canonical commands, support boundary and links to English release/security/runbooks. Use the English guides as authoritative; do not imply translated UI or stable release.
+- Add an opt-in, read-only Playwright capture utility for a disposable local Compose viewer, with fresh anonymous contexts, explicit demo confirmation, local URLs only, desktop/mobile output and a source revision manifest. Review images manually before replacing tracked screenshots; no credential-bearing routes or production data.
+- Validate link targets, syntax and required documentation/verify commands where possible. Local checkout/network and Docker are unavailable here; no real capture or full gate claimed. Keep existing images until actual reviewed captures exist. No Compose, release, CI or runtime changes.
+
 ## Current scope - bind restored PostgreSQL trio to host recovery manifest (#1299) (2026-11-11)
 
 - Read-only finding: `build_restore_report` validates a recovered Postgres backup trio but discards the returned verified hashes and fingerprint, while `verify_backup_set` checks only the nested trio's filenames. A rechecksummed outer host manifest can therefore carry a different Postgres hash/fingerprint identity, yet a restored host report can claim `status: passed` and propagate the wrong binding into disaster-recovery evidence.
