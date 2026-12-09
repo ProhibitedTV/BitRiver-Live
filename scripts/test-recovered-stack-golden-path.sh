@@ -62,7 +62,7 @@ if [[ -z $artifact_dir ]]; then
 fi
 mkdir -p "$artifact_dir"
 artifact_dir="$(cd "$artifact_dir" && pwd -P)"
-if find "$artifact_dir" -mindepth 1 -print -quit | grep -q .; then
+if find "$artifact_dir" -mindepth 1 -print -quit | grep . >/dev/null; then
   echo "artifact directory must be empty: $artifact_dir" >&2
   exit 2
 fi
@@ -224,7 +224,7 @@ for container_name in \
   bitriver-srs-controller bitriver-srs bitriver-srs-api bitriver-srs-config \
   bitriver-ome-health-token-check bitriver-ome bitriver-transcoder \
   bitriver-transcoder-public; do
-  if docker ps -aq --filter "name=^/${container_name}$" | grep -q .; then
+  if docker ps -aq --filter "name=^/${container_name}$" | grep . >/dev/null; then
     fail "refusing to collide with existing container $container_name"
   fi
 done
