@@ -211,7 +211,7 @@ fi
 cmp "$tmp_root/bitriver.env.with-duplicate" "$config_root/bitriver.env"
 grep -v '^[[:space:]]*BITRIVER_HOST_GID[[:space:]]*=[[:space:]]*99999$' "$config_root/bitriver.env" >"$tmp_root/bitriver.env.repaired"
 mv "$tmp_root/bitriver.env.repaired" "$config_root/bitriver.env"
-if find "$config_root" -maxdepth 1 -name '.bitriver.env.*' -print -quit | grep -q .; then
+if find "$config_root" -maxdepth 1 -name '.bitriver.env.*' -print -quit | grep . >/dev/null; then
   echo "installer left a temporary environment file behind" >&2
   exit 1
 fi
