@@ -53,7 +53,7 @@ latest_backup() {
 validate_database_name() {
   local name="$1"
   local label="$2"
-  if ! printf '%s\n' "$name" | grep -Eq '^[a-z_][a-z0-9_]{0,62}$'; then
+  if ! printf '%s\n' "$name" | grep -E '^[a-z_][a-z0-9_]{0,62}$' >/dev/null; then
     echo "error: $label must match ^[a-z_][a-z0-9_]{0,62}$" >&2
     exit 1
   fi
@@ -62,12 +62,12 @@ validate_database_name() {
 validate_expected_identity() {
   if [ -n "$EXPECTED_RELEASE" ] &&
      ! printf '%s\n' "$EXPECTED_RELEASE" |
-       grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
+       grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$' >/dev/null; then
     echo "error: BITRIVER_RESTORE_EXPECT_RELEASE must be an exact v-prefixed release" >&2
     exit 1
   fi
   if [ -n "$EXPECTED_SCHEMA_FINGERPRINT" ] &&
-     ! printf '%s\n' "$EXPECTED_SCHEMA_FINGERPRINT" | grep -Eq '^[0-9a-f]{64}$'; then
+     ! printf '%s\n' "$EXPECTED_SCHEMA_FINGERPRINT" | grep -E '^[0-9a-f]{64}$' >/dev/null; then
     echo "error: BITRIVER_RESTORE_EXPECT_SCHEMA_FINGERPRINT must be 64 lowercase hex characters" >&2
     exit 1
   fi
@@ -136,8 +136,9 @@ validate_checksum_set() {
 
   while IFS= read -r line || [ -n "$line" ]; do
     line_count=$((line_count + 1))
+    # Consume the full pipe before checking its status.
     if ! printf '%s\n' "$line" |
-      grep -Eq '^[0-9a-f]{64}  [^/[:space:]]+$'; then
+      grep -E '^[0-9a-f]{64}  [^/[:space:]]+$' >/dev/null; then
       echo "error: invalid checksum entry in $checksum_file" >&2
       exit 1
     fi
@@ -254,18 +255,18 @@ FROM manifest;")"
     echo "error: backup manifest checksum asset identity is invalid" >&2
     exit 1
   fi
-  if ! printf '%s\n' "$manifest_schema_fingerprint" | grep -Eq '^[0-9a-f]{64}$'; then
+  if ! printf '%s\n' "$manifest_schema_fingerprint" | grep -E '^[0-9a-f]{64}$' >/dev/null; then
     echo "error: backup manifest migration fingerprint is invalid" >&2
     exit 1
   fi
   if [ "$source_release" != "unknown" ] &&
      ! printf '%s\n' "$source_release" |
-       grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
+       grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$' >/dev/null; then
     echo "error: backup manifest source release is invalid" >&2
     exit 1
   fi
   if [ "$source_commit" != "unknown" ] &&
-     ! printf '%s\n' "$source_commit" | grep -Eq '^[0-9a-f]{40}$'; then
+     ! printf '%s\n' "$source_commit" | grep -E '^[0-9a-f]{40}$' >/dev/null; then
     echo "error: backup manifest source commit is invalid" >&2
     exit 1
   fi

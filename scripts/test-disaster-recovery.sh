@@ -82,7 +82,7 @@ if [[ -n $prepared_environment || -n $input_postgres_backup || -n $input_sentine
     echo "prepared recovery inputs are missing" >&2
     exit 2
   }
-  if find "$export_recovered_root" -mindepth 1 -print -quit | grep -q .; then
+  if find "$export_recovered_root" -mindepth 1 -print -quit | grep . >/dev/null; then
     echo "exported recovered-root directory must be empty" >&2
     exit 2
   fi
