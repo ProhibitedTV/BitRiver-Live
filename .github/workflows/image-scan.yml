@@ -82,7 +82,9 @@ jobs:
 
       - name: Collect Compose images
         run: |
-          docker compose --env-file .ci.env -f deploy/docker-compose.yml config --images | sort -u > /tmp/compose-images.txt
+          set -euo pipefail
+          # Image names do not depend on the services' runtime env files.
+          docker compose --env-file .ci.env -f deploy/docker-compose.yml config --no-env-resolution --images | sort -u > /tmp/compose-images.txt
           cat /tmp/compose-images.txt
 
       - name: Install Trivy
