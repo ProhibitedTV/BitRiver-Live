@@ -1,5 +1,95 @@
 # TASKS
 
+## Scoped change - source release qualification (#1459, 2026-12-18)
+
+- [x] 1. Establish the current source baseline. Record npm audit, real
+  Compose inventory, available runtime and isolation checks.
+  npm 11.6.2 on Node 24.13.0 reported 29 findings (2 critical, 2 high,
+  25 moderate). Next, cross-spawn, ws and zod exceed the gate. The pending
+  runtime-only repair omits tooling and leaves the tested Next pin stale.
+  Compose 5.7.1 exited 1 with the workflow's .ci.env alone and returned
+  11 distinct images with a disposable root copy, including one ome-config.
+  Removed both fixtures. Docker 29.9.3 has no conflicting BitRiver containers.
+- [x] 2. Repair reproducible viewer dependency blockers. Require clean npm ci,
+  fresh audit, lint, Jest, production build and browser qualification on the
+  same lockfile. Correct the reproduced fixed-origin assertion in creator
+  setup and recheck the clipboard, field and link on both origins.
+  Clean installs on Windows and Node 24 Alpine, production and full npm
+  audits (zero findings), strict lint, 231 Jest tests and four snapshots,
+  both production builds and the Go viewer/lock guards passed. Coverage
+  discovery matched 53 files in both sync and async modes. Windows npm ls
+  labels three locked optional WASM dependencies extraneous, exit 0.
+  The final lock passed 67 browser cases with three desktop skips and one
+  hard-coded port failure. The corrected creator test passes on 3128 and
+  3000. Full rerun on port 3000 passed all 68 applicable cases with three
+  mobile-only assertions skipped on desktop. Chromium fetched the Linux creator
+  page and 11 static assets successfully. Trivy reported zero critical
+  findings in that viewer image. All 92 public docs passed link checking.
+- [x] 3. Approved image-scan fix. Correct image collection and test valid,
+  missing and failed inventories without relaxing any scan.
+  Ran the workflow's own setup and collection commands on Compose 5.7.1.
+  Config validation and all 11 distinct images passed. Six Bash regression
+  cases passed via Go, including a failed producer emitting complete output,
+  empty output, missing viewer or OME, deduplication and existing env refusal.
+  Related scan tests and check-ci-contract.sh passed. No hosted run claimed.
+- [x] 4. Run full verification and isolated product qualification where safe.
+  Document release evidence, outstanding acceptance and final diff checks.
+  Updated the former /tmp assertion to require all three scans to use the
+  runner inventory. Full verify --viewer passed with 33 tested Go packages,
+  migrations, Compose boot, lint and Jest. Linux installer and production
+  digests skipped in this Windows source run. Trivy passed on all five local
+  image IDs and OME OS packages. Two scanner-approved product runs passed all
+  eight stages. Edge failed separately on video metadata. The Go policy on
+  1.26.5 also failed (28 distinct advisories across nine scans). Stable hold.
+  Stack cleanup restored generated OME, removed test env and diff check passed.
+- [x] 5. Reproduce and repair the viewer-only MediaSource denial.
+  Check browser policy enforcement and ensure API and custom policies retain
+  their original restrictions. Run server tests and document proxy settings.
+  Edge raised a media-src violation for blob and video error 4 with the
+  original header. The isolated comparison opened MediaSource with blob
+  in media-src. Both new Go checks failed before the fix. All server tests,
+  92-file link check and whitespace check pass after it. No blob permission
+  was added to scripts, workers, connections, API or operator overrides.
+- [x] 6. Check refresh continuity and recovery with component and browser tests.
+  An identical stream must stay attached across real channel polling, while
+  a changed source and explicit retry must initialize a working player.
+  Two new Jest tests and a Chromium channel test failed before the fix.
+  The 30-second refresh replaced the active blob URL and retry failed to
+  reattach. The player now tracks the media fields independently of the
+  response object and honors explicit retries. All 12 player tests, changed
+  file lint and the Chromium refresh check passed on the rebuilt viewer.
+- [x] 7. Repeat full verification, scans and live browser measurements on
+  the corrected build. Record finished and outstanding release checks.
+  Forced viewer verifier with the Docker product gate passed including
+  all eight stages, 233 Jest tests and four snapshots. Two-worker WebKit
+  timed out once. CI-style single-worker Playwright passed 69 with three
+  mobile-only desktop skips. Edge decoded 55 additional 1080p frames in
+  3.59s. All five local images and the strict OME check passed Trivy.
+  An img-src violation led to the public response review below.
+- [x] 8. Omit the private ingest origin from public playback, verify with
+  real guest and authenticated handler tests, and document operator actions.
+  Guest and authenticated contract cases failed before the fix. The public
+  response type now omits the origin by construction. The full API suite
+  passed with private fixture origin retained, public URL and rendition
+  intact. Formatting, whitespace and all public documentation links pass.
+- [x] 9. Requalify the resulting build, check public playback privacy,
+  verify cleanup and record the final release decision.
+  Final `BITRIVER_TEST_GOLDEN_PATH=1 BITRIVER_GOLDEN_PATH_CLIENT=docker ./scripts/verify.sh --viewer`
+  passed on Windows with Docker Desktop. All eight real product stages
+  passed in 31.961s, including H.264 1080p OME/transcoder and VOD decode,
+  persisted chat and timeout, offline transition and aggregate readiness.
+  Edge measured 55 more 1080p frames in 3.57s. No private playback fields,
+  playlist errors or browser policy violations observed. Five image IDs
+  matched Trivy reports. Test containers, networks, volumes and env files
+  are gone. Generated deployment files match main. Secret-scanned local
+  evidence is under `.artifacts/qualified-evidence/` in this worktree.
+  **Hold release.** The pinned Go 1.26.5 policy still fails with 333
+  repeated findings (28 advisories). A separate Go 1.26.12 comparison
+  passed all nine scans with zero findings. Shared pin changes require
+  approval. Hosted CI, a patched immutable candidate, Linux installation,
+  production digest checks and all eight candidate-bound external gates
+  remain outstanding. No operator deployment or publication performed.
+
 ## Scoped change: require exact PostgreSQL identity in restored host reports (#1299)
 
 - [x] Task 1 - Audit nested Postgres host manifest vs recovered evidence

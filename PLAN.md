@@ -1,5 +1,57 @@
 # PLAN
 
+## Follow-up - keep ingest credentials out of public playback
+
+- An image policy violation during successful Edge playback prompted a
+  response review. SRS creates a private pull URL containing the stream key.
+  The public playback handler copies this URL into an optional field which
+  the viewer treats as a poster. Keep that internal URL on the control plane.
+- Remove the optional origin from public playback only. Preserve owner
+  session telemetry, public LL-HLS and rendition URLs, and the ingest contract.
+  Exercise guest and signed-in responses over HTTP against private fixtures.
+  Verify omission again on the isolated product run without logging secrets.
+- Document upgrade and rotation guidance. Recheck the server and media gates,
+  image identities, browser delivery, credentials scan and teardown.
+
+## Follow-up - genuine browser playback through the API proxy
+
+- Two real 1080p golden-path passes decoded both media paths while Edge
+  received playlists but failed to load video metadata (media error 4).
+  The proxy's viewer CSP omits the local blob URL used by hls.js. Reproduce
+  the browser decision, then permit only the necessary viewer media source.
+  Preserve connect, script, non-viewer, framing and explicit operator policy.
+- Channel pages poll every 30 seconds. Player effects depend on the entire
+  playback object. Test whether identical source data restarts playback.
+  Keep a stable source attached across metadata refreshes, with fresh
+  attachment on a changed session, URL, protocol, latency or explicit retry.
+- Exercise default and custom proxy headers, player lifecycle and a browser
+  refresh with changing metadata. Repeat full verification, image scans,
+  and the unmodified product gate with real browser frame measurement.
+  Do not lower verification requirements or change Compose or env contracts.
+
+## Current scope - qualify single-host release source (#1459, 2026-12-18)
+
+- Work from protected main `fbcaf9b3` in a clean, isolated worktree. Preserve
+  operator files, existing services, data, and the release/deployment contract.
+  GitHub lists RC23 as a prerelease. It predates main and this work.
+- Reproduce viewer audit and Compose image inventory outcomes before edits.
+  Compare the existing viewer repair (`791bbfbb`) with npm 11 resolution,
+  keeping only necessary, compatible, exact pins and an installable lock.
+  Check both runtime and development dependencies. Avoid force upgrades,
+  severity exceptions and changes to the shipped Compose or OME contract.
+- Validate clean install, audit, lint, Jest, production build, browser flows,
+  Go tests and the repository verifier. Approval covers the image-scan job's
+  missing disposable env and masked collection errors, preserving all scans.
+  Confirm inventory against real Compose and exercise failure cases.
+- Browser qualification exposed three fixed port-3000 expectations for a
+  valid share URL on an alternate Playwright origin. Derive the exact URL
+  from the configured base URL and fixture channel, then test both ports.
+  Leave copy, link and live-transition checks intact.
+- Check available disk and fixed container names before disposable smoke or
+  1080p product tests. Keep credentials and raw logs out of tracked evidence.
+  Separate browser fixtures, source-stack proof, exact package tests and
+  external gates. No publication, stable promotion or live host changes.
+
 ## Current scope - bind restored PostgreSQL trio to host recovery manifest (#1299) (2026-11-11)
 
 - Read-only finding: `build_restore_report` validates a recovered Postgres backup trio but discards the returned verified hashes and fingerprint, while `verify_backup_set` checks only the nested trio's filenames. A rechecksummed outer host manifest can therefore carry a different Postgres hash/fingerprint identity, yet a restored host report can claim `status: passed` and propagate the wrong binding into disaster-recovery evidence.
