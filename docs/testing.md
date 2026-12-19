@@ -419,6 +419,14 @@ scanner implementation. It keeps **CRITICAL** gating enabled for first-party ima
 (`ghcr.io/prohibitedtv/*` and local `bitriver-live/*` builds) and runs a
 separate informational scan for pinned third-party images.
 
+The scan job uses a disposable checkout. Its synthetic `.ci.env` supplies
+interpolation values and a matching root `.env` supplies service env files.
+Preparation refuses to overwrite existing files. A Compose error or a
+missing first-party image stops collection before Trivy runs. All scans read
+the same deduplicated inventory in the runner's temporary directory. The
+OME config image must occur exactly once and pass an additional OS package
+scan at every severity. Treat collection errors as incomplete scans.
+
 When a third-party base image ships an unavoidable finding (for example, a
 distro package marked `will_not_fix`), add a tightly scoped exception under
 [`.trivyignore/`](../.trivyignore/) using these rules:

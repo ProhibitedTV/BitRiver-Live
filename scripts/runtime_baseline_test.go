@@ -103,7 +103,8 @@ func TestImageScansUseTheComposeOMEConfigImage(t *testing.T) {
 	for _, required := range []string{
 		"BITRIVER_OME_CONFIG_IMAGE_TAG=ci",
 		"mapfile -t ome_config_images",
-		"grep -E '^ghcr\\.io/prohibitedtv/bitriver-ome-config:' /tmp/compose-images.txt",
+		`inventory="$RUNNER_TEMP/compose-images.txt"`,
+		`grep -E '^ghcr\.io/prohibitedtv/bitriver-ome-config:' "$RUNNER_TEMP/compose-images.txt"`,
 		"((${#ome_config_images[@]} != 1))",
 		`"${ome_config_images[0]}"`,
 	} {
@@ -112,6 +113,9 @@ func TestImageScansUseTheComposeOMEConfigImage(t *testing.T) {
 		}
 	}
 
+	if strings.Count(workflow, `done < "$RUNNER_TEMP/compose-images.txt"`) != 2 {
+		t.Fatal("first-party and third-party scans must read the same Compose inventory")
+	}
 	ci := readRepoFile(t, repoRoot, filepath.Join(".github", "workflows", "ci.yml"))
 	if !strings.Contains(ci, "uses: ./.github/workflows/image-scan.yml") {
 		t.Fatal("CI must reuse the single image-scan workflow")
@@ -227,7 +231,7 @@ func TestViewerRuntimeBaselineIsAligned(t *testing.T) {
 		`"node": ">=24 <25"`,
 		`"npm": ">=11 <12"`,
 		`"hls.js": "1.7.3"`,
-		`"next": "16.3.8"`,
+		`"next": "16.5.3"`,
 		`"ovenplayer": "0.10.54"`,
 		`"react": "19.3.0"`,
 		`"react-dom": "19.3.0"`,
@@ -237,13 +241,13 @@ func TestViewerRuntimeBaselineIsAligned(t *testing.T) {
 		`"@types/react": "19.3.0"`,
 		`"@types/react-dom": "19.3.0"`,
 		`"eslint": "9.39.5"`,
-		`"eslint-config-next": "16.3.8"`,
+		`"eslint-config-next": "16.5.3"`,
 		`"jest": "30.5.2"`,
 		`"jest-environment-jsdom": "30.5.2"`,
 		`"ts-jest": "29.4.14"`,
 		`"typescript": "6.0.3"`,
 		`"postcss": "8.5.28"`,
-		`"sharp": "0.35.5"`,
+		`"sharp": "0.35.6"`,
 		`"source-map-js": "1.2.2"`,
 		`"@parcel/watcher": false`,
 		`"unrs-resolver": false`,
