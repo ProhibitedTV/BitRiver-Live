@@ -290,6 +290,15 @@ func NewServerRuntime(in ServerRuntimeInput) (*ServerRuntime, error) {
 	useCases := service.NewStoreUseCases(store)
 	handler := NewHandler(HandlerConfig{Sessions: sessions, MFAChallenges: mfaChallenges, AllowSelfSignup: in.AllowSelfSignup, ChatGateway: gateway, Setup: in.SetupManager, DefaultRenditions: ladderProfileNames(in.IngestConfig.LadderProfiles), SRSHookToken: in.IngestConfig.SRSToken, TrustForwardedHeaders: in.UploadsTrustForwarded, UploadMediaBaseURL: in.UploadMediaBaseURL, UploadMaxBytes: in.UploadMaxBytes, UploadSourceStorage: objectCfg, ChatQueue: chatQueuePinger, AuthUsersService: useCases, ChannelsService: useCases, UploadsService: useCases, RecordingsService: useCases, ChatModerationService: useCases, LegalService: service.NewLegalService(store), StreamsService: useCases, ProfilesService: useCases, AnalyticsService: useCases, SystemService: useCases, MonetizationService: useCases, PaymentService: service.NewPaymentService(store, in.Logger)})
 
+	rateCfg := server.RateLimitConfig{GlobalRPS: in.GlobalRPS, GlobalBurst: in.GlobalBurst, LoginLimit: in.LoginLimit, LoginWindow: in.LoginWindow, RequireLoginProtection: in.RequireLoginProtection, TrustForwardedHeaders: in.TrustForwardedHeaders, TrustedProxies: in.TrustedProxies, RedisAddr: in.RateRedisAddr, RedisAddrs: in.RateRedisAddrs, RedisUsername: in.RateRedisUsername, RedisPassword: in.RateRedisPassword, RedisMasterName: in.RateRedisMasterName, RedisTimeout: in.RateRedisTimeout, RedisPoolSize: in.RateRedisPoolSize, RedisTLS: in.RateRedisTLS}
+	handler.TrustedProxies = rateCfg.TrustedProxies
+	srv, err := NewHTTPServer(handler, server.Config{Addr: in.ListenAddr, TLS: in.TLS, RateLimit: rateCfg, CORS: in.CORS, Security: in.Security, ViewerMediaOrigins: viewerMediaOrigins(in.IngestConfig.OMEPlaybackBaseURL, in.UploadMediaBaseURL), ViewerMediaProxyOrigin: in.ViewerMediaProxyOrigin, Logger: in.Logger, AuditLogger: in.AuditLogger, Metrics: in.MetricsRecorder, Tracer: in.TracingProvider.Tracer(), MetricsAccess: in.MetricsAccess, RequireMetricsProtection: in.RequireMetricsProtection, ViewerOrigin: in.ViewerOrigin, OAuth: in.OAuth, AllowSelfSignup: &in.AllowSelfSignup, SessionCookieSecureMode: in.SessionCookieSecureMode, SessionCookieCrossSite: in.SessionCookieCrossSite, SRSHookToken: in.IngestConfig.SRSToken, UploadMaxBytes: in.UploadMaxBytes})
+	if err != nil {
+		return nil, fmt.Errorf("initialise http server: %w", err)
+	}
+
+	// Start workers only after HTTP validation succeeds. Constructor errors
+	// close the stores without returning a runtime that can stop workers.
 	var uploadProcessor *serviceuploads.UploadProcessor
 	if ingestController != nil {
 		uploadSourceCfg := uploadSourceStorageConfigFromObjectStorage(objectCfg)
@@ -309,12 +318,6 @@ func NewServerRuntime(in ServerRuntimeInput) (*ServerRuntime, error) {
 	sessionPurgeStop := startSessionPurgeWorker(workerCtx, logging.WithComponent(in.Logger, "session-purger"), sessions, 15*time.Minute)
 	go storage.NewChatWorker(store, queue, logging.WithComponent(in.Logger, "chat-worker")).Run(workerCtx)
 
-	rateCfg := server.RateLimitConfig{GlobalRPS: in.GlobalRPS, GlobalBurst: in.GlobalBurst, LoginLimit: in.LoginLimit, LoginWindow: in.LoginWindow, RequireLoginProtection: in.RequireLoginProtection, TrustForwardedHeaders: in.TrustForwardedHeaders, TrustedProxies: in.TrustedProxies, RedisAddr: in.RateRedisAddr, RedisAddrs: in.RateRedisAddrs, RedisUsername: in.RateRedisUsername, RedisPassword: in.RateRedisPassword, RedisMasterName: in.RateRedisMasterName, RedisTimeout: in.RateRedisTimeout, RedisPoolSize: in.RateRedisPoolSize, RedisTLS: in.RateRedisTLS}
-	handler.TrustedProxies = rateCfg.TrustedProxies
-	srv, err := NewHTTPServer(handler, server.Config{Addr: in.ListenAddr, TLS: in.TLS, RateLimit: rateCfg, CORS: in.CORS, Security: in.Security, ViewerMediaOrigins: viewerMediaOrigins(in.IngestConfig.OMEPlaybackBaseURL, in.UploadMediaBaseURL), ViewerMediaProxyOrigin: in.ViewerMediaProxyOrigin, Logger: in.Logger, AuditLogger: in.AuditLogger, Metrics: in.MetricsRecorder, Tracer: in.TracingProvider.Tracer(), MetricsAccess: in.MetricsAccess, RequireMetricsProtection: in.RequireMetricsProtection, ViewerOrigin: in.ViewerOrigin, OAuth: in.OAuth, AllowSelfSignup: &in.AllowSelfSignup, SessionCookieSecureMode: in.SessionCookieSecureMode, SessionCookieCrossSite: in.SessionCookieCrossSite, SRSHookToken: in.IngestConfig.SRSToken, UploadMaxBytes: in.UploadMaxBytes})
-	if err != nil {
-		return nil, fmt.Errorf("initialise http server: %w", err)
-	}
 	storeCleanupEnabled = false
 	sessionCleanupEnabled = false
 	mfaCleanupEnabled = false

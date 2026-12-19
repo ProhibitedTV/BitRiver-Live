@@ -8,10 +8,13 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"bitriver-live/internal/auth"
 	"bitriver-live/internal/chat"
+	"bitriver-live/internal/domain"
+	"bitriver-live/internal/ingest"
 	"bitriver-live/internal/observability/tracing"
 	"bitriver-live/internal/server"
 	"bitriver-live/internal/storage"
@@ -201,6 +204,82 @@ func TestNewServerRuntimeClosesCreatedStoresOnChatQueueFailure(t *testing.T) {
 	}
 	if mfa.closeCalls != 1 {
 		t.Fatalf("expected mfa close once, got %d", mfa.closeCalls)
+	}
+}
+
+type workerRepo struct {
+	testRepo
+	recoveryScans int
+}
+
+func (*workerRepo) ChatRestrictions() chat.RestrictionsSnapshot {
+	return chat.RestrictionsSnapshot{}
+}
+
+func (r *workerRepo) ListChannels(string, string) []domain.Channel {
+	r.recoveryScans++
+	return nil
+}
+
+type workerQueue struct {
+	chat.Queue
+	subscriptions int
+}
+
+func (q *workerQueue) Subscribe() chat.Subscription {
+	q.subscriptions++
+	return q.Queue.Subscribe()
+}
+
+func TestServerRuntimeStartsWorkersOnlyAfterHTTPValidation(t *testing.T) {
+	origRepo, origQueue := newPostgresRepository, chatQueueFactory
+	t.Cleanup(func() { newPostgresRepository, chatQueueFactory = origRepo, origQueue })
+	for _, tc := range []struct {
+		name       string
+		reject     bool
+		wantStarts int
+	}{
+		{"invalid login protection", true, 0},
+		{"valid configuration", false, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			// Wait for startup work without sleeping. The bubble also fails if
+			// workers remain blocked after rejection or normal shutdown.
+			synctest.Test(t, func(t *testing.T) {
+				repo := &workerRepo{}
+				queue := &workerQueue{Queue: chat.NewMemoryQueue(1)}
+				newPostgresRepository = func(string, ...storage.Option) (storage.Repository, error) { return repo, nil }
+				chatQueueFactory = func(string, chat.RedisQueueConfig, *slog.Logger) (chat.Queue, error) { return queue, nil }
+				in := testServerRuntimeInput()
+				in.SessionStoreDriverFlag = "memory"
+				in.RequireLoginProtection = tc.reject
+				in.IngestEnabled = true
+				in.IngestConfig = ingest.Config{
+					SRSBaseURL: "http://srs.invalid", SRSToken: "fixture",
+					OMEBaseURL: "http://ome.invalid", OMEAccessToken: "fixture",
+					OMEPlaybackBaseURL: "https://media.invalid/live",
+					JobBaseURL:         "http://jobs.invalid", JobToken: "fixture",
+					LadderProfiles:  []ingest.Rendition{{Name: "720p", Bitrate: 2000}},
+					MaxBootAttempts: 1, HTTPMaxAttempts: 1, HealthTimeout: time.Second,
+				}
+				rt, err := NewServerRuntime(in)
+				synctest.Wait()
+				if rt != nil {
+					rt.Shutdown(context.Background())
+				}
+				if tc.reject {
+					if rt != nil || err == nil || !strings.Contains(err.Error(), "login rate limiting required") {
+						t.Fatalf("expected HTTP setup rejection, got runtime=%t err=%v", rt != nil, err)
+					}
+				} else if rt == nil || err != nil {
+					t.Fatalf("expected successful initialization, got %v", err)
+				}
+				if queue.subscriptions != tc.wantStarts || repo.recoveryScans != tc.wantStarts || repo.closeCalls != 1 {
+					t.Errorf("chat subscriptions=%d upload scans=%d closes=%d, want %d starts each and one close",
+						queue.subscriptions, repo.recoveryScans, repo.closeCalls, tc.wantStarts)
+				}
+			})
+		})
 	}
 }
 

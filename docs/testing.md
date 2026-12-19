@@ -374,6 +374,11 @@ toolchain pinned by [`.go-version`](../.go-version) and writes structured artifa
 - `new-findings.json`: only new disallowed findings (compared to baseline).
 - `summary.json`: counts plus categorized finding lists.
 
+For patch-level release evidence, compare `config.go_version` in each raw
+scan to `go env GOVERSION` and the pin in `.go-version`. The current
+`summary.json` field `go_version` comes from the module's `go` directive.
+It can remain at 1.26.0 after a compiler upgrade.
+
 Execution policy:
 
 - Reachable vulnerabilities in modules or the Go standard library are disallowed, but only

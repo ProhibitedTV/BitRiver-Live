@@ -30,13 +30,28 @@
   Five critical image checks and strict OME OS scan passed on matched IDs.
   Teardown, contract and evidence secret checks passed. Windows skipped
   Linux installer ownership and production digest enforcement.
-- [-] 5. Resolve the go vet startup cancellation finding. Confirm that invalid
+- [x] 5. Resolve the go vet startup cancellation finding. Confirm that invalid
   HTTP configuration leaves no workers, successful startup still subscribes,
   and shutdown still releases resources. Rerun app tests and first-party vet.
-- [ ] 6. Repeat the affected qualification on the final source and retain
+  Before the fix the rejected constructor started one chat subscription,
+  one upload recovery scan and left blocked goroutines. Both paths passed
+  ten times after moving worker startup after HTTP validation. App, server
+  and upload tests, first-party go vet, formatting and docs checks passed.
+- [x] 6. Repeat the affected qualification on the final source and retain
   scanner, compiler and functional evidence with explicit outstanding gates.
+  After the worker fix, the Linux amd64 app race suite passed three runs.
+  First-party vet, nine Go symbol scans, six Trivy checks, the 33-package
+  verifier, migrations, lint and 233 Jest tests passed again. All five Go
+  binaries reported 1.26.12. The unchanged viewer tree passed 69 browser
+  cases with three desktop skips. The final eight-stage product run took
+  31.117s. Edge advanced 55 frames in 3.61s at 1080p without policy errors
+  or private playback fields. Cleanup, docs and evidence scans passed.
+  Local evidence is in `.artifacts/go12612-final/evidence/`. This clears
+  the earlier local Go hold. Hosted checks, publication of a new candidate,
+  production digest and clean-host qualification and the eight external
+  gates remain outstanding. No release or deployment was performed.
 
-## Scoped change - source release qualification (#1459, 2026-12-18)
+## Earlier qualification before the Go upgrade (#1459, 2026-12-18)
 
 - [x] 1. Establish the current source baseline. Record npm audit, real
   Compose inventory, available runtime and isolation checks.
