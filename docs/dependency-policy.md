@@ -56,12 +56,30 @@ Use this read-only check locally or in CI to ensure `go.sum` was not cleared:
 
 ## Supported production lines
 
-- Go: minimum 1.26.0; CI and builder images pin 1.26.5 through `.go-version`. Patch releases are adopted promptly, and a new Go major is evaluated before the current line leaves the official two-release support window.
+- Go 1.26.0 is the minimum source language version. CI and production builders use the exact patch in [`.go-version`](../.go-version). The December 2026 baseline is Go 1.26.12.
 - Node.js: 24 LTS only for the viewer. `.nvmrc`, CI, release jobs, and the viewer image must agree on major 24.
 - Next.js: 16.x Active LTS with React 19.3.x. Security and patch updates are reviewed within seven days; major upgrades require the full viewer build and Playwright gates.
 - Lockfiles and checksums are release inputs. Dependency PRs must include the resolved diff, audit result, and applicable runtime tests.
 
 Dependabot checks GitHub Actions, Go modules, and viewer npm dependencies weekly. Minor and patch updates are grouped by runtime area; major updates remain isolated for explicit migration review.
+
+### Maintaining the Go toolchain
+
+Review [Go release history and support dates](https://go.dev/doc/devel/release)
+alongside weekly dependency updates. Evaluate the next Go line while both
+lines are supported. Apply security patches to the current line in these steps.
+
+1. Update `.go-version`, the reviewed version in `scripts/runtime_baseline_test.go`
+   and the first stage of the root, transcoder, SRS controller and OME config
+   Dockerfiles together. Keep each builder's image variant and local toolchain
+   selection. A compiler patch alone needs no module or mirror edits.
+2. Compare `go env GOVERSION` with the pin, then run `./scripts/verify.sh --viewer`
+   and `./scripts/run-govulncheck.sh`. Check the compiler reported in the raw
+   scanner configuration for the root and every replacement module.
+3. Rebuild the images. Use `go version -m` on the extracted service binaries,
+   bootstrap helper and OME configuration CLI to verify their compiler.
+   Repeat the [media and release checks](release-gates.md) on the rebuilt
+   images. A patched source tree leaves previously published artifacts unchanged.
 
 Viewer lock updates must retain optional WebAssembly dependency entries used by
 Sharp and the native resolver fallback, even when they are not installed on the

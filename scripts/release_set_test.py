@@ -24,6 +24,7 @@ SPEC.loader.exec_module(release_set)
 TAG = "v1.2.3-rc.13"
 COMMIT = "a" * 40
 REPOSITORY = "ProhibitedTV/BitRiver-Live"
+GO_VERSION = "go" + (SCRIPT_PATH.parents[1] / ".go-version").read_text(encoding="utf-8").strip()
 
 
 class ReleaseSetTests(unittest.TestCase):
@@ -115,7 +116,7 @@ class ReleaseSetTests(unittest.TestCase):
                     "https://github.com/ProhibitedTV/BitRiver-Live/actions/runs/12345"
                 ),
                 created_at="2026-08-03T00:00:00Z",
-                go_version="go1.26.5",
+                go_version=GO_VERSION,
                 node_version="v24.0.0",
                 cosign_version="v3.0.4",
                 assets_dir=root,
@@ -215,7 +216,7 @@ class ReleaseSetTests(unittest.TestCase):
                         run_attempt=1,
                         workflow_url="https://github.com/a/b/actions/runs/1",
                         created_at="2026-08-03T00:00:00Z",
-                        go_version="go1.26.5",
+                        go_version=GO_VERSION,
                         node_version="v24",
                         cosign_version="v3",
                         assets_dir=root,

@@ -1,5 +1,41 @@
 # TASKS
 
+## Scoped change - Go 1.26.12 and repeatable patch upgrades
+
+- [x] 1. Pin the shared CI toolchain and four builder stages. Confirm exact
+  tags and run the focused Go baseline on 1.26.12 without module changes.
+  Go reported go1.26.12. Runtime baseline, mirror minimum, workflow config
+  and whitespace checks passed. No go.mod, go.sum or third_party diff.
+  All four builders use GOTOOLCHAIN=local to prevent an automatic switch.
+- [x] 2. Make version checks catch false matches, update fixtures and document
+  how to keep patch pins current. Test drift, source quickstart and release
+  metadata generation.
+  Exact first-stage matching rejects misleading comments, later stages and
+  longer tags. Focused Go checks including CLI delegation passed, with Unix
+  UID/GID derivation skipped on Windows. All eight release-set tests, 92-file
+  link check and whitespace check passed. Fixtures use the reviewed version.
+- [x] 3. Run the blocking Go scanner over the root and every replacement.
+  Confirm the actual compiler independently in raw results. Correct summary
+  attribution only if approved.
+  The pinned govulncheck v1.6.0 policy returned zero findings and zero
+  exceptions. All nine raw symbol scans report go1.26.12 on windows/amd64.
+  The original summary's 1.26.0 value comes from the module directive.
+- [x] 4. Rebuild and verify the complete local stack and real browser path.
+  Check binary versions, image identities, scan results and cleanup. Preserve
+  promotion boundaries and secret-scan the local evidence.
+  Forced viewer verifier passed including 33 Go packages, real Postgres
+  migrations, Compose smoke, lint, 233 Jest tests and eight product stages.
+  Playwright passed 69 with three mobile-only desktop skips. Edge advanced
+  55 frames in 3.59s at 1080p. All five Go binaries reported go1.26.12.
+  Five critical image checks and strict OME OS scan passed on matched IDs.
+  Teardown, contract and evidence secret checks passed. Windows skipped
+  Linux installer ownership and production digest enforcement.
+- [-] 5. Resolve the go vet startup cancellation finding. Confirm that invalid
+  HTTP configuration leaves no workers, successful startup still subscribes,
+  and shutdown still releases resources. Rerun app tests and first-party vet.
+- [ ] 6. Repeat the affected qualification on the final source and retain
+  scanner, compiler and functional evidence with explicit outstanding gates.
+
 ## Scoped change - source release qualification (#1459, 2026-12-18)
 
 - [x] 1. Establish the current source baseline. Record npm audit, real

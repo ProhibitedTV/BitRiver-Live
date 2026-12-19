@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=$BUILDPLATFORM golang:1.26.5 AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26.12 AS builder
 WORKDIR /src
 
 ARG TARGETOS=linux
@@ -9,7 +9,7 @@ ARG GOPROXY=direct
 ARG GOSUMDB=off
 ARG BITRIVER_PGX_MODE=real
 
-ENV CGO_ENABLED=0 GOFLAGS="-buildvcs=false"
+ENV GOTOOLCHAIN=local CGO_ENABLED=0 GOFLAGS="-buildvcs=false"
 ENV GOPROXY=$GOPROXY GOSUMDB=$GOSUMDB
 
 ENV GOOS=$TARGETOS

@@ -1,5 +1,41 @@
 # PLAN
 
+## Follow-up - prevent workers surviving failed API initialization
+
+- The Go 1.26.12 vet pass reports an uncanceled worker context when
+  `NewHTTPServer` rejects configuration. Session purge, chat consumption
+  and upload recovery can start before the constructor returns an error
+  and its store cleanup runs.
+- Defer background work until HTTP setup has succeeded. Keep handler wiring,
+  startup before serving requests and the normal shutdown path intact.
+  Use the existing app factories and private test fixtures to exercise
+  rejected and valid configurations. Check worker start and cancellation
+  without external services, sleeps or scheduler timing assumptions.
+- Test the app runtime and repeat first-party vet, the scanner and the
+  stack qualification on the final revision. No new operator settings.
+
+## Current scope - Go 1.26.12 and repeatable patch upgrades (2026-12-18)
+
+- Continue the isolated, previously qualified branch at `c70f60bd`. The
+  approved patch moves the shared CI pin and all four Linux builders from
+  1.26.5 to 1.26.12. Keep the 1.26.0 source compatibility floor, dependencies,
+  offline defaults, operator checkout and deployment contract unchanged.
+- Verify exact Go builder tags, including the Alpine variants. Existing
+  substring checks can accept comments and longer, unintended tags.
+  Derive test fixture versions from the shared pin and document the patch
+  review cycle, upstream support window and real binary checks.
+- Scanner summaries currently show the module floor. If separately approved,
+  distinguish the running compiler from the module minimum in that report.
+  Preserve gate severity, policy, platform coverage and the exception list.
+- Validate the focused baseline and fixture tests, offline Go packages,
+  scanner policy for all nine modules, viewer lint/tests, PostgreSQL migrations,
+  Compose boot, 1080p Docker product path and live browser frame progression.
+  Inspect the compiler embedded in each shipped Go executable and rescan
+  actual local images. Retain fresh evidence separately from the earlier run.
+- Host disk space is limited. Use disposable isolated resources and check
+  space during builds. Do not prune unrelated data. Source checks cannot
+  approve immutable releases or replace clean Ubuntu/XOA and proxy acceptance.
+
 ## Follow-up - keep ingest credentials out of public playback
 
 - An image policy violation during successful Edge playback prompted a

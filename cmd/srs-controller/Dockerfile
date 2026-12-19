@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 
-FROM --platform=$BUILDPLATFORM golang:1.26.5-alpine AS build
+FROM --platform=$BUILDPLATFORM golang:1.26.12-alpine AS build
 WORKDIR /src
+ENV GOTOOLCHAIN=local
 
 RUN apk add --no-cache ca-certificates git openssh-client
 

@@ -366,7 +366,7 @@ CI (`v1.6.0`, matching `.github/workflows/go-unit-tests.yml`) instead of
 `@latest`; pinning keeps local and CI evidence comparable on Go 1.26.
 
 `./scripts/run-govulncheck.sh` enforces the current vulnerability policy for the
-pinned Go 1.26.5 toolchain and writes structured artifacts under
+toolchain pinned by [`.go-version`](../.go-version) and writes structured artifacts under
 `.artifacts/govulncheck/<timestamp>/`:
 
 - `raw/*.jsonl`: full per-scan govulncheck JSON output for audit/history.

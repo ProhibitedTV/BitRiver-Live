@@ -127,7 +127,7 @@ func TestQuickstartDelegatesToCli(t *testing.T) {
 		t.Fatalf("create stub bin: %v", err)
 	}
 	goStubPath := filepath.Join(stubBin, "go")
-	goStubBytes := []byte("#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == \"env GOVERSION\" ]]; then echo go1.26.5; exit 0; fi\necho \"$(pwd):$*\" >>\"$GO_LOG\"\n")
+	goStubBytes := []byte("#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == \"env GOVERSION\" ]]; then echo go" + goToolchainVersion + "; exit 0; fi\necho \"$(pwd):$*\" >>\"$GO_LOG\"\n")
 	if err := os.WriteFile(goStubPath, goStubBytes, 0o755); err != nil {
 		t.Fatalf("write go stub: %v", err)
 	}
@@ -275,7 +275,7 @@ func TestQuickstartSelectsHostIdentity(t *testing.T) {
 			if err := os.MkdirAll(stubBin, 0o755); err != nil {
 				t.Fatalf("create stub bin: %v", err)
 			}
-			goStub := []byte("#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == \"env GOVERSION\" ]]; then echo go1.26.5; exit 0; fi\nprintf '%s:%s:%s\\n' \"${BITRIVER_HOST_UID-unset}\" \"${BITRIVER_HOST_GID-unset}\" \"$*\" >\"$GO_LOG\"\n")
+			goStub := []byte("#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == \"env GOVERSION\" ]]; then echo go" + goToolchainVersion + "; exit 0; fi\nprintf '%s:%s:%s\\n' \"${BITRIVER_HOST_UID-unset}\" \"${BITRIVER_HOST_GID-unset}\" \"$*\" >\"$GO_LOG\"\n")
 			if err := os.WriteFile(filepath.Join(stubBin, "go"), goStub, 0o755); err != nil {
 				t.Fatalf("write go stub: %v", err)
 			}

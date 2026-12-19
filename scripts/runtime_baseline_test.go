@@ -43,7 +43,7 @@ func TestViewerLockRetainsOptionalWASMDependencies(t *testing.T) {
 }
 
 const (
-	goToolchainVersion = "1.26.5"
+	goToolchainVersion = "1.26.12"
 	goMinimumVersion   = "1.26.0"
 	nodeMajorVersion   = "24"
 )
@@ -59,18 +59,19 @@ func TestGoRuntimeBaselineIsAligned(t *testing.T) {
 		t.Fatalf("go.mod must declare go %s", goMinimumVersion)
 	}
 
-	dockerfiles := []string{
-		"Dockerfile",
-		filepath.Join("cmd", "transcoder", "Dockerfile"),
-		filepath.Join("cmd", "srs-controller", "Dockerfile"),
-		filepath.Join("deploy", "ome-config", "Dockerfile"),
+	dockerfiles := map[string]string{
+		"Dockerfile":                    "",
+		"cmd/transcoder/Dockerfile":     "-alpine",
+		"cmd/srs-controller/Dockerfile": "-alpine",
+		"deploy/ome-config/Dockerfile":  "",
 	}
-	for _, path := range dockerfiles {
+	for path, variant := range dockerfiles {
 		contents := readRepoFile(t, repoRoot, path)
-		if !strings.Contains(contents, "golang:"+goToolchainVersion) {
-			t.Errorf("%s must use golang:%s", path, goToolchainVersion)
+		want := "golang:" + goToolchainVersion + variant
+		if got := firstStageImage(contents); got != want {
+			t.Errorf("%s builder image = %q, want %q", path, got, want)
 		}
-		for _, required := range []string{"cmd/tools/production-module", "go.production.mod", "cmd/tools/verify-production-binary"} {
+		for _, required := range []string{"GOTOOLCHAIN=local", "cmd/tools/production-module", "go.production.mod", "cmd/tools/verify-production-binary"} {
 			if !strings.Contains(contents, required) {
 				t.Errorf("%s missing production dependency invariant %q", path, required)
 			}
@@ -90,6 +91,34 @@ func TestGoRuntimeBaselineIsAligned(t *testing.T) {
 	}
 	if count := strings.Count(releaseWorkflow, "uses: ./.github/actions/setup-go"); count != 6 {
 		t.Fatalf("release workflow shared Go setup count=%d, want 6", count)
+	}
+}
+
+// These Dockerfiles compile in the first stage. A comment, a later stage or
+// a tag with the expected prefix is not evidence of the compiler in use.
+func firstStageImage(contents string) string {
+	for line := range strings.SplitSeq(contents, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 || !strings.EqualFold(fields[0], "FROM") {
+			continue
+		}
+		if strings.HasPrefix(fields[1], "--platform=") && len(fields) >= 3 {
+			return fields[2]
+		}
+		return fields[1]
+	}
+	return ""
+}
+
+func TestFirstStageImage(t *testing.T) {
+	for _, tc := range []struct{ contents, want string }{
+		{"# FROM golang:1.26.1\n", ""},
+		{"FROM golang:1.26.10 AS build\nFROM golang:1.26.1", "golang:1.26.10"},
+		{"  from  --platform=$BUILDPLATFORM golang:1.26.1-alpine AS build\r\n", "golang:1.26.1-alpine"},
+	} {
+		if got := firstStageImage(tc.contents); got != tc.want {
+			t.Errorf("firstStageImage(%q) = %q, want %q", tc.contents, got, tc.want)
+		}
 	}
 }
 
