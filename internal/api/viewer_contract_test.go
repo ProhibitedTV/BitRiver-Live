@@ -1,6 +1,7 @@
 package api_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -159,6 +160,34 @@ func TestViewerContractEndpoints(t *testing.T) {
 		}
 		if entry.FollowerCount != 1 {
 			t.Fatalf("expected follower count 1, got %d", entry.FollowerCount)
+		}
+	})
+
+	t.Run("playback keeps the ingest origin private", func(t *testing.T) {
+		if session.OriginURL != boot.OriginURL || session.OriginURL == "" || channel.StreamKey == "" {
+			t.Fatal("fixture must retain a private origin and stream key")
+		}
+		for _, actor := range []struct {
+			name   string
+			cookie *http.Cookie
+		}{{"guest", nil}, {"viewer", sessionCookie}} {
+			t.Run(actor.name, func(t *testing.T) {
+				var raw json.RawMessage
+				doGet(t, client, ts.URL+"/api/channels/"+channel.ID+"/playback", actor.cookie, &raw)
+				for _, private := range []string{`"originUrl"`, `"streamKey"`, `"ingestEndpoints"`, session.OriginURL, channel.StreamKey} {
+					if bytes.Contains(raw, []byte(private)) {
+						t.Fatal("public playback exposed private ingest metadata")
+					}
+				}
+				var payload playbackContractResponse
+				if err := json.Unmarshal(raw, &payload); err != nil {
+					t.Fatal(err)
+				}
+				if payload.Playback == nil || payload.Playback.PlaybackURL != boot.PlaybackURL ||
+					len(payload.Playback.Renditions) != 1 || payload.Playback.Renditions[0].ManifestURL != boot.Renditions[0].ManifestURL {
+					t.Fatal("public playback must retain the viewer URL and rendition")
+				}
+			})
 		}
 	})
 

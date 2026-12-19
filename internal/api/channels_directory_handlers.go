@@ -110,11 +110,12 @@ type subscriptionStateResponse struct {
 	RenewsAt    *string `json:"renewsAt,omitempty"`
 }
 
+// playbackStreamResponse is public. The transcoder origin and ingest
+// endpoints can contain the creator's stream key and stay on owner routes.
 type playbackStreamResponse struct {
 	SessionID   string                      `json:"sessionId"`
 	StartedAt   string                      `json:"startedAt"`
 	PlaybackURL string                      `json:"playbackUrl,omitempty"`
-	OriginURL   string                      `json:"originUrl,omitempty"`
 	Protocol    string                      `json:"protocol,omitempty"`
 	PlayerHint  string                      `json:"playerHint,omitempty"`
 	LatencyMode string                      `json:"latencyMode,omitempty"`
@@ -764,9 +765,6 @@ func (h *Handler) ChannelByID(w http.ResponseWriter, r *http.Request) {
 				}
 				if session.PlaybackURL != "" {
 					playback.PlaybackURL = session.PlaybackURL
-				}
-				if session.OriginURL != "" {
-					playback.OriginURL = session.OriginURL
 				}
 				if len(session.RenditionManifests) > 0 {
 					manifests := make([]renditionManifestResponse, 0, len(session.RenditionManifests))

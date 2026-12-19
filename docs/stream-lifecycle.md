@@ -36,7 +36,9 @@ It is intentionally conservative: transitions are listed only when they are alre
   - OME adapter validates the static `default/live` application and derives the public LL-HLS URL (`CreateApplication`; retained interface name).
   - Transcoder starts live jobs (`StartJobs`).
   - Control plane persists session and flips channel to `live`.
-- **What happens:** SRS maps the private key to the public channel ID for forwarding into OME. Session metadata (job IDs, ingest endpoints, playback/origin URLs) is stored and surfaced by API.
+- SRS maps the private key to the public channel ID for forwarding into OME. Public channel playback includes the playback URL and renditions. The transcoder origin, ingest endpoints and job IDs stay on authorized session routes.
+- **Upgrade notice** for `GET /api/channels/{id}/playback` clients. The response omits `playback.originUrl` for everyone. Use `playback.playbackUrl` for viewing. The origin is an internal pull URL that may include the stream key. It is unsuitable for a video poster.
+- **Viewer playback** keeps the current player attached when the 30-second channel refresh only updates metadata such as the title or poster. Changing the session, playback URL, protocol or latency mode reloads the source. **Retry playback** can reconnect to the same URL after a media error.
 
 ### 3) `INGESTING -> ERROR`
 - **Trigger:** Any boot stage fails or ingest controller is unavailable.
