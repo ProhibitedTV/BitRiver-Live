@@ -29,6 +29,12 @@
   CycloneDX inventory SHA-256 starts 37b0df7e. Hosted scans still required.
 - [ ] 5. Require protected CI including viewer and image checks on #1458,
   then verify the merged tree before reconciling #1459.
+  Run 50682515100 passed the product jobs, including strict OME, viewer
+  audit, 262 unit tests and 69 browser cases with three skips. Merge gate
+  rejected the old PR description captured at push time. Validate the
+  updated scorecard against both the event base and actual main before
+  resubmitting. Chromium, Firefox, WebKit and two mobile emulations
+  produced byte-identical profile downloads in local browser tests.
 
 ## Actions queue and beginner setup (2026-12-20)
 
