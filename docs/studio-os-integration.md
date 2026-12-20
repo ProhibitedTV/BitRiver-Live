@@ -1,43 +1,45 @@
-# Publish from BitRiver Studio OS
+# Export a channel to BitRiver Studio OS
 
-BitRiver-Live accepts **authenticated RTMP ingest** from OBS or an upstream
-publisher. The first integration with
-[BitRiver Studio OS](https://github.com/ProhibitedTV/BitRiver-Studio-OS)
-exchanges only public connection metadata, never creator secrets.
+Use this optional download if you run a Studio OS build with the importer
+proposed in [Studio OS PR #18](https://github.com/ProhibitedTV/BitRiver-Studio-OS/pull/18).
+The importer is still under review. For a first broadcast in OBS, follow
+[First broadcast](../README.md#first-broadcast) instead.
 
-The Creator Live page now offers **Download Studio OS profile** for a channel
-you own, when an RTMP ingest server is available. The downloaded JSON:
+## Download on BitRiver Live
 
-- uses schema `bitriver.studio.ingest/v1`;
-- records `provider: "bitriver-live"`, a channel ID, RTMP server URL and public
-  channel viewer URL;
-- **does not** contain a stream key, cookie, login token or account password.
+1. Sign in as the channel owner and open **Go live** for the channel.
+2. In **2) Stream settings**, expand **Using BitRiver Studio OS?** and
+   select **Download Studio OS profile**. You can leave the stream key hidden.
+3. Inspect the file before transferring it. Check the server address and
+   viewer link. A `localhost` address points to the machine opening the
+   file. For a second computer, first configure a reachable ingest address
+   and open Live through its public viewer address.
 
-Only a canonical `rtmp://` or `rtmps://` server ending in `/live` is
-exported. If your channel does not advertise a supported endpoint, the
-download is disabled or fails closed. Do not use an API/control-plane address
-as an RTMP server.
+The file contains exactly five fields. They are `schemaVersion`
+(`bitriver.studio.ingest/v1`), `provider` (`bitriver-live`), `channelId`,
+`rtmpServer` and `viewerUrl`. It excludes the stream key, cookies and login
+credentials. The download does not sign you in or start a broadcast.
 
-## On the Studio OS computer
+If the option is missing, confirm that you own the selected channel.
+The importer requires a 32-digit hexadecimal channel ID and a preferred
+`rtmp://` or `rtmps://` server with the exact path `/live`. The export
+accepts hostnames and IPv4, with an optional port. Extra paths, usernames,
+query strings, fragments and bracketed IPv6 addresses are unsupported.
 
-1. Transfer the downloaded JSON to that machine.
-2. Run the Studio OS `import-bitriver-live-profile.py` tool in `--dry-run`
-   mode to inspect the destination.
-3. On the local computer, have the unprivileged `bitriver` service user
-   run the tool without `--dry-run` and enter the stream key at the hidden
-   prompt. The key file lives outside the versioned configuration.
-4. Add the **disabled** destination fragment to the Studio OS draft
-   `mediaRouter.publishDestinations`. Validate and explicitly apply it.
-   Enable the destination only when you intend to broadcast.
-5. Confirm OBS publishing to local MediaMTX, forwarding to the *chosen*
-   BitRiver-Live instance's SRS, and live viewer playback. Local service
-   liveness does not establish end-to-end success.
+## Check the destination on the Studio OS computer
 
-See the complete [Studio OS ecosystem integration guide](https://github.com/ProhibitedTV/BitRiver-Studio-OS/blob/main/docs/ECOSYSTEM_INTEGRATION.md)
-for the manual draft settings step, limits and security considerations.
+The [reviewed importer](https://github.com/ProhibitedTV/BitRiver-Studio-OS/blob/97047eb1094e4b5a426a63d6f811e51748a896a1/scripts/import-bitriver-live-profile.py)
+supports a dry run. Save the download as `studio-profile.json` in the
+compatible Studio OS checkout and run this command there.
 
-**Current scope:** The export does not log Studio OS into your Live account,
-push keys between servers, launch a stream, or register an instance. It is a
-manual, user-controlled interoperability bridge. Multi-user FFmpeg process
-argument secrecy remains a release blocker on the Studio OS side. Do not
-claim secure unattended multi-platform streaming until that work is complete.
+```sh
+python3 scripts/import-bitriver-live-profile.py --profile studio-profile.json --dry-run
+```
+
+Check that `targetUrl` is your intended server and `enabled` is false.
+A successful dry run confirms the file format. To broadcast, follow the
+[companion setup instructions](https://github.com/ProhibitedTV/BitRiver-Studio-OS/blob/97047eb1094e4b5a426a63d6f811e51748a896a1/docs/ECOSYSTEM_INTEGRATION.md)
+for separate local key entry and activation. Test on a private system.
+Confirm live playback and audio in a second browser and check that the
+channel goes offline when you stop. Multi-user publisher isolation and a
+complete live relay test remain open.

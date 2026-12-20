@@ -18,8 +18,15 @@
   passed. The five-field file (SHA-256 b89dae40...) omitted the visible
   fixture key. Companion 97047eb1 --dry-run accepted the actual download
   with its expected target and disabled state. No publisher was started.
-- [ ] 4. Update beginner guidance and check links, audit and full local
+- [x] 4. Update beginner guidance and check links, audit and full local
   verification on current main. Record skips.
+  93 public Markdown files, installer wording, scorecard and secret guard
+  passed. Old PR lockfile audit returned 29 findings, current main zero.
+  ./scripts/verify.sh --viewer passed on 75798610 plus the export, with
+  Go, migrations, Compose, 8 stages (28.359s, SHA-256 5a3c6164...), lint,
+  262 tests and four snapshots. Windows skips Linux filesystem semantics,
+  and production digest enforcement needs its own fixture. Local OME
+  CycloneDX inventory SHA-256 starts 37b0df7e. Hosted scans still required.
 - [ ] 5. Require protected CI including viewer and image checks on #1458,
   then verify the merged tree before reconciling #1459.
 

@@ -6,6 +6,12 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 
 ## [Unreleased]
 
+### Added
+
+- Channel owners can download a [Studio OS profile](docs/studio-os-integration.md)
+  from Stream settings without exporting their stream key. The Studio OS
+  importer is still under review.
+
 ### Changed
 
 - Pin the shared Go toolchain and production builders to 1.26.12, with exact
