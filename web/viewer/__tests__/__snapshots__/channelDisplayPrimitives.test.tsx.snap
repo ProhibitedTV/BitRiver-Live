@@ -445,11 +445,6 @@ exports[`channel display primitives uses shared badge copy in rails and featured
         <div
           class="featured-channel__content"
         >
-          <span
-            class="featured-channel__eyebrow muted"
-          >
-            Featured live
-          </span>
           <h2
             class="featured-channel__title"
           >
@@ -498,52 +493,6 @@ exports[`channel display primitives uses shared badge copy in rails and featured
         </div>
       </article>
     </div>
-    <footer
-      aria-label="Featured channel controls"
-      class="featured-channel__footer"
-    >
-      <div
-        aria-label="Featured channel pagination"
-        class="featured-channel__pagination"
-        role="group"
-      >
-        <button
-          aria-label="Show featured channel Archive Sessions"
-          aria-pressed="true"
-          class="featured-channel__dot featured-channel__dot--active"
-          type="button"
-        />
-      </div>
-      <div
-        aria-label="Carousel navigation"
-        class="featured-channel__controls"
-        role="group"
-      >
-        <button
-          aria-label="Previous featured channel"
-          class="secondary-button"
-          disabled=""
-          type="button"
-        >
-          Back
-        </button>
-        <button
-          aria-label="Next featured channel"
-          class="secondary-button"
-          disabled=""
-          type="button"
-        >
-          Next
-        </button>
-        <button
-          aria-label="Resume autoplay"
-          class="secondary-button"
-          type="button"
-        >
-          Play
-        </button>
-      </div>
-    </footer>
   </section>
 </DocumentFragment>
 `;

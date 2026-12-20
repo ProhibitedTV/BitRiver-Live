@@ -5,14 +5,11 @@ import {
   type DirectoryData,
   type HomeData,
 } from "./directory-view";
-import type { CategorySummary, DirectoryChannel } from "../lib/viewer-api";
 import {
   fetchFeaturedChannels,
   fetchFollowingChannels,
   fetchLiveNowChannels,
-  fetchRecommendedChannels,
   fetchTopCategories,
-  fetchTrendingChannels,
 } from "../lib/viewer-api";
 import { loadDirectoryChannels, mapDirectoryError } from "../lib/directory-state";
 
@@ -37,54 +34,22 @@ function isUnauthorizedFollowingResponse(reason: unknown) {
 }
 
 async function loadHomeData(): Promise<HomeData> {
-  let isAuthenticated = true;
-  try {
-    const [
-      featuredResult,
-      followingResult,
-      liveResult,
-      recommendedResult,
-      trendingResult,
-      topCategoriesResult,
-    ] = await Promise.allSettled([
-      fetchFeaturedChannels(),
-      fetchFollowingChannels(),
-      fetchLiveNowChannels(),
-      fetchRecommendedChannels(),
-      fetchTrendingChannels(),
-      fetchTopCategories(),
-    ]);
+  const [featured, following, live, categories] = await Promise.allSettled([
+    fetchFeaturedChannels(),
+    fetchFollowingChannels(),
+    fetchLiveNowChannels(),
+    fetchTopCategories(),
+  ]);
 
-    const parseChannels = (result: PromiseSettledResult<{ channels: DirectoryChannel[] }>) =>
-      result.status === "fulfilled" ? result.value.channels : [];
-
-    const parseCategories = (result: PromiseSettledResult<{ categories?: CategorySummary[] }>) =>
-      result.status === "fulfilled" ? result.value.categories ?? [] : [];
-
-    const followingChannels = (() => {
-      if (followingResult.status === "fulfilled") {
-        return followingResult.value.channels;
-      }
-      isAuthenticated = !isUnauthorizedFollowingResponse(followingResult.reason);
-      return [];
-    })();
-
-    return {
-      featured: parseChannels(featuredResult),
-      recommended: parseChannels(recommendedResult),
-      following: followingChannels,
-      liveNow: parseChannels(liveResult),
-      trending: parseChannels(trendingResult),
-      categories: parseCategories(topCategoriesResult),
-      isAuthenticated,
-    };
-  } catch (error) {
-    return {
-      ...emptyHomeData,
-      isAuthenticated,
-      error: error instanceof Error ? error.message : "Unable to load personalised rows",
-    };
-  }
+  return {
+    featured: featured.status === "fulfilled" ? featured.value.channels : [],
+    liveNow: live.status === "fulfilled" ? live.value.channels : [],
+    categories: categories.status === "fulfilled" ? categories.value.categories ?? [] : [],
+    isAuthenticated: following.status === "fulfilled"
+      ? true
+      : isUnauthorizedFollowingResponse(following.reason) ? false : undefined,
+    error: live.status === "rejected" ? "We couldn't refresh the live list." : undefined,
+  };
 }
 
 async function loadDirectoryData(query: string): Promise<DirectoryData> {

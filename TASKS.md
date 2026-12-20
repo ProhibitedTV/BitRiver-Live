@@ -1,5 +1,16 @@
 # TASKS
 
+## Beginner discovery and onboarding (#1321, #1465, #1297)
+
+- [x] 1. Made live channels watchable without a featured selection.
+  Directory and channel display suites passed (29 tests, four snapshots).
+  Covered guest, offline, search, loading, failures and changing slide counts.
+- [ ] 2. Tighten the layout and verify watch and setup paths on mobile and desktop.
+- [ ] 3. Integrate the onboarding draft, check translated commands and exercise
+  demo capture guardrails.
+- [ ] 4. Verify the viewer, stack and real stream, review capture output and
+  require protected checks before merging.
+
 ## RC23 installer and beginner path (#1432, #1297)
 
 - [x] 1. Confirm the current candidate against signed metadata, review PR

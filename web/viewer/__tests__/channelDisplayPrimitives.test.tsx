@@ -232,6 +232,15 @@ describe("channel display primitives", () => {
     expect(featured.asFragment()).toMatchSnapshot();
   });
 
+  test("removes navigation when the active slide leaves a single broadcast", () => {
+    const channels = buildFeaturedChannels();
+    const view = render(<FeaturedChannel channels={channels} autoPlay={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next featured channel" }));
+    view.rerender(<FeaturedChannel channels={[channels[0]]} autoPlay={false} />);
+    expect(screen.getByText(channels[0].channel.title)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /autoplay/i })).not.toBeInTheDocument();
+  });
+
   test("starts with autoplay disabled when reduced motion is preferred", () => {
     mockReducedMotionPreference(true);
     jest.useFakeTimers();
