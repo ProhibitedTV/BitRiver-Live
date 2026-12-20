@@ -2,6 +2,10 @@
 
 ## Portable viewer dependency refresh (#1445, #1448, #1471)
 
+- The Ubuntu baseline test still expects seven old package versions. Update
+  only its exact version fixtures to match the tested manifest and rerun
+  the full scripts suite. Preserve required assertions and audit thresholds.
+
 - Reconcile the three proposed groups with current main. Keep the newer
   Next.js and ESLint config, Sharp, optional Linux peers and libc selectors.
   Apply only the requested package records and necessary transitive updates.

@@ -10,7 +10,10 @@
   local disk exhaustion. Both platforms reported zero audit findings.
   Windows player, channel and adapter tests passed (34). Clean Node 24
   Alpine lint, 267 Jest tests, four snapshots and /viewer build passed.
-- [ ] 3. Use the existing Ubuntu test-all workflow for ./scripts/verify.sh
+- [x] 3. Ubuntu run 50694268038 caught stale package expectations before
+  verification. Updated seven exact fixtures. The entire scripts package
+  passed (22.276s) with all baseline and optional dependency checks intact.
+- [ ] 4. Use the existing Ubuntu test-all workflow for ./scripts/verify.sh
   and the browser suite before opening the PR. The remaining Windows
   host disk budget cannot support another full Docker build.
 
