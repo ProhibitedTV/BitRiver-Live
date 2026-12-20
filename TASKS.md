@@ -11,8 +11,11 @@
 - [x] 3. Integrated the onboarding draft. Four command blocks in all six
   translations match the README. 102 Markdown files and capture syntax
   passed. Missing confirmation, arbitrary origin and dirty checkout rejected.
-- [ ] 4. Verify the viewer, stack and real stream, review capture output and
-  require protected checks before merging.
+- [x] 4. Updated the reviewed fallback graphic snapshot. Full verifier with
+  --viewer passed (267 tests, four snapshots, lint, migrations and Compose).
+  All eight 1080p product stages passed in 30.258s. Verified four local PNG
+  hashes. Keep previous public images pending a settled mobile theme and
+  narrower Browse card. Require protected checks before squash.
 
 ## RC23 installer and beginner path (#1432, #1297)
 
