@@ -1,6 +1,21 @@
 # PLAN
 
-## Current scope - qualify and consolidate security queue (#1459, 2026-12-20)
+## Approved Actions refresh and first-run qualification (2026-12-20)
+
+- Integrate #1442, #1443, #1450, #1461, #1462, #1467 and #1472 together
+  against main 01ba6797. Review all 41 pin replacements, verify upstream
+  tags and inputs, and align the three exact upload SHA assertions. Keep
+  permissions, triggers, policies, release behavior and unrelated pins intact.
+- Run focused workflow tests and the full verifier with viewer and real media.
+  Require current protected CI and squash once. Reconcile bot PRs only after
+  verifying their actual changes landed. No release dispatch or promotion.
+- Separately exercise the documented Windows first run from clean source,
+  including credentials, smoke, restart and safe teardown. Use disposable
+  test state, check disk and port conflicts, and preserve the operator checkout.
+  Record friction and address reproducible problems with tests and docs.
+  No production host or contract changes. RC23 wording guard pending approval.
+
+## Completed scope - qualify and consolidate security queue (#1459, 2026-12-20)
 
 - Main remains `fbcaf9b3`; preserve the dirty primary checkout and unpublished
   `fix/viewer-release-readiness` at `8e6ef1ca`. Reuse its isolated worktree on
@@ -41,6 +56,15 @@
   config image. Evidence is secret-scanned under .artifacts/security-queue-20261220;
   only its newly downloaded 2 GB Trivy DB cache was reclaimed after recording
   identity. Reports and prior artifacts remain; no unrelated pruning occurred.
+- PR #1470 exact head `3852963d` passes protected CI `50674744087`, including
+  Merge gate and executed Linux/product/browser checks. Clear review state and
+  fresh main confirmed; normal squash merge is `01ba6797`. Reconcile only the
+  verified superseded #1464/#1468/#1469 drafts next; no broad gate closure.
+- Confirmed #1464/#1468/#1469 CLOSED as superseded, with branches/history retained.
+  #1470 is MERGED; 13 other PRs remain. Source checkpoints posted to #1459,
+  #1306/#1307 and release epic #1293; all remain open for unmet acceptance.
+  Additional runtime/tooling upgrades are not wholly superseded; Actions edits
+  require their own approval and protected qualification. RC23 is unchanged.
 
 ## Follow-up - prevent workers surviving failed API initialization
 

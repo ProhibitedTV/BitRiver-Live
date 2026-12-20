@@ -771,7 +771,7 @@ func TestProductionGoldenPathWorkflowOwnsRealComposeLifecycle(t *testing.T) {
 		"run: ./scripts/test-production-golden-path.sh --stack quickstart --client docker",
 		"production-golden-path.json",
 		"if: always()",
-		"actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a",
+		"actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
 	} {
 		if !strings.Contains(workflow, required) {
 			t.Fatalf("production golden-path workflow missing %q", required)
