@@ -8,14 +8,21 @@ For the promotion ladder that explains which checks are blocking or advisory at
 each stage, read [`docs/release-gates.md`](release-gates.md) before changing CI,
 release workflows, or operator-facing deployment behavior.
 
-Latest published candidate:
-[`v1.2.3-rc.22`](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.22)
-is historical evidence, **not eligible for stable promotion** because its
-production dependency graph contains critical CVE-2026-56854. Patched source
-and successor preparation are tracked in the [stable-line draft](releases/v1.2.3-draft.md).
+The latest published prerelease as of 2026-12-18 is
+[`v1.2.3-rc.23`](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.23).
+**Hold stable promotion.** RC23 predates the viewer dependency and upload
+authorization fixes. RC22 remains excluded by CVE-2026-56854. See the
+[stable-line draft](releases/v1.2.3-draft.md) for successor preparation.
 A successor must pass publication and pull-only product gates, then bind every
 external gate to its own signed root. Do not infer target-host approval from
 source, CI, hosted VM, or an earlier candidate's evidence.
+
+**Stream key exposure on older builds.** The public channel playback response
+could include a private ingest URL during a live stream. For any affected
+deployment, restrict public access until the fix is installed. Purge cached
+playback responses and rotate keys for channels that went live on that build.
+Update encoders before resuming streams. Verify that public playback omits
+`originUrl` and still plays video. Keep prior response bodies and logs private.
 
 **Canonical deployment path:** Production rollouts must flow through the
 repository-root `.env`, `deploy/docker-compose.yml`, and their guardrails

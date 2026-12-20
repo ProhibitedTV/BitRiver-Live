@@ -48,7 +48,7 @@ if [[ -z $artifact_dir ]]; then
 fi
 mkdir -p "$artifact_dir"
 artifact_dir="$(cd "$artifact_dir" && pwd -P)"
-if find "$artifact_dir" -mindepth 1 -print -quit | grep -q .; then
+if find "$artifact_dir" -mindepth 1 -print -quit | grep . >/dev/null; then
   echo "artifact directory must be empty: $artifact_dir" >&2
   exit 2
 fi

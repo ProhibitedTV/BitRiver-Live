@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Hls from "hls.js";
 import { reportViewerQoE } from "../lib/viewer-api";
@@ -22,7 +22,7 @@ type PlayerProps = {
 const ERROR_GRACE_MS = 3500;
 
 export function Player({
-  playback,
+  playback: details,
   channelId,
   live = false,
   liveState,
@@ -36,7 +36,17 @@ export function Player({
   const lastSampleRef = useRef<number>(0);
   const errorTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [runtimeState, setRuntimeState] = useState<UIState>(loading ? UIState.LoadingStream : UIState.StreamEnded);
-  const playbackSourceKey = playback?.playbackUrl ? `${playback.sessionId}:${playback.playbackUrl}` : undefined;
+  // Channel polls return new objects even when the active media is unchanged.
+  // Keep those updates (including poster changes) out of the player lifecycle.
+  const { sessionId, playbackUrl, protocol, latencyMode } = details ?? {};
+  const playback = useMemo(
+    () => sessionId === undefined ? undefined : { sessionId, playbackUrl, protocol, latencyMode },
+    [sessionId, playbackUrl, protocol, latencyMode]
+  );
+  const [attempt, setAttempt] = useState(0);
+  const playbackSourceKey = playbackUrl
+    ? JSON.stringify([channelId, sessionId, playbackUrl, protocol, latencyMode, attempt])
+    : undefined;
   const [runtimeSourceKey, setRuntimeSourceKey] = useState<string | undefined>(playbackSourceKey);
   const playbackSourceChanged = runtimeSourceKey !== playbackSourceKey;
 
@@ -281,7 +291,7 @@ export function Player({
       video.removeEventListener("error", onError);
       video.removeEventListener("timeupdate", onTimeUpdate);
     };
-  }, [channelId, playback, scheduleUnavailableWithGrace, clearErrorTimeout]);
+  }, [channelId, playback, playbackSourceKey, scheduleUnavailableWithGrace, clearErrorTimeout]);
 
   const stateFromChannel = (): UIState => {
     if (loading) {
@@ -375,7 +385,13 @@ export function Player({
     return (
       <div className="player-state-actions">
         {onRetry ? (
-          <Button onClick={onRetry} variant={state === UIState.StreamUnavailable ? "primary" : "secondary"}>
+          <Button
+            onClick={() => {
+              if (playbackUrl) setAttempt((current) => current + 1);
+              onRetry();
+            }}
+            variant={state === UIState.StreamUnavailable ? "primary" : "secondary"}
+          >
             {state === UIState.StreamEnded ? "Check for live stream" : "Retry playback"}
           </Button>
         ) : null}
@@ -427,7 +443,7 @@ export function Player({
     <div className="stack">
       {renderConfidenceStatus()}
       <div className="video-container">
-        <video ref={videoRef} controls playsInline muted={false} poster={playback.originUrl ?? undefined} />
+        <video ref={videoRef} controls playsInline muted={false} poster={details?.originUrl} />
       </div>
     </div>
   );

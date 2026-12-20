@@ -74,7 +74,7 @@ Prerequisites:
 
 - Windows 11 with Docker Desktop using Linux containers and the WSL 2 backend
 - Git
-- Go 1.26 or newer (the repository and production builders pin Go 1.26.5)
+- Go 1.26 or newer. Use the [pinned Go patch](.go-version) to match CI and production builds.
 - At least 4 logical CPUs, 8 GiB RAM, and 20 GiB free disk available to the stack
 
 From PowerShell:

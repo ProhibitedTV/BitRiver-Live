@@ -282,6 +282,60 @@ func TestReusableImageScanUsesVerifiedModuleProxyForComposeBuilds(t *testing.T) 
 	}
 }
 
+func TestImageScanCollectsCompleteComposeInventory(t *testing.T) {
+	workflow := readRepoFile(t, filepath.Dir(mustGetwd(t)), filepath.Join(".github", "workflows", "image-scan.yml"))
+	// Execute the workflow's own Bash with a fake Compose producer. In particular,
+	// a successful sort must never mask a failing producer with plausible output.
+	step := func(name string) string {
+		t.Helper()
+		_, body, ok := strings.Cut(strings.ReplaceAll(workflow, "\r\n", "\n"), "- name: "+name+"\n        run: |\n")
+		if !ok {
+			t.Fatalf("missing image scan step %q", name)
+		}
+		body, _, _ = strings.Cut(body, "\n      - name:")
+		return strings.ReplaceAll("\n"+body, "\n          ", "\n")
+	}
+	prepare := step("Prepare Compose environment")
+	collect := step("Collect Compose images")
+	bash := testBash(t)
+	const producer = `
+docker() {
+  [[ "$*" == "compose --env-file .ci.env -f deploy/docker-compose.yml config --images" ]] || return 2
+  cmp -s .ci.env .env || return 3
+  [[ "$CASE" != empty ]] || return 0
+  for component in live viewer srs-controller transcoder ome-config ome-config; do
+    [[ "$component" == "$CASE" ]] || echo "ghcr.io/prohibitedtv/bitriver-$component:ci"
+  done
+  [[ "$CASE" != failed ]]
+}
+`
+	for _, scenario := range []string{"complete", "empty", "failed", "viewer", "ome-config", "existing-env"} {
+		t.Run(scenario, func(t *testing.T) {
+			dir := t.TempDir()
+			envFile := filepath.Join(dir, ".env")
+			if scenario == "existing-env" {
+				if err := os.WriteFile(envFile, []byte("preserve"), 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Each step has a fresh shell, just as it does on the runner.
+			cmd := exec.Command(bash, "-ec", "(\n"+prepare+"\n)\n"+producer+collect)
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "RUNNER_TEMP=.", "CASE="+scenario)
+			output, err := cmd.CombinedOutput()
+			if (err == nil) != (scenario == "complete") {
+				t.Fatalf("collection error %v, output %s", err, output)
+			}
+			if scenario == "complete" && strings.Count(string(output), "bitriver-ome-config:ci") != 1 {
+				t.Fatalf("expected one distinct OME config image, got %s", output)
+			}
+			if scenario == "existing-env" && readRepoFile(t, dir, ".env") != "preserve" {
+				t.Fatal("image scan overwrote an existing root environment")
+			}
+		})
+	}
+}
+
 func TestVerifySelectsPythonRunnerForRepositoryChecks(t *testing.T) {
 	repoRoot := filepath.Dir(mustGetwd(t))
 	verify := readRepoFile(t, repoRoot, filepath.Join("scripts", "verify.sh"))

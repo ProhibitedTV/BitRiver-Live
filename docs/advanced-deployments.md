@@ -337,14 +337,14 @@ If queues back up (late segments, rising encode latency, or dropped viewer conne
 The API emits hardening headers by default so the control centre and embedded viewer ship with internet-safe defaults:
 
 - `Content-Security-Policy`:
-  - Admin/API and other non-viewer routes use `default-src 'self'; connect-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`
-  - Proxied `/viewer` responses use the same default directives, but `script-src` is relaxed to `script-src 'self' 'unsafe-inline'` so the Next.js viewer bootstrap can hydrate and attach interactive controls.
+  - Admin/API and other non-viewer routes use `default-src 'self'; connect-src 'self'; media-src 'self'; img-src 'self' data:; script-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'`
+  - Proxied `/viewer` pages use `script-src 'self' 'unsafe-inline'` for Next.js hydration. The configured HTTP(S) media origins are added to `connect-src` and `media-src`. Only `media-src` also allows `blob:` so hls.js can attach a MediaSource object URL to the video element.
 - `X-Frame-Options`: `DENY`
 - `Referrer-Policy`: `no-referrer`
 - `Permissions-Policy`: `camera=(), microphone=(), geolocation=()`
 - `X-Content-Type-Options`: `nosniff`
 
-When you proxy the Next.js viewer through `/viewer`, BitRiver automatically relaxes only that route family's `script-src` directive to `script-src 'self' 'unsafe-inline'` so the shipped Next bootstrap scripts can hydrate the page. The rest of the default directives stay the same, and `--security-csp` / `BITRIVER_LIVE_SECURITY_CSP` still replace the entire policy when you need a custom header.
+`--security-csp` and `BITRIVER_LIVE_SECURITY_CSP` replace the entire policy. If you set a custom policy or add another CSP at your reverse proxy, allow `blob:` in the viewer's `media-src` and keep playlist and segment origins in `connect-src`. Check for advancing video in a browser through the public viewer URL. Successful playlist requests alone can hide a blocked media source.
 
 Override the policy when you need to embed the admin panel or viewer inside a trusted host or allow external resources. Flags and environment variables let you tune the response headers without recompiling:
 

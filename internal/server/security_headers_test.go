@@ -56,7 +56,7 @@ func TestDefaultViewerContentSecurityPolicyAllowsConfiguredMediaOrigins(t *testi
 
 	for _, expected := range []string{
 		"connect-src 'self' https://stream.example.com http://media.example.com:9080;",
-		"media-src 'self' https://stream.example.com http://media.example.com:9080;",
+		"media-src 'self' https://stream.example.com http://media.example.com:9080 blob:;",
 	} {
 		if !strings.Contains(policy, expected) {
 			t.Fatalf("expected viewer policy to contain %q, got %q", expected, policy)
@@ -65,6 +65,49 @@ func TestDefaultViewerContentSecurityPolicyAllowsConfiguredMediaOrigins(t *testi
 	for _, forbidden := range []string{"/live", "/hls", "user:secret", "ignored.example.com"} {
 		if strings.Contains(policy, forbidden) {
 			t.Fatalf("expected viewer policy to exclude %q, got %q", forbidden, policy)
+		}
+	}
+}
+
+func TestMediaSourceBlobsAreLimitedToDefaultViewerMedia(t *testing.T) {
+	t.Parallel()
+	viewer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer viewer.Close()
+	origin, err := url.Parse(viewer.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const custom = "default-src 'self'; media-src 'none'"
+	for _, tc := range []struct {
+		path, override string
+		wantBlob       bool
+	}{
+		{"/viewer/channels/example", "", true},
+		{"/admin", "", false},
+		{"/healthz", "", false},
+		{"/viewer/channels/example", custom, false},
+	} {
+		handler, _ := newTestHandler(t)
+		srv, err := New(handler, Config{
+			ViewerOrigin: origin,
+			Security:     SecurityConfig{ContentSecurityPolicy: tc.override},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec := httptest.NewRecorder()
+		srv.httpServer.Handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+		policy := rec.Header().Get("Content-Security-Policy")
+		if tc.override != "" && policy != tc.override {
+			t.Errorf("custom policy changed to %q", policy)
+		}
+		if policy == "" || strings.Contains(policy, "blob:") != tc.wantBlob {
+			t.Errorf("%s unexpected policy %q", tc.path, policy)
+		}
+		if tc.wantBlob && (strings.Count(policy, "blob:") != 1 || !strings.Contains(policy, "media-src 'self' blob:;")) {
+			t.Errorf("only viewer media may load object URLs, got %q", policy)
 		}
 	}
 }

@@ -221,6 +221,56 @@ describe("Player", () => {
     nativeCapability.mockRestore();
   });
 
+  test("keeps live playback attached on metadata refresh and reconnects to a changed source", () => {
+    mockHlsConstructor.supported = true;
+    const source = {
+      sessionId: "session-1",
+      startedAt: new Date().toISOString(),
+      protocol: "ll-hls",
+      playbackUrl: "https://example.test/live.m3u8"
+    };
+    const { container, rerender } = render(<Player channelId="chan-1" playback={source} />);
+    const video = container.querySelector("video");
+    act(() => { video?.dispatchEvent(new Event("playing")); });
+    rerender(<Player channelId="chan-1" playback={{ ...source, originUrl: "https://example.test/new.jpg" }} />);
+    expect(mockHlsConstructor.destroy).not.toHaveBeenCalled();
+    expect(mockHlsConstructor.attachMedia).toHaveBeenCalledTimes(1);
+    expect(container.querySelector("video")).toBe(video);
+    expect(video).toHaveAttribute("poster", "https://example.test/new.jpg");
+    expect(screen.getByText("Live")).toBeVisible();
+
+    rerender(<Player channelId="chan-1" playback={{ ...source, sessionId: "session-2" }} />);
+    expect(mockHlsConstructor.destroy).toHaveBeenCalledTimes(1);
+    const next = { ...source, sessionId: "session-2", playbackUrl: "https://example.test/alternate.m3u8" };
+    rerender(<Player channelId="chan-1" playback={next} />);
+    expect(mockHlsConstructor.loadSource).toHaveBeenLastCalledWith(next.playbackUrl);
+    rerender(<Player channelId="chan-1" playback={{ ...next, latencyMode: "low-latency" }} />);
+    expect(mockHlsConstructor).toHaveBeenLastCalledWith({ lowLatencyMode: true });
+    expect(mockHlsConstructor.attachMedia).toHaveBeenCalledTimes(4);
+  });
+
+  test("retry reattaches the same source after the failed video has been removed", async () => {
+    mockHlsConstructor.supported = true;
+    const user = userEvent.setup();
+    const onRetry = jest.fn();
+    const source = { sessionId: "session-1", startedAt: new Date().toISOString(), playbackUrl: "https://example.test/live.m3u8" };
+    const { container } = render(<Player channelId="chan-1" playback={source} onRetry={onRetry} />);
+    jest.useFakeTimers();
+    try {
+      act(() => {
+        container.querySelector("video")?.dispatchEvent(new Event("error"));
+        jest.advanceTimersByTime(3500);
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(container.querySelector("video")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Retry playback" }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(mockHlsConstructor.attachMedia).toHaveBeenCalledTimes(2);
+    expect(mockHlsConstructor.attachMedia).toHaveBeenLastCalledWith(container.querySelector("video"));
+  });
+
   test("delays stream unavailable to allow reconnect attempts", async () => {
     mockHlsConstructor.supported = true;
     jest.useFakeTimers();

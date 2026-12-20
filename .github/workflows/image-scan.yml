@@ -43,6 +43,9 @@ jobs:
 
       - name: Prepare Compose environment
         run: |
+          set -euo pipefail
+          set -o noclobber
+          umask 077
           cat <<'ENV' > .ci.env
           BITRIVER_LIVE_IMAGE_TAG=ci
           BITRIVER_VIEWER_IMAGE_TAG=ci
@@ -66,6 +69,8 @@ jobs:
           BITRIVER_SRS_PUBLIC_RTMP_BASE_URL=rtmp://example.com/live
           BITRIVER_OME_PUBLIC_LLHLS_BASE_URL=https://example.com/live
           ENV
+          # --env-file controls interpolation. Services also load ../.env.
+          cat .ci.env > .env
 
       - name: Build local images from the Compose stack
         env:
@@ -82,8 +87,17 @@ jobs:
 
       - name: Collect Compose images
         run: |
-          docker compose --env-file .ci.env -f deploy/docker-compose.yml config --images | sort -u > /tmp/compose-images.txt
-          cat /tmp/compose-images.txt
+          set -euo pipefail
+          inventory="$RUNNER_TEMP/compose-images.txt"
+          docker compose --env-file .ci.env -f deploy/docker-compose.yml config --images | sort -u > "$inventory"
+          for component in live viewer srs-controller transcoder ome-config; do
+            image="ghcr.io/prohibitedtv/bitriver-$component:ci"
+            if ! grep -Fxq "$image" "$inventory"; then
+              echo "Missing required Compose image: $image" >&2
+              exit 1
+            fi
+          done
+          cat "$inventory"
 
       - name: Install Trivy
         run: |
@@ -98,7 +112,7 @@ jobs:
 
       - name: Verify ome-config has no OS-package CVEs
         run: |
-          mapfile -t ome_config_images < <(grep -E '^ghcr\.io/prohibitedtv/bitriver-ome-config:' /tmp/compose-images.txt)
+          mapfile -t ome_config_images < <(grep -E '^ghcr\.io/prohibitedtv/bitriver-ome-config:' "$RUNNER_TEMP/compose-images.txt")
           if ((${#ome_config_images[@]} != 1)); then
             printf 'Expected exactly one Compose ome-config image, found %d\n' "${#ome_config_images[@]}" >&2
             exit 1
@@ -124,7 +138,7 @@ jobs:
                   "$image"
                 ;;
             esac
-          done < /tmp/compose-images.txt
+          done < "$RUNNER_TEMP/compose-images.txt"
 
       - name: Scan pinned third-party images for critical vulnerabilities (informational)
         run: |
@@ -154,4 +168,4 @@ jobs:
               --ignorefile "$ignore_file" \
               --no-progress \
               "$image"
-          done < /tmp/compose-images.txt
+          done < "$RUNNER_TEMP/compose-images.txt"

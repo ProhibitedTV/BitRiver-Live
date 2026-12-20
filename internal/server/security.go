@@ -74,16 +74,13 @@ func defaultViewerContentSecurityPolicy(frameAncestors string, mediaOrigins ...s
 	return buildContentSecurityPolicy(frameAncestors, true, mediaOrigins...)
 }
 
-func buildContentSecurityPolicy(frameAncestors string, allowInlineScripts bool, mediaOrigins ...string) string {
+func buildContentSecurityPolicy(frameAncestors string, viewer bool, mediaOrigins ...string) string {
 	value := frameAncestors
 	if value == "" {
 		value = defaultFrameAncestors
 	}
 
 	scriptSource := "script-src 'self'; "
-	if allowInlineScripts {
-		scriptSource = "script-src 'self' 'unsafe-inline'; "
-	}
 	mediaSources := []string{"'self'"}
 	seen := map[string]struct{}{"'self'": {}}
 	for _, raw := range mediaOrigins {
@@ -98,10 +95,16 @@ func buildContentSecurityPolicy(frameAncestors string, allowInlineScripts bool, 
 		seen[origin] = struct{}{}
 		mediaSources = append(mediaSources, origin)
 	}
-	mediaSource := strings.Join(mediaSources, " ")
+	connectSource := strings.Join(mediaSources, " ")
+	mediaSource := connectSource
+	if viewer {
+		scriptSource = "script-src 'self' 'unsafe-inline'; "
+		// hls.js attaches a MediaSource object URL to the video element.
+		mediaSource += " blob:"
+	}
 
 	return "default-src 'self'; " +
-		"connect-src " + mediaSource + "; " +
+		"connect-src " + connectSource + "; " +
 		"media-src " + mediaSource + "; " +
 		"img-src 'self' data:; " +
 		scriptSource +

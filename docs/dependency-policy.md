@@ -56,12 +56,30 @@ Use this read-only check locally or in CI to ensure `go.sum` was not cleared:
 
 ## Supported production lines
 
-- Go: minimum 1.26.0; CI and builder images pin 1.26.5 through `.go-version`. Patch releases are adopted promptly, and a new Go major is evaluated before the current line leaves the official two-release support window.
+- Go 1.26.0 is the minimum source language version. CI and production builders use the exact patch in [`.go-version`](../.go-version). The December 2026 baseline is Go 1.26.12.
 - Node.js: 24 LTS only for the viewer. `.nvmrc`, CI, release jobs, and the viewer image must agree on major 24.
 - Next.js: 16.x Active LTS with React 19.3.x. Security and patch updates are reviewed within seven days; major upgrades require the full viewer build and Playwright gates.
 - Lockfiles and checksums are release inputs. Dependency PRs must include the resolved diff, audit result, and applicable runtime tests.
 
 Dependabot checks GitHub Actions, Go modules, and viewer npm dependencies weekly. Minor and patch updates are grouped by runtime area; major updates remain isolated for explicit migration review.
+
+### Maintaining the Go toolchain
+
+Review [Go release history and support dates](https://go.dev/doc/devel/release)
+alongside weekly dependency updates. Evaluate the next Go line while both
+lines are supported. Apply security patches to the current line in these steps.
+
+1. Update `.go-version`, the reviewed version in `scripts/runtime_baseline_test.go`
+   and the first stage of the root, transcoder, SRS controller and OME config
+   Dockerfiles together. Keep each builder's image variant and local toolchain
+   selection. A compiler patch alone needs no module or mirror edits.
+2. Compare `go env GOVERSION` with the pin, then run `./scripts/verify.sh --viewer`
+   and `./scripts/run-govulncheck.sh`. Check the compiler reported in the raw
+   scanner configuration for the root and every replacement module.
+3. Rebuild the images. Use `go version -m` on the extracted service binaries,
+   bootstrap helper and OME configuration CLI to verify their compiler.
+   Repeat the [media and release checks](release-gates.md) on the rebuilt
+   images. A patched source tree leaves previously published artifacts unchanged.
 
 Viewer lock updates must retain optional WebAssembly dependency entries used by
 Sharp and the native resolver fallback, even when they are not installed on the
@@ -91,18 +109,26 @@ Go exceptions live in `scripts/govulncheck-baseline.json`; the scanner rejects i
 
 ## Current security mitigations
 
-The October 2026 viewer qualification adopts Next.js/ESLint config 16.3.8 and
-brace-expansion 5.0.12 to address newly reported critical/high findings. The
-existing CommonJS adapter remains necessary for legacy minimatch consumers.
-Browserslist 4.28.9, PostCSS 8.5.28, and Sharp 0.35.5 overrides remain release
-inputs; reevaluate their resolved pins whenever the viewer toolchain changes.
+The December source update pairs Next.js and eslint-config-next 16.5.3
+with Sharp 0.35.6. It also locks cross-spawn 7.1.2, ws 8.23.4, Zod 4.6.7
+and both supported semver lines (6.3.2 and 7.8.6). Keep Browserslist 4.28.9,
+PostCSS 8.5.28 and the brace-expansion 5.0.12 CommonJS adapter in place.
+
+Jest, test-exclude and TypeScript ESLint still request older glob or
+minimatch versions. The scoped overrides select glob 14.0.9 and minimatch
+11.0.18 for those consumers while preserving ESLint's callable minimatch 3.
+Recheck the overrides when the parent ranges change. Test file discovery,
+lint, the browser suite and a clean Alpine build before removing them.
+Windows lockfile updates can drop optional @emnapi/core and @emnapi/runtime
+entries. Keep the optional dependency check and verify `npm ci` on both
+Windows and Alpine before accepting a regenerated lockfile.
 
 The October 7 refresh adopts Sharp 0.35.5 for the upstream librsvg fix
 ([GHSA-wq5f-xc86-pv6w](https://github.com/lovell/sharp/security/advisories/GHSA-wq5f-xc86-pv6w))
 and pins source-map-js 1.2.2 for indexed source-map offset denial of service
 ([GHSA-68fv-2mgg-jv7q](https://github.com/advisories/GHSA-68fv-2mgg-jv7q)).
-The high/critical audit gate remains unchanged. Remaining moderate findings in
-the Jest tooling chain must be reported, not described as a clean audit.
+The high/critical audit gate remains unchanged. Report any moderate findings
+separately even when that gate passes.
 These source patches do not change already published RC23 bytes; that candidate
 cannot be approved for stable promotion using the refreshed source audit.
 

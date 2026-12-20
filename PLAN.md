@@ -1,5 +1,135 @@
 # PLAN
 
+## Current scope - qualify and consolidate security queue (#1459, 2026-12-20)
+
+- Main remains `fbcaf9b3`; preserve the dirty primary checkout and unpublished
+  `fix/viewer-release-readiness` at `8e6ef1ca`. Reuse its isolated worktree on
+  `fix/security-release-queue`; no new release or operator deployment.
+- PR #1470 at `6f92a351` already contains the older scan/dependency fixes and
+  reviewed full-consumption shell predicates, with 13 successful hosted checks.
+  Merge its history into the newer local security/runtime fixes without force
+  pushing. Keep the existing backup/Helm parity and the newer compatible pins,
+  exact Go 1.26.12 builders, fail-closed scan inventory and regression tests.
+- Existing approval covers the image inventory repair; preserve scan severity,
+  audit policy and required checks. No new CI policy, Compose/root-env/generated
+  OME expectation or cross-cutting refactor is included. Resolve overlap by
+  reviewing both diffs, not by selecting whole sides indiscriminately.
+- Revalidate the combined source: focused baseline/scan/shell/runtime tests,
+  fresh npm audit, literal forced-viewer verifier with the eight-stage actual
+  product path, browser matrix, vet, Go scanner and image scans. Earlier local
+  and hosted reports are historical until the new head passes its own gates.
+- Docker Desktop has been restored; check fixed container names and project
+  teardown. C: has only about 3 GiB free: monitor space, reuse caches, preserve
+  diagnostics and do not prune unrelated images, volumes, caches or user data.
+- Publish to existing #1470 only after local checks pass; then require protected
+  exact-head CI, current base, clear reviews and normal squash merge. Only after
+  confirmed merge, close demonstrably superseded drafts and update #1459/#1306.
+  Leave unqualified dependency/Actions PRs, candidate and physical gates open.
+- Integration review retained the newer package/runtime/scan files exactly;
+  the lock also retains four existing PR glibc/musl architecture annotations.
+  No resolved version was downgraded. Focused scripts (including inventory and
+  Helm parity), API, server and app suites pass; no conflict markers remain.
+- Bring the root Unreleased changelog into sync with the existing release draft:
+  exact Go/Next pins, private-origin removal, playback continuity/CSP, startup
+  worker ordering and scan/shell reliability. No published-version claims.
+- Combined-source local gates now pass: zero-finding full npm audit, complete
+  verifier with eight real media stages (27.559s), 233 Jest/four snapshots,
+  69 browser cases/three established skips, vet, nine Go scans and six exact-ID
+  image policies. All five executables report Go 1.26.12. Edge advances 55
+  frames/3.59s at 1080p with no private fields, playlist or policy errors.
+- Real workflow preparation/collection returns 11 images and exactly one OME
+  config image. Evidence is secret-scanned under .artifacts/security-queue-20261220;
+  only its newly downloaded 2 GB Trivy DB cache was reclaimed after recording
+  identity. Reports and prior artifacts remain; no unrelated pruning occurred.
+
+## Follow-up - prevent workers surviving failed API initialization
+
+- The Go 1.26.12 vet pass reports an uncanceled worker context when
+  `NewHTTPServer` rejects configuration. Session purge, chat consumption
+  and upload recovery can start before the constructor returns an error
+  and its store cleanup runs.
+- Defer background work until HTTP setup has succeeded. Keep handler wiring,
+  startup before serving requests and the normal shutdown path intact.
+  Use the existing app factories and private test fixtures to exercise
+  rejected and valid configurations. Check worker start and cancellation
+  without external services, sleeps or scheduler timing assumptions.
+- Test the app runtime and repeat first-party vet, the scanner and the
+  stack qualification on the final revision. No new operator settings.
+
+## Current scope - Go 1.26.12 and repeatable patch upgrades (2026-12-18)
+
+- Continue the isolated, previously qualified branch at `c70f60bd`. The
+  approved patch moves the shared CI pin and all four Linux builders from
+  1.26.5 to 1.26.12. Keep the 1.26.0 source compatibility floor, dependencies,
+  offline defaults, operator checkout and deployment contract unchanged.
+- Verify exact Go builder tags, including the Alpine variants. Existing
+  substring checks can accept comments and longer, unintended tags.
+  Derive test fixture versions from the shared pin and document the patch
+  review cycle, upstream support window and real binary checks.
+- Scanner summaries currently show the module floor. If separately approved,
+  distinguish the running compiler from the module minimum in that report.
+  Preserve gate severity, policy, platform coverage and the exception list.
+- Validate the focused baseline and fixture tests, offline Go packages,
+  scanner policy for all nine modules, viewer lint/tests, PostgreSQL migrations,
+  Compose boot, 1080p Docker product path and live browser frame progression.
+  Inspect the compiler embedded in each shipped Go executable and rescan
+  actual local images. Retain fresh evidence separately from the earlier run.
+- Host disk space is limited. Use disposable isolated resources and check
+  space during builds. Do not prune unrelated data. Source checks cannot
+  approve immutable releases or replace clean Ubuntu/XOA and proxy acceptance.
+
+## Follow-up - keep ingest credentials out of public playback
+
+- An image policy violation during successful Edge playback prompted a
+  response review. SRS creates a private pull URL containing the stream key.
+  The public playback handler copies this URL into an optional field which
+  the viewer treats as a poster. Keep that internal URL on the control plane.
+- Remove the optional origin from public playback only. Preserve owner
+  session telemetry, public LL-HLS and rendition URLs, and the ingest contract.
+  Exercise guest and signed-in responses over HTTP against private fixtures.
+  Verify omission again on the isolated product run without logging secrets.
+- Document upgrade and rotation guidance. Recheck the server and media gates,
+  image identities, browser delivery, credentials scan and teardown.
+
+## Follow-up - genuine browser playback through the API proxy
+
+- Two real 1080p golden-path passes decoded both media paths while Edge
+  received playlists but failed to load video metadata (media error 4).
+  The proxy's viewer CSP omits the local blob URL used by hls.js. Reproduce
+  the browser decision, then permit only the necessary viewer media source.
+  Preserve connect, script, non-viewer, framing and explicit operator policy.
+- Channel pages poll every 30 seconds. Player effects depend on the entire
+  playback object. Test whether identical source data restarts playback.
+  Keep a stable source attached across metadata refreshes, with fresh
+  attachment on a changed session, URL, protocol, latency or explicit retry.
+- Exercise default and custom proxy headers, player lifecycle and a browser
+  refresh with changing metadata. Repeat full verification, image scans,
+  and the unmodified product gate with real browser frame measurement.
+  Do not lower verification requirements or change Compose or env contracts.
+
+## Current scope - qualify single-host release source (#1459, 2026-12-18)
+
+- Work from protected main `fbcaf9b3` in a clean, isolated worktree. Preserve
+  operator files, existing services, data, and the release/deployment contract.
+  GitHub lists RC23 as a prerelease. It predates main and this work.
+- Reproduce viewer audit and Compose image inventory outcomes before edits.
+  Compare the existing viewer repair (`791bbfbb`) with npm 11 resolution,
+  keeping only necessary, compatible, exact pins and an installable lock.
+  Check both runtime and development dependencies. Avoid force upgrades,
+  severity exceptions and changes to the shipped Compose or OME contract.
+- Validate clean install, audit, lint, Jest, production build, browser flows,
+  Go tests and the repository verifier. Approval covers the image-scan job's
+  missing disposable env and masked collection errors, preserving all scans.
+  Confirm inventory against real Compose and exercise failure cases.
+- Browser qualification exposed three fixed port-3000 expectations for a
+  valid share URL on an alternate Playwright origin. Derive the exact URL
+  from the configured base URL and fixture channel, then test both ports.
+  Leave copy, link and live-transition checks intact.
+- Check available disk and fixed container names before disposable smoke or
+  1080p product tests. Keep credentials and raw logs out of tracked evidence.
+  Separate browser fixtures, source-stack proof, exact package tests and
+  external gates. No publication, stable promotion or live host changes.
+
 ## Current scope - bind restored PostgreSQL trio to host recovery manifest (#1299) (2026-11-11)
 
 - Read-only finding: `build_restore_report` validates a recovered Postgres backup trio but discards the returned verified hashes and fingerprint, while `verify_backup_set` checks only the nested trio's filenames. A rechecksummed outer host manifest can therefore carry a different Postgres hash/fingerprint identity, yet a restored host report can claim `status: passed` and propagate the wrong binding into disaster-recovery evidence.

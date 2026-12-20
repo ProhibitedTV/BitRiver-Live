@@ -366,13 +366,18 @@ CI (`v1.6.0`, matching `.github/workflows/go-unit-tests.yml`) instead of
 `@latest`; pinning keeps local and CI evidence comparable on Go 1.26.
 
 `./scripts/run-govulncheck.sh` enforces the current vulnerability policy for the
-pinned Go 1.26.5 toolchain and writes structured artifacts under
+toolchain pinned by [`.go-version`](../.go-version) and writes structured artifacts under
 `.artifacts/govulncheck/<timestamp>/`:
 
 - `raw/*.jsonl`: full per-scan govulncheck JSON output for audit/history.
 - `findings.json`: normalized findings with module + scan + platform metadata.
 - `new-findings.json`: only new disallowed findings (compared to baseline).
 - `summary.json`: counts plus categorized finding lists.
+
+For patch-level release evidence, compare `config.go_version` in each raw
+scan to `go env GOVERSION` and the pin in `.go-version`. The current
+`summary.json` field `go_version` comes from the module's `go` directive.
+It can remain at 1.26.0 after a compiler upgrade.
 
 Execution policy:
 
@@ -418,6 +423,14 @@ CI orchestrator calls this same reusable workflow instead of embedding a second
 scanner implementation. It keeps **CRITICAL** gating enabled for first-party images
 (`ghcr.io/prohibitedtv/*` and local `bitriver-live/*` builds) and runs a
 separate informational scan for pinned third-party images.
+
+The scan job uses a disposable checkout. Its synthetic `.ci.env` supplies
+interpolation values and a matching root `.env` supplies service env files.
+Preparation refuses to overwrite existing files. A Compose error or a
+missing first-party image stops collection before Trivy runs. All scans read
+the same deduplicated inventory in the runner's temporary directory. The
+OME config image must occur exactly once and pass an additional OS package
+scan at every severity. Treat collection errors as incomplete scans.
 
 When a third-party base image ships an unavoidable finding (for example, a
 distro package marked `will_not_fix`), add a tightly scoped exception under

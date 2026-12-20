@@ -67,6 +67,25 @@ test.describe("channel playback and chat integration", () => {
     await expect(page.getByText("3 messages")).toBeVisible();
   });
 
+  test("a channel refresh updates the title without replacing the active HLS source", async ({ page }) => {
+    await page.clock.install();
+    let title = playbackResponse.channel.title;
+    await page.route("**/api/viewer/me", (route) => route.fulfill({ status: 401, json: unauthenticatedViewer }));
+    await page.route(`**/api/channels/${channelId}/chat**`, (route) => route.fulfill({ json: chatHistory }));
+    await page.route(`**/api/channels/${channelId}/playback`, (route) =>
+      route.fulfill({ json: { ...playbackResponse, channel: { ...playbackResponse.channel, title } } })
+    );
+    await page.goto(`/channels/${channelId}`);
+    const video = page.locator("video");
+    await expect(video).toHaveAttribute("src", /^blob:/);
+    const source = await video.getAttribute("src");
+
+    title = "Updated broadcast title";
+    await page.clock.fastForward(31_000);
+    await expect(page.getByRole("heading", { name: title, exact: true })).toBeVisible();
+    expect(await video.getAttribute("src")).toBe(source);
+  });
+
   test("offers retry when playback API fails then recovers", async ({ page }) => {
     let playbackAttempts = 0;
     let allowPlaybackRecovery = false;

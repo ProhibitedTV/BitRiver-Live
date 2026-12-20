@@ -55,12 +55,12 @@ require_command() {
 validate_source_identity() {
   if [ "$SOURCE_RELEASE" != "unknown" ] &&
      ! printf '%s\n' "$SOURCE_RELEASE" |
-       grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$'; then
+       grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$' >/dev/null; then
     echo "error: BITRIVER_BACKUP_SOURCE_RELEASE must be an exact v-prefixed release or 'unknown'" >&2
     exit 1
   fi
   if [ "$SOURCE_COMMIT" != "unknown" ] &&
-     ! printf '%s\n' "$SOURCE_COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+     ! printf '%s\n' "$SOURCE_COMMIT" | grep -E '^[0-9a-f]{40}$' >/dev/null; then
     echo "error: BITRIVER_BACKUP_SOURCE_COMMIT must be a full lowercase commit SHA or 'unknown'" >&2
     exit 1
   fi
@@ -124,7 +124,7 @@ SQL
   fi
   rm -f "$snapshot_pipe"
   snapshot_pipe=""
-  if ! printf '%s\n' "$snapshot_id" | grep -Eq '^[0-9A-Fa-f-]+$'; then
+  if ! printf '%s\n' "$snapshot_id" | grep -E '^[0-9A-Fa-f-]+$' >/dev/null; then
     echo "error: Postgres returned an invalid snapshot identifier" >&2
     exit 1
   fi
