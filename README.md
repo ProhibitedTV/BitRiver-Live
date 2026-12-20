@@ -1,5 +1,9 @@
 # BitRiver Live
 
+[English](README.md) · [Español](docs/i18n/es.md) · [Français](docs/i18n/fr.md) · [Deutsch](docs/i18n/de.md) · [Português (Brasil)](docs/i18n/pt-BR.md) · [日本語](docs/i18n/ja.md) · [简体中文](docs/i18n/zh-CN.md)
+
+[Documentation languages and translation scope](docs/i18n/README.md)
+
 [![CI](https://github.com/ProhibitedTV/BitRiver-Live/actions/workflows/ci.yml/badge.svg)](https://github.com/ProhibitedTV/BitRiver-Live/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/ProhibitedTV/BitRiver-Live?include_prereleases&sort=semver)](https://github.com/ProhibitedTV/BitRiver-Live/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
@@ -41,6 +45,8 @@ capture, not concept art._
   a boot-managed Ubuntu Compose lifecycle.
 
 ![BitRiver Live live directory](docs/assets/screenshots/live-directory.png)
+
+[Refresh these product captures](docs/assets/screenshots/README.md) using a disposable demo stack.
 
 ## Choose your path
 
@@ -101,9 +107,13 @@ At the email prompt, enter your address or press Enter to use the local
 default. Keep the generated `.env` for future starts. Never share or commit it.
 The stack stays running after the four checks pass.
 
-For the shorter source path on Linux, macOS, or Git Bash:
+On Linux, macOS, or Git Bash, start from a fresh terminal with Git, Go
+and Docker Compose V2 installed. Skip the first two commands if you are
+already in the checkout.
 
 ```bash
+git clone https://github.com/ProhibitedTV/BitRiver-Live.git
+cd BitRiver-Live
 go run ./cmd/bitriver env init --env-file ./.env
 BITRIVER_LIVE_MODE=development ./scripts/quickstart.sh --image-source build
 ```

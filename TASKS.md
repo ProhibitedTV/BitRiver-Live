@@ -1,5 +1,22 @@
 # TASKS
 
+## Beginner discovery and onboarding (#1321, #1465, #1297)
+
+- [x] 1. Made live channels watchable without a featured selection.
+  Directory and channel display suites passed (29 tests, four snapshots).
+  Covered guest, offline, search, loading, failures and changing slide counts.
+- [x] 2. Production build and nine Chromium homepage/mobile tests passed.
+  Checked guest navigation and six rendered states at 320–1360 px. Fixed
+  the narrowest overflow and unreadable counts on light theme overlays.
+- [x] 3. Integrated the onboarding draft. Four command blocks in all six
+  translations match the README. 102 Markdown files and capture syntax
+  passed. Missing confirmation, arbitrary origin and dirty checkout rejected.
+- [x] 4. Updated the reviewed fallback graphic snapshot. Full verifier with
+  --viewer passed (267 tests, four snapshots, lint, migrations and Compose).
+  All eight 1080p product stages passed in 30.258s. Verified four local PNG
+  hashes. Keep previous public images pending a settled mobile theme and
+  narrower Browse card. Require protected checks before squash.
+
 ## RC23 installer and beginner path (#1432, #1297)
 
 - [x] 1. Confirm the current candidate against signed metadata, review PR

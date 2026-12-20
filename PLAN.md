@@ -1,5 +1,19 @@
 # PLAN
 
+## Beginner discovery and onboarding (#1321, #1465, #1297)
+
+- A real stream reached the directory while the homepage still announced
+  the first broadcast was pending. Prefer live picks, fall back to live
+  results, and distinguish a new instance from search, offline, loading
+  and unavailable data. Keep working rows usable on partial failures.
+- Keep the live entry point in reach on phones. Check keyboard navigation,
+  long titles, missing artwork, motion settings and one-channel controls.
+- Reconcile the onboarding draft with the current source flow. Check all
+  six translations, local demo capture safeguards and actual browser output.
+  Keep private data and unreviewed imagery out of the repository.
+- Run focused Jest, browser layout and docs checks, then the viewer-enabled
+  verifier with real streaming. No API, workflow or deployment changes.
+
 ## Verified installer guidance and first use (#1432, #1297)
 
 - Review follow-up. Check every concrete candidate tag and provenance field

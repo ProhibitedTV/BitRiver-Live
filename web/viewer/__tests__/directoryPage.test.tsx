@@ -24,7 +24,7 @@ const baseDirectoryResponse = {
         title: "Deep Space Beats",
         category: "Music",
         tags: ["lofi", "ambient"],
-        liveState: "live",
+        liveState: "offline",
         currentSessionId: "session-1",
         createdAt: new Date("2023-10-20T10:00:00Z").toISOString(),
         updatedAt: new Date("2023-10-21T11:00:00Z").toISOString()
@@ -38,7 +38,7 @@ const baseDirectoryResponse = {
         avatarUrl: undefined,
         bannerUrl: undefined
       },
-      live: true,
+      live: false,
       followerCount: 12
     }
   ],
@@ -113,8 +113,6 @@ describe("DirectoryPage", () => {
     expect(screen.getByRole("link", { name: /browse channels/i })).toHaveAttribute("href", "#directory");
     expect(screen.getByRole("link", { name: /go live/i })).toHaveAttribute("href", "/creator/getting-started");
     expect(screen.queryByRole("navigation", { name: /popular topics and quick actions/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: /live now/i })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: /browse categories/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: /channel directory/i })).toBeInTheDocument();
 
     const heading = await screen.findByRole("heading", { level: 3, name: "Deep Space Beats" });
@@ -123,11 +121,47 @@ describe("DirectoryPage", () => {
     const withinCard = within(card!);
     expect(withinCard.getByText(/dj nova/i)).toBeInTheDocument();
     expect(withinCard.getByText(/followers:\s*12/i)).toBeInTheDocument();
-    expect(withinCard.getByText(/12 followers/i)).toBeInTheDocument();
+    expect(withinCard.getAllByText(/^12 followers$/i)).toHaveLength(2);
     expect(withinCard.queryByText(/12 viewers/i)).not.toBeInTheDocument();
   });
 
-  test("presents a fresh install as a ready public relay", async () => {
+  test("shows the first live channel without a featured pick, once per row", async () => {
+    fetchDirectoryMock.mockResolvedValueOnce(searchDirectoryResponse as any);
+    fetchLiveNowChannelsMock.mockResolvedValueOnce(searchDirectoryResponse as any);
+    fetchFeaturedChannelsMock.mockResolvedValueOnce(baseDirectoryResponse as any);
+    await renderResolvedDirectoryPage();
+
+    expect(screen.getByRole("link", { name: "Watch live" })).toHaveAttribute("href", "/channels/chan-2");
+    expect(screen.getByRole("heading", { level: 2, name: "Retro Speedruns" })).toBeInTheDocument();
+    expect(screen.getByRole("status", { name: /network status/i })).toHaveTextContent(/live\s*1/i);
+    expect(screen.queryByText(/awaiting first broadcast/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /autoplay/i })).not.toBeInTheDocument();
+  });
+
+  test("keeps a working channel visible on a partial failure", async () => {
+    fetchDirectoryMock.mockResolvedValueOnce(searchDirectoryResponse as any);
+    fetchLiveNowChannelsMock.mockRejectedValueOnce(new Error("unavailable"));
+    await renderResolvedDirectoryPage();
+    expect(screen.getByRole("link", { name: "Watch live" })).toHaveAttribute("href", "/channels/chan-2");
+    expect(screen.getByRole("alert")).toHaveTextContent(/refresh the live list/i);
+  });
+
+  test("preserves the query on retry and never calls a failed request a new install", async () => {
+    searchDirectoryMock.mockRejectedValueOnce(new Error("Gateway timeout"));
+    fetchLiveNowChannelsMock.mockRejectedValueOnce(new Error("unavailable"));
+    await renderResolvedDirectoryPage("jazz & blues");
+    expect(screen.getByRole("link", { name: "Try again" })).toHaveAttribute("href", "/?q=jazz%20%26%20blues");
+    expect(screen.queryByText(/first stream/i)).not.toBeInTheDocument();
+  });
+
+  test("offers to clear an empty search", async () => {
+    searchDirectoryMock.mockResolvedValueOnce({ ...baseDirectoryResponse, channels: [] } as any);
+    await renderResolvedDirectoryPage("no match");
+    expect(screen.getByRole("link", { name: "Clear search" })).toHaveAttribute("href", "/");
+    expect(screen.queryByText(/first stream/i)).not.toBeInTheDocument();
+  });
+
+  test("gives a fresh install a single setup path", async () => {
     fetchDirectoryMock.mockResolvedValueOnce({
       channels: [],
       generatedAt: new Date("2023-10-21T11:00:00Z").toISOString(),
@@ -137,10 +171,12 @@ describe("DirectoryPage", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: /start the first stream/i })).toBeInTheDocument();
     const networkStatus = screen.getByRole("status", { name: /bitriver network status/i });
-    expect(networkStatus).toHaveTextContent(/relay ready/i);
-    expect(networkStatus).toHaveTextContent(/live signals\s*0/i);
-    expect(networkStatus).toHaveTextContent(/directory\s*0/i);
-    expect(screen.getByText(/awaiting first broadcast/i)).toBeInTheDocument();
+    expect(networkStatus).toHaveTextContent(/ready/i);
+    expect(networkStatus).toHaveTextContent(/live\s*0/i);
+    expect(networkStatus).toHaveTextContent(/channels\s*0/i);
+    expect(screen.getByRole("link", { name: "Start streaming" })).toHaveAttribute("href", "/creator/getting-started");
+    expect(screen.queryByRole("link", { name: "Go live" })).not.toBeInTheDocument();
+    expect(screen.getByText(/private stream key/i)).toBeInTheDocument();
   });
 
   test("performs a search and swaps the directory results", async () => {
@@ -168,7 +204,7 @@ describe("DirectoryPage", () => {
   });
 
   test("clearing search returns to the default directory route", async () => {
-    fetchDirectoryMock.mockResolvedValueOnce(baseDirectoryResponse as any);
+    searchDirectoryMock.mockResolvedValueOnce(searchDirectoryResponse as any);
     const user = userEvent.setup();
     window.history.replaceState({}, "", "/?q=retro");
 
@@ -217,7 +253,7 @@ describe("DirectoryPage", () => {
     await renderResolvedDirectoryPage();
 
     await waitFor(() => expect(fetchDirectoryMock).toHaveBeenCalled());
-    expect(screen.getByRole("heading", { level: 2, name: /channel directory/i })).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("Directory unavailable");
   });
 
   test("keeps the streamlined homepage focused on discovery when follows are empty", async () => {

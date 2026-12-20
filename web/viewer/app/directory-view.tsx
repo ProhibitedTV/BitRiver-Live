@@ -5,16 +5,14 @@ import { DirectorySearchBar } from "../components/DirectorySearchBar";
 import { FeaturedChannel } from "../components/FeaturedChannel";
 import { LiveNowGrid } from "../components/LiveNowGrid";
 import { AuthActionLink } from "../components/auth/AuthActionLink";
+import { buildViewerPath } from "../lib/viewer-links";
 import type { CategorySummary, DirectoryChannel } from "../lib/viewer-api";
 
 export type HomeData = {
   featured: DirectoryChannel[];
-  recommended: DirectoryChannel[];
-  following: DirectoryChannel[];
   liveNow: DirectoryChannel[];
-  trending: DirectoryChannel[];
   categories: CategorySummary[];
-  isAuthenticated: boolean;
+  isAuthenticated?: boolean;
   error?: string;
 };
 
@@ -25,12 +23,8 @@ export type DirectoryData = {
 
 export const emptyHomeData: HomeData = {
   featured: [],
-  recommended: [],
-  following: [],
   liveNow: [],
-  trending: [],
   categories: [],
-  isAuthenticated: true,
 };
 
 export function HomePageView({
@@ -48,157 +42,144 @@ export function HomePageView({
 }) {
   const { featured, liveNow, categories, error: homeError } = homeData;
   const { channels, error: directoryError } = directoryData;
-  const hasLiveChannels = liveNow.length > 0 || featured.length > 0;
-  const hasBrowseContent = hasLiveChannels || channels.length > 0 || categories.length > 0;
-  const heroTitle = hasLiveChannels
-    ? "Watch live channels"
-    : hasBrowseContent
-      ? "Browse channels"
-      : "Start the first stream";
-  const heroLede = hasLiveChannels
-    ? "Live rooms, replays, and creator tools are all close by. Start with what is on air now."
-    : hasBrowseContent
-      ? "Find an active channel or set up your own stream when you are ready."
-      : "This install is ready. Create a channel, connect OBS, and the first stream will appear here.";
-  const primaryHeroAction = hasLiveChannels
-    ? { href: "#live-now", label: "Watch live" }
-    : hasBrowseContent
-      ? { href: "#directory", label: "Browse channels" }
-      : { href: "/creator/getting-started", label: "Start streaming" };
-  const directoryHeading = query ? "Search results" : "Channel directory";
-  const directorySummary = query ? `Matching "${query}".` : "All public channels on this install.";
-  const networkState = homeLoading ? "Syncing" : hasLiveChannels ? "Signal live" : "Relay ready";
+  // A new broadcaster may be live before anyone picks a featured channel.
+  // Search results are scoped to the query and cannot establish the global count.
+  const picks = featured.filter((entry) => entry.live);
+  const live = new Map<string, DirectoryChannel>();
+  for (const entry of [...picks, ...liveNow, ...(query ? [] : channels)]) {
+    if (entry.live) live.set(entry.channel.id, entry);
+  }
+  const broadcasts = Array.from(live.values());
+  const loading = homeLoading || directoryLoading;
+  const hasLive = broadcasts.length > 0;
+  const unavailable = !loading && !hasLive && (homeError || directoryError);
+  const fresh = !loading && !unavailable && !hasLive && !query && !channels.length && !categories.length;
+  const retryPath = buildViewerPath(query ? `/?q=${encodeURIComponent(query)}` : "/");
+
+  const status = loading ? "Loading" : hasLive ? "Live now" : unavailable ? "Unavailable" : fresh ? "Ready" : "Off air";
+  const title = loading ? "Loading channels"
+    : hasLive ? "Watch live channels"
+    : unavailable ? "Some channels couldn’t load"
+    : fresh ? "Start the first stream"
+    : query ? "Search channels" : "Browse channels";
 
   return (
     <div className="home-page home-page--simple">
-      <section className="home-hero home-hero--simple">
+      <section className="home-hero home-hero--simple" aria-busy={loading}>
         <div className="home-network-status" role="status" aria-label="BitRiver network status">
           <div className="home-network-status__identity">
             <span className="home-network-status__marker" aria-hidden="true" />
-            <span>BitRiver public relay</span>
+            <span>BitRiver Live</span>
           </div>
           <dl className="home-network-status__metrics">
             <div>
-              <dt>Node</dt>
-              <dd>BR-LIVE-01</dd>
+              <dt>Live</dt>
+              <dd>{homeLoading || (homeError && !hasLive) ? "—" : broadcasts.length}</dd>
             </div>
             <div>
-              <dt>Live signals</dt>
-              <dd>{homeLoading ? "--" : liveNow.length}</dd>
-            </div>
-            <div>
-              <dt>Directory</dt>
-              <dd>{directoryLoading ? "--" : channels.length}</dd>
+              <dt>{query ? "Matches" : "Channels"}</dt>
+              <dd>{directoryLoading || directoryError ? "—" : channels.length}</dd>
             </div>
           </dl>
-          <span className={`home-network-status__signal${hasLiveChannels ? " home-network-status__signal--live" : ""}`}>
+          <span className={`home-network-status__signal${hasLive ? " home-network-status__signal--live" : ""}`}>
             <span aria-hidden="true" />
-            {networkState}
+            {status}
           </span>
         </div>
         <div className="home-hero__layout home-hero__layout--simple">
-          <div className="home-hero__main home-hero__main--simple stack stack--lg">
+          <div className="home-hero__main home-hero__main--simple">
             <div className="home-hero__copy stack stack--md">
-              <div className="stack stack--xs">
-                <span className="home-hero__eyebrow">Community-owned live network</span>
-                <h1>{heroTitle}</h1>
-                <p className="home-hero__lede muted">{heroLede}</p>
-              </div>
-
-              <div className="home-hero__actions">
-                <Link href={primaryHeroAction.href} className="primary-button">
-                  {primaryHeroAction.label}
-                </Link>
-                {homeData.isAuthenticated ? (
-                  <Link href="/creator/getting-started" className="secondary-button">
-                    Go live
-                  </Link>
-                ) : (
-                  <AuthActionLink mode="signup" className="secondary-button">
-                    Create account
-                  </AuthActionLink>
-                )}
-              </div>
-
-              <div className="home-hero__search-panel">
-                <div className="stack stack--2xs">
+              <h1>{title}</h1>
+              {fresh && <p className="home-hero__lede muted">No channels yet. Be the first to go live here with OBS Studio.</p>}
+              {unavailable && <p className="home-hero__lede muted">Try refreshing the page in a moment.</p>}
+              {!loading && (
+                <div className="home-hero__actions">
+                  {unavailable ? (
+                    <a className="primary-button" href={retryPath}>Try again</a>
+                  ) : hasLive ? (
+                    <Link className="primary-button" href={broadcasts.length === 1 ? `/channels/${broadcasts[0].channel.id}` : "#live-now"}>
+                      Watch live
+                    </Link>
+                  ) : fresh ? (
+                    <Link className="primary-button" href="/creator/getting-started">Start streaming</Link>
+                  ) : (
+                    <Link className="primary-button" href="#directory">{query ? "View results" : "Browse channels"}</Link>
+                  )}
+                  {homeData.isAuthenticated === false && (
+                    <AuthActionLink mode="signup" className="secondary-button">Create account</AuthActionLink>
+                  )}
+                  {homeData.isAuthenticated && !fresh && (
+                    <Link href="/creator/getting-started" className="secondary-button">Go live</Link>
+                  )}
+                </div>
+              )}
+              {!fresh && !loading && (
+                <div className="home-hero__search-panel">
                   <span className="home-hero__search-label">Find a channel</span>
-                  <span className="muted">Search by channel, creator, category, or tag.</span>
+                  <DirectorySearchBar defaultValue={query} />
                 </div>
-                <DirectorySearchBar defaultValue={query} />
-              </div>
+              )}
             </div>
-
             <div className="home-hero__featured">
-              <div className="home-hero__aside-header">
-                <div className="stack stack--2xs">
-                  <span className="home-hero__eyebrow">Priority signal</span>
-                  <h2>Featured relay</h2>
+              {hasLive || loading ? (
+                <FeaturedChannel channels={picks.length ? picks : broadcasts.slice(0, 5)} loading={loading} />
+              ) : unavailable ? (
+                <div className="state-panel" role="alert">
+                  <strong>{directoryError ? "Directory unavailable" : "Live list unavailable"}</strong>
+                  <p className="muted">{directoryError || homeError}</p>
                 </div>
-                <p className="muted">The network&apos;s selected live broadcast.</p>
-              </div>
-              <FeaturedChannel channels={featured} loading={homeLoading} />
+              ) : (
+                <div className="home-setup stack stack--md">
+                  <span className="home-hero__eyebrow">{fresh ? "Creator setup" : "No one is live right now"}</span>
+                  <h2>{fresh ? "Your first broadcast" : "Ready to go live?"}</h2>
+                  <ol>
+                    <li>Sign in and create a channel in Creator setup.</li>
+                    <li>Copy your server address and private stream key into OBS.</li>
+                    <li>Select <strong>Start Streaming</strong> in OBS, then open your channel to check playback.</li>
+                  </ol>
+                </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
       <div className="home-sections home-sections--simple">
-        {!homeLoading && homeError ? (
+        {homeError && hasLive && (
           <div className="state-panel state-panel--error" role="alert">
-            <strong>Discovery unavailable</strong>
-            <p className="muted">{homeError}</p>
+            <p>{homeError} Showing available broadcasts. <a href={retryPath}>Try again</a></p>
           </div>
-        ) : null}
+        )}
+        {broadcasts.length > 1 && (
+          <section className="home-section surface" id="live-now">
+            <div className="home-section__header"><h2>Live now</h2></div>
+            <LiveNowGrid channels={broadcasts} />
+          </section>
+        )}
+        {categories.length > 0 && <CategoryRail id="top-categories" categories={categories} />}
 
-        <section className="home-section surface" id="live-now">
-          <div className="home-section__header">
-            <div className="stack stack--2xs">
-              <span className="home-section__eyebrow">On air</span>
-              <h2>Live now</h2>
-              <p className="muted">Channels currently broadcasting.</p>
+        {!loading && !fresh && (!directoryError || hasLive) && (
+          <section className="home-section surface" id="directory">
+            <div className="home-section__header">
+              <h2>{query ? "Search results" : "Channel directory"}</h2>
             </div>
-            {!homeLoading && liveNow.length > 0 ? <span className="muted">{liveNow.length} live</span> : null}
-          </div>
-          <LiveNowGrid channels={liveNow} loading={homeLoading} />
-        </section>
-
-        <CategoryRail id="top-categories" categories={categories} loading={homeLoading} />
-
-        <section className="home-section surface" id="directory">
-          <div className="home-section__header">
-            <div className="stack stack--2xs">
-              <span className="home-section__eyebrow">Browse</span>
-              <h2>{directoryHeading}</h2>
-              <p className="muted">{directorySummary}</p>
-            </div>
-            {!directoryLoading && !directoryError && channels.length > 0 ? <span className="muted">{channels.length} channels</span> : null}
-          </div>
-
-          {directoryLoading ? (
-            <div className="state-panel state-panel--loading" aria-busy="true">
-              <strong>Loading channels</strong>
-              <p className="muted">Refreshing the directory.</p>
-            </div>
-          ) : directoryError ? (
-            <div className="state-panel state-panel--error" role="alert">
-              <strong>Directory unavailable</strong>
-              <p className="muted">{directoryError}</p>
-            </div>
-          ) : channels.length === 0 && !query ? (
-            <div className="state-panel">
-              <strong>No channels yet</strong>
-              <p className="muted">Create a channel and go live to make the directory useful.</p>
-              <div className="home-hero__spotlight-actions">
-                <Link href="/creator/getting-started" className="primary-button">
-                  Start streaming
-                </Link>
+            {directoryError ? (
+              <div className="state-panel state-panel--error" role="alert">
+                <strong>Directory unavailable</strong>
+                <p>{directoryError} <a href={retryPath}>Try again</a></p>
               </div>
-            </div>
-          ) : (
-            <DirectoryGrid channels={channels} />
-          )}
-        </section>
+            ) : channels.length ? (
+              <DirectoryGrid channels={channels} />
+            ) : query ? (
+              <div className="state-panel">
+                <strong>No channels match “{query}”</strong>
+                <Link href="/">Clear search</Link>
+              </div>
+            ) : (
+              <p className="muted">No directory entries available.</p>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

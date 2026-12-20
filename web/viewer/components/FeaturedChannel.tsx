@@ -93,7 +93,7 @@ export function FeaturedChannel({
     );
   }
 
-  const activeChannel = slides[activeIndex];
+  const activeChannel = slides[activeIndex] ?? slides[0];
   const previewImage = getChannelPreviewImage(activeChannel);
   const canNavigate = slides.length > 1;
   const autoPlayToggleLabel = autoPlayEnabled ? "Pause autoplay" : "Resume autoplay";
@@ -142,20 +142,22 @@ export function FeaturedChannel({
                 priority
               />
             ) : (
-              <div className="featured-channel__media-fallback" aria-hidden="true" />
+              <div className="featured-channel__media-fallback" aria-hidden="true">
+                <svg viewBox="0 0 240 120" fill="none" stroke="currentColor" strokeLinecap="round">
+                  <path opacity=".45" d="M0 60h240" strokeDasharray="2 5" />
+                  <path strokeWidth="4" d="M16 58v4m8-9v14m8-20v26m8-17v8m8-22v36m8-50v64m8-42v20m8-15v10m8-21v32m8-44v56m8-32v8m8-32v56m8-78v100m8-90v80m8-58v36m8-26v16m8-14v12m8-29v46m8-57v68m8-45v22m8-16v10m8-23v36m8-44v52m8-36v20m8-15v10m8-8v6m8-4v2" />
+                </svg>
+              </div>
             )}
             <div className="overlay overlay--top overlay--scrim">
               <ChannelStatusBadge live={activeChannel.live} offlineClassName="" />
               <span className="overlay__meta">{formatFollowerLabel(activeChannel.followerCount)}</span>
             </div>
           </div>
-            <div className="featured-channel__content">
-            <span className="featured-channel__eyebrow muted">Featured live</span>
+          <div className="featured-channel__content">
             <h2 className="featured-channel__title">{activeChannel.channel.title}</h2>
             <p className="featured-channel__subtitle muted">{activeChannel.owner.displayName}</p>
-            <p className="muted">
-              {activeChannel.profile.bio ?? "Open the channel to watch live and follow updates from this creator."}
-            </p>
+            {activeChannel.profile.bio && <p className="muted">{activeChannel.profile.bio}</p>}
             <div className="tag-list">
               {activeChannel.channel.category && <span className="tag">{activeChannel.channel.category}</span>}
               {activeChannel.channel.tags.slice(0, 3).map((tag) => (
@@ -177,31 +179,33 @@ export function FeaturedChannel({
         </article>
       </div>
 
-      <footer className="featured-channel__footer" aria-label="Featured channel controls">
-        <div className="featured-channel__pagination" role="group" aria-label="Featured channel pagination">
-          {slides.map((slide, index) => (
-            <button
-              key={slide.channel.id}
-              type="button"
-              className={`featured-channel__dot${index === activeIndex ? " featured-channel__dot--active" : ""}`}
-              onClick={() => setActiveIndex(index)}
-              aria-label={`Show featured channel ${slide.channel.title}`}
-              aria-pressed={index === activeIndex}
-            />
-          ))}
-        </div>
-        <div className="featured-channel__controls" role="group" aria-label="Carousel navigation">
-          <button type="button" className="secondary-button" onClick={showPrevious} disabled={!canNavigate} aria-label="Previous featured channel">
-            Back
-          </button>
-          <button type="button" className="secondary-button" onClick={showNext} disabled={!canNavigate} aria-label="Next featured channel">
-            Next
-          </button>
-          <button type="button" className="secondary-button" onClick={toggleAutoPlay} aria-label={autoPlayToggleLabel}>
-            {autoPlayEnabled ? "Pause" : "Play"}
-          </button>
-        </div>
-      </footer>
+      {canNavigate && (
+        <footer className="featured-channel__footer" aria-label="Featured channel controls">
+          <div className="featured-channel__pagination" role="group" aria-label="Featured channel pagination">
+            {slides.map((slide, index) => (
+              <button
+                key={slide.channel.id}
+                type="button"
+                className={`featured-channel__dot${index === activeIndex ? " featured-channel__dot--active" : ""}`}
+                onClick={() => setActiveIndex(index)}
+                aria-label={`Show featured channel ${slide.channel.title}`}
+                aria-pressed={index === activeIndex}
+              />
+            ))}
+          </div>
+          <div className="featured-channel__controls" role="group" aria-label="Carousel navigation">
+            <button type="button" className="secondary-button" onClick={showPrevious} aria-label="Previous featured channel">
+              Back
+            </button>
+            <button type="button" className="secondary-button" onClick={showNext} aria-label="Next featured channel">
+              Next
+            </button>
+            <button type="button" className="secondary-button" onClick={toggleAutoPlay} aria-label={autoPlayToggleLabel}>
+              {autoPlayEnabled ? "Pause" : "Play"}
+            </button>
+          </div>
+        </footer>
+      )}
     </section>
   );
 }

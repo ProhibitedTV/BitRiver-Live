@@ -572,21 +572,93 @@ select {
 }
 
 .home-hero__copy {
-  position: relative;
-  justify-content: space-between;
-  min-height: 28rem;
+  justify-content: center;
+  min-width: 0;
   background-image: linear-gradient(90deg, rgba(216, 174, 79, 0.025), transparent 45%);
 }
 
-.home-hero__copy::after {
-  content: "PUBLIC // COMMUNITY HOSTED // CREATOR CONTROLLED";
+.home-setup {
+  max-width: 36rem;
+  margin: auto;
+  padding-block: 1.25rem;
+}
+
+.home-setup ol {
+  display: grid;
+  gap: 1rem;
+  padding-left: 1.4rem;
+  line-height: 1.55;
+}
+
+.home-setup li {
+  padding-left: 0.45rem;
+}
+
+.home-setup li::marker {
+  color: var(--signal-gold-strong);
+  font-weight: 800;
+}
+
+.home-hero__featured .featured-channel__canvas {
+  display: grid;
+  flex: 1;
+}
+
+.home-hero__featured .featured-channel__slide {
+  padding: 0;
+  gap: 0;
+}
+
+.home-hero__featured .featured-channel__content {
+  min-width: 0;
+  justify-content: center;
+  overflow-wrap: anywhere;
+  padding: clamp(1rem, 1.6vw, 1.5rem);
+  border: 0;
+  border-radius: 0;
+  background: var(--background-alt);
+}
+
+.home-hero__featured .featured-channel__media {
+  min-height: 14rem;
+  box-shadow: none;
+}
+
+.overlay .overlay__meta {
+  color: #fff;
+  background: rgba(10, 12, 18, 0.8);
+}
+
+.featured-channel__media-fallback {
   position: absolute;
-  right: 1rem;
-  bottom: 0.55rem;
-  color: rgba(146, 139, 123, 0.42);
-  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
-  font-size: 0.55rem;
-  letter-spacing: 0.08em;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #ffd16a;
+  background:
+    radial-gradient(ellipse at center, #99631861, transparent 67%),
+    repeating-linear-gradient(90deg, transparent 0 23px, #ffe8a00c 23px 24px),
+    repeating-linear-gradient(0deg, transparent 0 23px, #ffe8a00c 23px 24px),
+    #141311;
+}
+
+.featured-channel__media-fallback svg {
+  width: 86%;
+  max-height: 75%;
+}
+
+.home-hero__featured .featured-channel__content > p,
+.home-hero__featured .featured-channel__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.home-hero__featured .tag {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .home-hero__featured {
@@ -689,6 +761,13 @@ select {
 
 .home-sections--simple {
   gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.home-sections--simple .live-now-grid,
+.home-sections--simple .directory-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
 }
 
 .home-section,
@@ -740,65 +819,66 @@ select {
 }
 
 @media (max-width: 760px) {
-  .home-network-status {
-    grid-template-columns: 1fr auto;
+  .nav-toggle {
+    width: auto;
+    padding: 0.55rem;
+    font-size: 0.875rem;
   }
 
-  .home-network-status__metrics {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    border-top: 1px solid var(--border);
+  .home-network-status {
+    grid-template-columns: 1fr auto;
+    min-height: 2.75rem;
+  }
+
+  .home-network-status__identity,
+  .home-hero__search-label {
+    display: none;
   }
 
   .home-network-status__metrics div {
     flex: 1;
     min-width: 0;
+    padding: 0.45rem 0.65rem;
+  }
+
+  .home-network-status__signal {
+    min-width: 0;
+    padding: 0.5rem 0.75rem;
   }
 
   .home-hero__copy,
   .home-hero__featured {
-    padding: 1.15rem;
+    padding: 1rem;
   }
 
   .home-hero__copy h1 {
-    font-size: 2.65rem;
+    max-width: none;
+    font-size: clamp(1.8rem, 7vw, 2.65rem);
+    line-height: 1.05;
   }
 
-  .home-hero__copy::after {
-    display: none;
-  }
-}
-
-@media (max-width: 480px) {
-  .home-network-status {
-    grid-template-columns: 1fr;
-  }
-
-  .home-network-status__signal {
-    justify-content: flex-start;
-    border-top: 1px solid var(--border);
-    border-left: 0;
-  }
-
-  .home-network-status__metrics {
-    grid-row: auto;
-  }
-
-  .home-network-status__metrics div {
-    padding-inline: 0.65rem;
-  }
-
-  .home-hero__copy h1 {
-    font-size: 2.2rem;
+  .home-hero--simple .home-hero__search-panel {
+    padding: 0;
+    border: 0;
   }
 
   .home-hero__actions {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
   }
 
   .home-hero__actions > * {
-    width: 100%;
+    width: auto;
+    padding-inline: 0.5rem;
     justify-content: center;
+  }
+
+  .home-hero__featured .featured-channel__media {
+    min-height: 9rem;
+  }
+
+  .home-setup {
+    padding-block: 0.25rem;
   }
 }
 

@@ -38,7 +38,7 @@ export function SearchBar({
         <input
           id="directory-search"
           type="search"
-          placeholder="Search by channel, creator, or tag"
+          placeholder="Search channels"
           value={value}
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
