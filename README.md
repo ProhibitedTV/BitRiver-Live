@@ -82,7 +82,6 @@ From PowerShell:
 ```powershell
 git clone https://github.com/ProhibitedTV/BitRiver-Live.git
 Set-Location BitRiver-Live
-Copy-Item deploy\.env.example .env
 go run ./cmd/bitriver env init --env-file .\.env
 .\scripts\verify-windows-docker.ps1 -Start
 ```
@@ -96,19 +95,38 @@ responses from:
 - Liveness: <http://localhost:8080/healthz>
 - Dependency readiness: <http://localhost:8080/readyz>
 
-It prints the exact cleanup command and leaves the stack available for
-inspection. `.env` contains local credentials; never commit or post it.
+At the email prompt, enter your address or press Enter to use the local
+default. Keep the generated `.env` for future starts. Never share or commit it.
+The stack stays running after the four checks pass.
 
 For the shorter source path on Linux, macOS, or Git Bash:
 
 ```bash
-cp deploy/.env.example .env
 go run ./cmd/bitriver env init --env-file ./.env
 BITRIVER_LIVE_MODE=development ./scripts/quickstart.sh --image-source build
 ```
 
-See the [quickstart guide](docs/quickstart.md) for platform notes, profiles,
-resource sizing, update commands, and troubleshooting.
+### Sign in for the first time
+
+Run these commands from the checkout in a private terminal. The second
+prints the initial admin password. Keep it out of screenshots and logs.
+
+```sh
+go run ./cmd/bitriver smoke --env-file ./.env
+go run ./cmd/bitriver env admin --env-file ./.env --show-password
+```
+
+1. Expect **7/7** smoke checks. Open <http://localhost:8080/admin> and enter
+   the email and password from the terminal in the sign-in dialog.
+2. Add the displayed secret to your authenticator app and store the recovery
+   codes somewhere private. Enter the current code and choose **Verify**.
+3. Check **Overview** in the control centre, then open
+   <http://localhost:8080/viewer> for the public site.
+
+To stop and keep your data, run
+`docker compose --env-file .env -f deploy/docker-compose.yml down`.
+To start again, repeat the start command for your platform with the same
+`.env`. See the [quickstart guide](docs/quickstart.md) for troubleshooting.
 
 ## Install the Ubuntu release candidate
 

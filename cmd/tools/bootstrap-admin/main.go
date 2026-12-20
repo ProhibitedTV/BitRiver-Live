@@ -26,7 +26,14 @@ func main() {
 	flag.StringVar(&email, "email", "", "Email address for the admin account")
 	flag.StringVar(&displayName, "name", "Administrator", "Display name for the admin account")
 	flag.StringVar(&password, "password", "", "Password for the admin account")
+	quickstart := flag.Bool("quickstart", false, "seed a missing administrator from the running Compose service environment without updating existing accounts")
 	flag.Parse()
+
+	if *quickstart {
+		postgresDSN = os.Getenv("BITRIVER_LIVE_POSTGRES_DSN")
+		email = os.Getenv("BITRIVER_LIVE_ADMIN_EMAIL")
+		password = os.Getenv("BITRIVER_LIVE_ADMIN_PASSWORD")
+	}
 
 	if postgresDSN == "" {
 		fatalf("--postgres-dsn is required")
@@ -50,11 +57,15 @@ func main() {
 	email = strings.TrimSpace(email)
 	displayName = strings.TrimSpace(displayName)
 
-	user, created, err := bootstrapAdmin(repo, email, displayName, password)
+	user, created, err := bootstrapAdmin(repo, email, displayName, password, *quickstart)
 	if err != nil {
 		fatalf("bootstrap admin: %v", err)
 	}
 
+	if *quickstart && !created {
+		fmt.Println("Administrator already exists. Sign in with your current password. No account details were changed.")
+		return
+	}
 	state := "updated"
 	if created {
 		state = "created"
@@ -83,11 +94,17 @@ func closeRepository(repo storage.Repository) {
 	}
 }
 
-func bootstrapAdmin(repo storage.Repository, email, displayName, password string) (domain.User, bool, error) {
+func bootstrapAdmin(repo storage.Repository, email, displayName, password string, createOnly bool) (domain.User, bool, error) {
 	normalizedEmail := strings.ToLower(strings.TrimSpace(email))
 	users := repo.ListUsers()
 	for _, existing := range users {
-		if existing.Email == normalizedEmail {
+		if strings.EqualFold(existing.Email, normalizedEmail) {
+			if createOnly {
+				if !existing.HasRole("admin") {
+					return domain.User{}, false, fmt.Errorf("the configured email already belongs to a non-admin account. Set BITRIVER_LIVE_ADMIN_EMAIL to your administrator's email before retrying")
+				}
+				return existing, false, nil
+			}
 			return updateAdmin(repo, existing, displayName, password)
 		}
 	}

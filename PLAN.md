@@ -1,5 +1,43 @@
 # PLAN
 
+## First run and repeat sign-in (#1297, 2026-12-20)
+
+- Inspect the documented Bash source entry point for offline host Go settings
+  leaking into Docker builds. Preserve offline host compilation and Unix
+  ownership selection, test actual argument and environment forwarding,
+  then rerun against disposable Compose before publishing instructions.
+
+- Native smoke passed 7/7 but Edge confirmed a 200 login from /admin left
+  the operator on /viewer. Preserve only the literal /admin return target in
+  the viewer sign-in handoff. Reject outside URLs, subpaths and query variants.
+  Check with handler regressions and a second browser run. Quote paths with
+  spaces in the printed Compose commands and verify the real stop/restart.
+
+- Windows first build buffered all CLI output for over a minute. Stream
+  normal CLI progress through the existing wrapper, keep validation-only
+  help capture, and check the child exit code and cleanup on both paths.
+
+- Retest exposed a second Windows-only failure. Restoring an absent variable
+  through SetEnvironmentVariable converts null to empty in PowerShell 7.7,
+  overriding required media URLs. Restore via the environment provider and
+  test presence as well as value across startup. #1473 merged as 859dcf24.
+
+- Native Windows checkout with spaces at 60407bfa reproduced a hard failure:
+  copying the sample before init preserves two rejected example.com URLs
+  and points the administrator off-host. Missing-file init chooses control
+  port 9001 for HLS instead of the published 9080. Fix CLI defaults for the
+  exact samples, preserve customized URLs and require production validation.
+- Quickstart generates a second, unrelated set of secrets for display. Use
+  only saved credentials, hide them by default, and show the opt-in admin
+  lookup. Do not send Windows users to a deleted temporary file. Repeated
+  quickstart must preserve a rotated password and never promote a matching
+  non-admin. Keep deliberate standalone admin maintenance available.
+- Test the actual template, custom settings, non-disclosure and repeat seed.
+  Run a clean setup, login, smoke and stop/start with isolated project data.
+  Document the successful path. Preserve existing operator files, production
+  validation, Compose and generated OME expectations. Run full checks and
+  qualify separately on top of the approved Actions batch.
+
 ## Approved Actions refresh and first-run qualification (2026-12-20)
 
 - Integrate #1442, #1443, #1450, #1461, #1462, #1467 and #1472 together

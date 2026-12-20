@@ -192,32 +192,39 @@ func mergeEnv(template []templateLine, existing, generated map[string]string) st
 	return strings.Join(out, "\n") + "\n"
 }
 
-func generateEnvValues(existing map[string]string) (map[string]string, map[string]string, error) {
+func generateEnvValues(existing map[string]string) (map[string]string, error) {
 	if existing == nil {
 		existing = make(map[string]string)
 	}
 
 	generated := make(map[string]string)
-	newlyGenerated := make(map[string]string)
 
 	generated["BITRIVER_LIVE_MODE"] = productionSafeMode(existing["BITRIVER_LIVE_MODE"])
 	existing["BITRIVER_LIVE_MODE"] = generated["BITRIVER_LIVE_MODE"]
 	generated["BITRIVER_OME_HEALTHCHECK_AUTH_MODE"] = normalizedOMEHealthcheckAuthMode(existing["BITRIVER_OME_HEALTHCHECK_AUTH_MODE"])
 	existing["BITRIVER_OME_HEALTHCHECK_AUTH_MODE"] = generated["BITRIVER_OME_HEALTHCHECK_AUTH_MODE"]
-	generated["BITRIVER_TRANSCODER_PUBLIC_BASE_URL"] = defaultIfPlaceholder("BITRIVER_TRANSCODER_PUBLIC_BASE_URL", existing, "http://localhost:9001/hls")
+	// A copy of the shipped template must initialize like a missing file.
+	// mergeEnv gives existing values precedence, so drop only the sample URLs.
+	if existing["NEXT_PUBLIC_VIEWER_URL"] == "https://stream.example.com/viewer" {
+		delete(existing, "NEXT_PUBLIC_VIEWER_URL")
+	}
+	if existing["BITRIVER_TRANSCODER_PUBLIC_BASE_URL"] == "https://cdn.example.com/hls" {
+		delete(existing, "BITRIVER_TRANSCODER_PUBLIC_BASE_URL")
+	}
+	localBase := "http://localhost:" + resolveAPIPort(existing)
+	generated["BITRIVER_TRANSCODER_PUBLIC_BASE_URL"] = "http://localhost:" + portOrDefault(existing, "BITRIVER_TRANSCODER_PUBLIC_PORT", "9080") + "/hls"
 	generated["BITRIVER_SRS_PUBLIC_RTMP_BASE_URL"] = defaultIfPlaceholder("BITRIVER_SRS_PUBLIC_RTMP_BASE_URL", existing, "rtmp://localhost:1935/live")
-	generated["BITRIVER_OME_PUBLIC_LLHLS_BASE_URL"] = defaultIfPlaceholder("BITRIVER_OME_PUBLIC_LLHLS_BASE_URL", existing, "http://localhost:8080/live")
-	generated["NEXT_PUBLIC_VIEWER_URL"] = defaultIfPlaceholder("NEXT_PUBLIC_VIEWER_URL", existing, "http://localhost:8080/viewer")
+	generated["BITRIVER_OME_PUBLIC_LLHLS_BASE_URL"] = localBase + "/live"
+	generated["NEXT_PUBLIC_VIEWER_URL"] = localBase + "/viewer"
 
 	for key := range defaultEnvSecrets.secrets {
 		current := strings.TrimSpace(existing[key])
 		if current == "" || isForbiddenValue(key, current) {
 			secret, err := randomSecret()
 			if err != nil {
-				return nil, nil, fmt.Errorf("generate %s: %w", key, err)
+				return nil, fmt.Errorf("generate %s: %w", key, err)
 			}
 			generated[key] = secret
-			newlyGenerated[key] = secret
 			existing[key] = ""
 		}
 		if isForbiddenValue(key, existing[key]) {
@@ -225,22 +232,10 @@ func generateEnvValues(existing map[string]string) (map[string]string, map[strin
 		}
 	}
 
-	if current := existing["BITRIVER_LIVE_METRICS_TOKEN"]; current == "" || isForbiddenValue("BITRIVER_LIVE_METRICS_TOKEN", current) {
-		if generated["BITRIVER_LIVE_METRICS_TOKEN"] == "" {
-			secret, err := randomSecret()
-			if err != nil {
-				return nil, nil, fmt.Errorf("generate BITRIVER_LIVE_METRICS_TOKEN: %w", err)
-			}
-			generated["BITRIVER_LIVE_METRICS_TOKEN"] = secret
-			newlyGenerated["BITRIVER_LIVE_METRICS_TOKEN"] = secret
-		}
-		existing["BITRIVER_LIVE_METRICS_TOKEN"] = ""
-	}
-
 	if current := existing["BITRIVER_OME_USERNAME"]; current == "" || isForbiddenValue("BITRIVER_OME_USERNAME", current) {
 		suffix, err := randomSuffix()
 		if err != nil {
-			return nil, nil, fmt.Errorf("generate BITRIVER_OME_USERNAME suffix: %w", err)
+			return nil, fmt.Errorf("generate BITRIVER_OME_USERNAME suffix: %w", err)
 		}
 		generated["BITRIVER_OME_USERNAME"] = fmt.Sprintf("ome-operator-%s", suffix)
 		existing["BITRIVER_OME_USERNAME"] = ""
@@ -248,12 +243,8 @@ func generateEnvValues(existing map[string]string) (map[string]string, map[strin
 
 	if val := existing["BITRIVER_REDIS_PASSWORD"]; val != "" && !isForbiddenValue("BITRIVER_REDIS_PASSWORD", val) {
 		generated["BITRIVER_LIVE_CHAT_QUEUE_REDIS_PASSWORD"] = stringsutil.FirstNonEmpty(existing["BITRIVER_LIVE_CHAT_QUEUE_REDIS_PASSWORD"], val)
-		delete(newlyGenerated, "BITRIVER_LIVE_CHAT_QUEUE_REDIS_PASSWORD")
 	} else {
 		generated["BITRIVER_LIVE_CHAT_QUEUE_REDIS_PASSWORD"] = generated["BITRIVER_REDIS_PASSWORD"]
-		if _, ok := newlyGenerated["BITRIVER_REDIS_PASSWORD"]; ok {
-			newlyGenerated["BITRIVER_LIVE_CHAT_QUEUE_REDIS_PASSWORD"] = generated["BITRIVER_LIVE_CHAT_QUEUE_REDIS_PASSWORD"]
-		}
 	}
 
 	if current := strings.TrimSpace(existing["BITRIVER_LIVE_ADMIN_EMAIL"]); current == "" || isForbiddenValue("BITRIVER_LIVE_ADMIN_EMAIL", current) {
@@ -263,7 +254,7 @@ func generateEnvValues(existing map[string]string) (map[string]string, map[strin
 		}
 	}
 
-	return generated, newlyGenerated, nil
+	return generated, nil
 }
 
 func normalizedOMEHealthcheckAuthMode(raw string) string {
@@ -610,24 +601,6 @@ func copyEnvValues(values map[string]string) map[string]string {
 		clone[key] = value
 	}
 	return clone
-}
-
-func printGeneratedSecrets(values map[string]string) {
-	if len(values) == 0 {
-		return
-	}
-
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-
-	fmt.Fprintln(os.Stdout)
-	fmt.Fprintln(os.Stdout, "Generated credentials (store these securely):")
-	for _, key := range keys {
-		fmt.Fprintf(os.Stdout, "  %s=%s\n", key, values[key])
-	}
 }
 
 func defaultIfPlaceholder(key string, existing map[string]string, defaultValue string) string {

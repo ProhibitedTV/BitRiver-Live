@@ -848,6 +848,11 @@ func buildViewerSignupRedirect(r *http.Request) string {
 }
 
 func resolveViewerSignupTargets(rawNext string) (string, string) {
+	// The control centre opens the same sign-in dialog as the viewer.
+	// Keep its single fixed return route separate from viewer URL parsing.
+	if rawNext == "/admin" {
+		return "/viewer", "/admin"
+	}
 	nextPath := sanitizeViewerSignupPath(rawNext)
 	if nextPath == "" || nextPath == "/" {
 		return "/viewer", ""

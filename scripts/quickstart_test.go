@@ -108,6 +108,21 @@ func copyQuickstartScripts(t *testing.T, repoRoot, tempDir string) string {
 	return filepath.Join(scriptDir, "quickstart.sh")
 }
 
+func quickstartGoStub(cli string) []byte {
+	return []byte(`#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$*" == "env GOVERSION" ]]; then echo go` + goToolchainVersion + `; exit 0; fi
+[[ $1 == build && $2 == -o && $4 == ./cmd/bitriver ]]
+[[ $GOTOOLCHAIN == local && $GOPROXY == off && $GOSUMDB == off ]]
+cat > "$3" <<'CLI'
+#!/usr/bin/env bash
+set -euo pipefail
+` + cli + `
+CLI
+chmod +x "$3"
+`)
+}
+
 func TestQuickstartDelegatesToCli(t *testing.T) {
 	wd, err := os.Getwd()
 	if err != nil {
@@ -127,22 +142,16 @@ func TestQuickstartDelegatesToCli(t *testing.T) {
 		t.Fatalf("create stub bin: %v", err)
 	}
 	goStubPath := filepath.Join(stubBin, "go")
-	goStubBytes := []byte("#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == \"env GOVERSION\" ]]; then echo go" + goToolchainVersion + "; exit 0; fi\necho \"$(pwd):$*\" >>\"$GO_LOG\"\n")
+	goStubBytes := quickstartGoStub(`printf '%s\n' "$GOPROXY" "$GOSUMDB" "$@" > "$GO_LOG"`)
 	if err := os.WriteFile(goStubPath, goStubBytes, 0o755); err != nil {
 		t.Fatalf("write go stub: %v", err)
 	}
-	if runtime.GOOS == "windows" {
-		goCmdStubPath := filepath.Join(stubBin, "go.cmd")
-		goCmdStubBytes := []byte("@echo off\r\necho %CD%:%*>>\"%GO_LOG%\"\r\n")
-		if err := os.WriteFile(goCmdStubPath, goCmdStubBytes, 0o755); err != nil {
-			t.Fatalf("write go.cmd stub: %v", err)
-		}
-	}
 
 	bash := testBash(t)
-	cmd := exec.Command(bash, shellPath(quickstartDst))
+	cmd := exec.Command(bash, shellPath(quickstartDst), "--env-file", "test setup.env", "--image-source", "build")
 	cmd.Dir = tempDir
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(environmentWithout("GOPROXY", "GOSUMDB"),
+		"GOPROXY=https://proxy.example.org", "GOSUMDB=sum.golang.org",
 		fmt.Sprintf("PATH=%s:%s", shellPath(stubBin), os.Getenv("PATH")),
 		fmt.Sprintf("BITRIVER_QUICKSTART_REPO_ROOT=%s", shellPath(tempDir)),
 		fmt.Sprintf("GO_LOG=%s", shellPath(logPath)),
@@ -160,7 +169,7 @@ func TestQuickstartDelegatesToCli(t *testing.T) {
 		t.Fatalf("read go log: %v", err)
 	}
 	line := strings.TrimSpace(string(logContent))
-	if !strings.Contains(line, "run ./cmd/bitriver quickstart") {
+	if line != "https://proxy.example.org\nsum.golang.org\nquickstart\n--env-file\ntest setup.env\n--image-source\nbuild" {
 		t.Fatalf("unexpected go invocation log: %s", line)
 	}
 }
@@ -201,7 +210,7 @@ func TestQuickstartOmeRenderingRunsByDefault(t *testing.T) {
 		t.Fatalf("read quickstart: %v", err)
 	}
 
-	if !strings.Contains(string(content), "go run ./cmd/bitriver quickstart") {
+	if !strings.Contains(string(content), `"$build_dir/bitriver.exe" quickstart "$@"`) {
 		t.Fatalf("quickstart Go CLI invocation not found in quickstart script")
 	}
 	for _, required := range []string{
@@ -240,21 +249,21 @@ func TestQuickstartSelectsHostIdentity(t *testing.T) {
 			flagArgs:    []string{"--env-file", "operator.env"},
 			envName:     "operator.env",
 			envContents: "BITRIVER_HOST_UID=1234\nBITRIVER_HOST_GID=2345\n",
-			wantPattern: `^unset:unset:run ./cmd/bitriver quickstart`,
+			wantPattern: `^unset:unset:quickstart`,
 		},
 		{
 			name:        "preserve equals flag",
 			flagArgs:    []string{"--env-file=operator.env"},
 			envName:     "operator.env",
 			envContents: "BITRIVER_HOST_UID=1234\nBITRIVER_HOST_GID=2345\n",
-			wantPattern: `^unset:unset:run ./cmd/bitriver quickstart`,
+			wantPattern: `^unset:unset:quickstart`,
 		},
 		{
 			name:        "derive for empty identity",
 			flagArgs:    []string{"--env-file", "empty.env"},
 			envName:     "empty.env",
 			envContents: "BITRIVER_HOST_UID=\nBITRIVER_HOST_GID=\n",
-			wantPattern: `^[0-9]+:[0-9]+:run ./cmd/bitriver quickstart`,
+			wantPattern: `^[0-9]+:[0-9]+:quickstart`,
 		},
 	}
 
@@ -275,7 +284,7 @@ func TestQuickstartSelectsHostIdentity(t *testing.T) {
 			if err := os.MkdirAll(stubBin, 0o755); err != nil {
 				t.Fatalf("create stub bin: %v", err)
 			}
-			goStub := []byte("#!/usr/bin/env bash\nset -euo pipefail\nif [[ \"$*\" == \"env GOVERSION\" ]]; then echo go" + goToolchainVersion + "; exit 0; fi\nprintf '%s:%s:%s\\n' \"${BITRIVER_HOST_UID-unset}\" \"${BITRIVER_HOST_GID-unset}\" \"$*\" >\"$GO_LOG\"\n")
+			goStub := quickstartGoStub(`printf '%s:%s:%s\n' "${BITRIVER_HOST_UID-unset}" "${BITRIVER_HOST_GID-unset}" "$*" > "$GO_LOG"`)
 			if err := os.WriteFile(filepath.Join(stubBin, "go"), goStub, 0o755); err != nil {
 				t.Fatalf("write go stub: %v", err)
 			}
@@ -393,6 +402,9 @@ func TestPowerShellQuickstartPropagatesCliExitCodes(t *testing.T) {
 	if !strings.Contains(script, "$cliOutput = @(& $tempBinary @CliArgs 2>&1)") {
 		t.Fatalf("expected PowerShell quickstart wrapper to invoke the compiled CLI without leaking build-only Go environment settings")
 	}
+	if !strings.Contains(script, "& $tempBinary @CliArgs 2>&1 | ForEach-Object { Write-Host $_ }") {
+		t.Fatal("normal startup should stream progress while Docker builds")
+	}
 	if !strings.Contains(script, "$processGOCACHE = [System.Environment]::GetEnvironmentVariable('GOCACHE', 'Process')") {
 		t.Fatalf("expected PowerShell quickstart wrapper to capture the process GOCACHE value before launching the CLI")
 	}
@@ -402,10 +414,10 @@ func TestPowerShellQuickstartPropagatesCliExitCodes(t *testing.T) {
 	if !strings.Contains(script, "SetEnvironmentVariable('GOCACHE', $goCacheRoot, 'Process')") {
 		t.Fatalf("expected PowerShell quickstart wrapper to set GOCACHE before launching the CLI")
 	}
-	if !strings.Contains(script, "SetEnvironmentVariable('GOCACHE', $processGOCACHE, 'Process')") {
+	if !strings.Contains(script, "$env:GOCACHE = $processGOCACHE") {
 		t.Fatalf("expected PowerShell quickstart wrapper to restore the original GOCACHE value after compiling the CLI")
 	}
-	if !strings.Contains(script, "SetEnvironmentVariable('GOPROXY', $processGOPROXY, 'Process')") {
+	if !strings.Contains(script, "$env:GOPROXY = $processGOPROXY") {
 		t.Fatalf("expected PowerShell quickstart wrapper to restore GOPROXY before running Docker-backed CLI stages")
 	}
 	if strings.Contains(script, "SetEnvironmentVariable('PATH', $null, 'Process')") {
@@ -441,10 +453,16 @@ func TestWindowsDockerDesktopProofUsesCanonicalQuickstart(t *testing.T) {
 		"docker' -Arguments @('info', '--format', '{{.OperatingSystem}}|{{.OSType}}|{{.Architecture}}')",
 		"'compose', '--env-file', $envPath, '-f', $composePath, 'config', '--quiet'",
 		"$runtimeEnvPath = New-EvaluationEnvFile -SourcePath $envPath",
+		"$env:BITRIVER_SRS_PUBLIC_RTMP_BASE_URL = $previousPublicRTMP",
+		"$env:BITRIVER_OME_PUBLIC_LLHLS_BASE_URL = $previousPublicLLHLS",
+		"$env:BITRIVER_LIVE_MODE = $previousMode",
 		"SetEnvironmentVariable('GOTOOLCHAIN', 'local', 'Process')",
 		"& $quickstartPath --env-file $runtimeEnvPath --compose-file $composePath --image-source build",
+		".Replace($runtimeEnvPath, $envPath)",
+		"env admin --env-file `\"$envPath`\" --show-password",
+		"'BITRIVER_OME_CONFIG_IMAGE_DIGEST'",
 		"@('/healthz', '/readyz', '/viewer', '/admin')",
-		"Cleanup (PowerShell): `$env:BITRIVER_SRS_PUBLIC_RTMP_BASE_URL='rtmp://localhost:1935/live'; `$env:BITRIVER_OME_PUBLIC_LLHLS_BASE_URL='http://localhost:8080/live'",
+		"Stop and keep data (PowerShell): docker compose --env-file `\"$envPath`\" -f `\"$composePath`\" down",
 	} {
 		if !strings.Contains(script, expected) {
 			t.Fatalf("expected Windows Docker Desktop proof script to contain %q", expected)

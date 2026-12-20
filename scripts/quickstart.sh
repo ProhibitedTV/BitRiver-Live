@@ -5,9 +5,7 @@ usage() {
   cat <<'USAGE'
 Usage: scripts/quickstart.sh [quickstart flags...]
 
-Thin wrapper around the Go BitRiver CLI quickstart flow.
-It performs minimal local checks, then forwards all arguments to:
-  go run ./cmd/bitriver quickstart ...
+Build the local BitRiver CLI, then forward all arguments to quickstart.
 
 Examples:
   scripts/quickstart.sh
@@ -87,4 +85,10 @@ case "$(uname -s 2>/dev/null || true)" in
 esac
 
 echo "Running BitRiver Live quickstart ..."
-(cd "$CODE_ROOT" && GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go run ./cmd/bitriver quickstart "$@")
+cd "$CODE_ROOT"
+build_dir="$(mktemp -d)"
+trap 'rm -f "$build_dir/bitriver.exe"; rmdir "$build_dir"' EXIT
+# Keep the host build offline. The CLI must inherit the caller's environment
+# because Compose forwards GOPROXY and GOSUMDB into production image builds.
+GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go build -o "$build_dir/bitriver.exe" ./cmd/bitriver
+"$build_dir/bitriver.exe" quickstart "$@"

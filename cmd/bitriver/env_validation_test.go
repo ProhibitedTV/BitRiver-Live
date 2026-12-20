@@ -469,7 +469,7 @@ func TestValidateEnvAllowsComposeInsecurePostgresDSN(t *testing.T) {
 }
 
 func TestValidateEnvAcceptsFreshInitDefaults(t *testing.T) {
-	generated, _, err := generateEnvValues(map[string]string{})
+	generated, err := generateEnvValues(map[string]string{})
 	if err != nil {
 		t.Fatalf("generate env values: %v", err)
 	}
@@ -491,7 +491,7 @@ func TestValidateEnvAcceptsFreshInitDefaults(t *testing.T) {
 }
 
 func TestValidateEnvAcceptsFreshInitDefaultsWithPlaceholderMode(t *testing.T) {
-	generated, _, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "development"})
+	generated, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "development"})
 	if err != nil {
 		t.Fatalf("generate env values: %v", err)
 	}

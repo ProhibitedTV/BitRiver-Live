@@ -94,7 +94,8 @@ function New-EvaluationEnvFile {
         'BITRIVER_LIVE_IMAGE_DIGEST',
         'BITRIVER_VIEWER_IMAGE_DIGEST',
         'BITRIVER_SRS_CONTROLLER_IMAGE_DIGEST',
-        'BITRIVER_TRANSCODER_IMAGE_DIGEST'
+        'BITRIVER_TRANSCODER_IMAGE_DIGEST',
+        'BITRIVER_OME_CONFIG_IMAGE_DIGEST'
     )) {
         Set-EnvValue -Path $tempPath -Key $key -Value ''
     }
@@ -138,7 +139,7 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 $envPath = Resolve-RepoPath $EnvFile
 $composePath = Resolve-RepoPath $ComposeFile
 if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) {
-    throw "Environment file not found at $envPath. Copy deploy/.env.example to .env and run the env-init command from docs/quickstart.md."
+    throw "Environment file not found. From the checkout run: go run ./cmd/bitriver env init --env-file `"$envPath`""
 }
 if (-not (Test-Path -LiteralPath $composePath -PathType Leaf)) {
     throw "Compose file not found at $composePath."
@@ -177,8 +178,10 @@ try {
     }
     Invoke-CheckedCommand -FilePath 'docker' -Arguments @('compose', '--env-file', $envPath, '-f', $composePath, 'config', '--quiet') -FailureMessage 'The canonical Docker Compose contract did not render with the selected .env file.' | Out-Null
 } finally {
-    [System.Environment]::SetEnvironmentVariable('BITRIVER_SRS_PUBLIC_RTMP_BASE_URL', $previousPublicRTMP, 'Process')
-    [System.Environment]::SetEnvironmentVariable('BITRIVER_OME_PUBLIC_LLHLS_BASE_URL', $previousPublicLLHLS, 'Process')
+    # Passing $null to a .NET string parameter can create an empty override.
+    # The environment provider removes previously absent variables instead.
+    $env:BITRIVER_SRS_PUBLIC_RTMP_BASE_URL = $previousPublicRTMP
+    $env:BITRIVER_OME_PUBLIC_LLHLS_BASE_URL = $previousPublicLLHLS
 }
 
 Write-Host 'Docker Desktop proof: PASS'
@@ -200,7 +203,7 @@ try {
     [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', 'local', 'Process')
     $goVersion = (& go env GOVERSION).Trim()
 } finally {
-    [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', $previousToolchain, 'Process')
+    $env:GOTOOLCHAIN = $previousToolchain
 }
 if ($LASTEXITCODE -ne 0 -or $goVersion -notmatch '^go(?<major>\d+)\.(?<minor>\d+)') {
     throw "Unable to determine the installed Go version (reported '$goVersion')."
@@ -217,7 +220,16 @@ $previousMode = [System.Environment]::GetEnvironmentVariable('BITRIVER_LIVE_MODE
 try {
     [System.Environment]::SetEnvironmentVariable('BITRIVER_LIVE_MODE', 'development', 'Process')
     Write-Host 'Starting the canonical source-build stack...'
-    & $quickstartPath --env-file $runtimeEnvPath --compose-file $composePath --image-source build
+    # The CLI's final summary and recovery commands refer to a disposable
+    # file. Show the persistent source path in the operator instructions.
+    & $quickstartPath --env-file $runtimeEnvPath --compose-file $composePath --image-source build 6>&1 |
+        ForEach-Object {
+            $line = $_.ToString()
+            if ($line.StartsWith('  - docker compose ')) {
+                $line = $line.Replace("--env-file $runtimeEnvPath ", "--env-file `"$envPath`" ")
+            }
+            Write-Host ($line.Replace($runtimeEnvPath, $envPath))
+        }
     if ($LASTEXITCODE -ne 0) {
         throw "BitRiver quickstart failed with exit code $LASTEXITCODE. Inspect Docker Desktop containers and Compose logs before retrying."
     }
@@ -234,10 +246,11 @@ try {
     }
 
     Write-Host 'Windows source-checkout proof: PASS'
-    Write-Host "  Viewer: $baseUrl/viewer"
-    Write-Host "  Admin:  $baseUrl/admin"
-    Write-Host "  Cleanup (PowerShell): `$env:BITRIVER_SRS_PUBLIC_RTMP_BASE_URL='rtmp://localhost:1935/live'; `$env:BITRIVER_OME_PUBLIC_LLHLS_BASE_URL='http://localhost:8080/live'; docker compose --env-file `"$envPath`" -f `"$composePath`" down"
+    Write-Host "  Viewer: http://localhost:$port/viewer"
+    Write-Host "  Admin:  http://localhost:$port/admin"
+    Write-Host "  First sign-in (private terminal): go run ./cmd/bitriver env admin --env-file `"$envPath`" --show-password"
+    Write-Host "  Stop and keep data (PowerShell): docker compose --env-file `"$envPath`" -f `"$composePath`" down"
 } finally {
-    [System.Environment]::SetEnvironmentVariable('BITRIVER_LIVE_MODE', $previousMode, 'Process')
+    $env:BITRIVER_LIVE_MODE = $previousMode
     Remove-Item -LiteralPath $runtimeEnvPath -Force -ErrorAction SilentlyContinue
 }

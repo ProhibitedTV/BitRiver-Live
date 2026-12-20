@@ -42,7 +42,7 @@ function Ensure-Go {
         [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', 'local', 'Process')
         $version = (& go env GOVERSION).Trim()
     } finally {
-        [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', $previousToolchain, 'Process')
+        $env:GOTOOLCHAIN = $previousToolchain
     }
     if ($version -notmatch 'go(?<major>\d+)\.(?<minor>\d+)') {
         Write-Error "Unable to determine Go version from: $version"
@@ -100,37 +100,37 @@ function Invoke-Cli {
             return $buildExitCode
         }
 
-        [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', $processGOTOOLCHAIN, 'Process')
-        [System.Environment]::SetEnvironmentVariable('GOPROXY', $processGOPROXY, 'Process')
-        [System.Environment]::SetEnvironmentVariable('GOSUMDB', $processGOSUMDB, 'Process')
-        [System.Environment]::SetEnvironmentVariable('GOCACHE', $processGOCACHE, 'Process')
+        $env:GOTOOLCHAIN = $processGOTOOLCHAIN
+        $env:GOPROXY = $processGOPROXY
+        $env:GOSUMDB = $processGOSUMDB
+        $env:GOCACHE = $processGOCACHE
 
         $previousErrorActionPreference = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
+        $helpRequested = $false
         try {
-            $cliOutput = @(& $tempBinary @CliArgs 2>&1)
-            $exitCode = $LASTEXITCODE
+            if ($AllowHelpExitCode) {
+                $cliOutput = @(& $tempBinary @CliArgs 2>&1)
+                $exitCode = $LASTEXITCODE
+                $cliOutput | ForEach-Object { Write-Host $_ }
+                $helpRequested = ($cliOutput | Out-String) -match 'flag: help requested'
+            } else {
+                & $tempBinary @CliArgs 2>&1 | ForEach-Object { Write-Host $_ }
+                $exitCode = $LASTEXITCODE
+            }
         } finally {
             $ErrorActionPreference = $previousErrorActionPreference
         }
 
-        if ($cliOutput.Count -gt 0) {
-            $cliOutput | ForEach-Object { Write-Host $_ }
-        }
-
-        $helpRequested = $false
-        if ($AllowHelpExitCode) {
-            $helpRequested = ($cliOutput | Out-String) -match 'flag: help requested'
-        }
         if ($exitCode -ne 0 -and -not $helpRequested) {
             return $exitCode
         }
         return 0
     } finally {
-        [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', $processGOTOOLCHAIN, 'Process')
-        [System.Environment]::SetEnvironmentVariable('GOPROXY', $processGOPROXY, 'Process')
-        [System.Environment]::SetEnvironmentVariable('GOSUMDB', $processGOSUMDB, 'Process')
-        [System.Environment]::SetEnvironmentVariable('GOCACHE', $processGOCACHE, 'Process')
+        $env:GOTOOLCHAIN = $processGOTOOLCHAIN
+        $env:GOPROXY = $processGOPROXY
+        $env:GOSUMDB = $processGOSUMDB
+        $env:GOCACHE = $processGOCACHE
         Remove-Item -LiteralPath $tempBinary -Force -ErrorAction SilentlyContinue
         Pop-Location | Out-Null
     }
