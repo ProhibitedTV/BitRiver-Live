@@ -2,7 +2,11 @@
 
 This is the artifact-only installation path for an operator-managed Ubuntu VM. It installs the canonical Docker Compose stack; it does not build application images or require a source checkout.
 
-> **Current candidate:** [`v1.2.3-rc.13`](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.13) publishes checksum-covered Ubuntu packages, launcher archives, SBOMs, five signed first-party image digests, sanitized product evidence, and a signed `release-set.json`. It is a prerelease, not stable promotion.
+> **For isolated evaluation only.** [v1.2.3-rc.23](releases/v1.2.3-rc.23.md)
+> predates fixes for stream key exposure, upload authorization and first login.
+> Keep it off the public Internet and use disposable accounts and media.
+> For a first local stream, use the [source quickstart](quickstart.md).
+> Review the [upgrade precautions](production-release.md) before reusing data.
 
 A tag containing a hyphen is a GitHub prerelease and does not move the `latest`
 image tag. Official images use `ghcr.io/prohibitedtv`; forks and mirrors can
@@ -15,17 +19,17 @@ publishes the GitHub prerelease.
 - Production target: Ubuntu Server 24.04 LTS on amd64.
 - Package build coverage: amd64 and arm64 `.deb`/`.rpm` artifacts.
 - Package install coverage: Ubuntu 24.04, Debian 12, and Rocky Linux 9 containers.
-- RC13 release evidence: Ubuntu 24.04, Debian 12, and Rocky Linux 9 package
+- RC23 release evidence: Ubuntu 24.04, Debian 12, and Rocky Linux 9 package
   install/inspect/remove passed; the pull-only five-image stack passed real
   RTMP, decoded OME/transcoder media, chat/moderation, VOD, and aggregate
   status checks. The release set binds that evidence to source commit
-  `d416968e0cadb900820ecf1b4307b101b82ffbbc` and workflow run `30795492882`.
+  `98d36dd3e344b83c6c1b949de9081a395625ad07` and workflow run `37222962594`.
 - Provisional until target-host evidence is recorded: Debian/Rocky production
   support, arm64, clean XOA/XCP-ng installation, NPM browser access, reboot
   recovery, and repeated OME failure/media recovery.
 
 The installer proves rendered configuration, migration completion, process
-health, and critical Compose health. RC13's tag workflow also proved the real
+health, and critical Compose health. RC23's tag workflow also proved the real
 media/API product path from published images. Stable promotion still requires
 the package to be installed and exercised on the target Ubuntu VM through its
 real proxy, firewall, authenticated OvenMediaEngine control path, and reboot
@@ -72,13 +76,14 @@ sudo systemctl enable --now docker
 sudo usermod -aG docker "$USER"
 ```
 
-Install the packaged-host recovery prerequisites as well. The encrypted host
-wrapper requires OpenSSL, Python 3, and GNU tar; the Postgres restore command
-requires the matching PostgreSQL client tools:
+Install the download, verification and recovery tools. Follow the
+[Cosign installation instructions](https://docs.sigstore.dev/cosign/system_config/installation/)
+to install Cosign before continuing.
 
 ```bash
-sudo apt install openssl python3 tar postgresql-client
+sudo apt install curl jq openssl python3 tar postgresql-client
 tar --version | head -n 1  # must identify GNU tar
+cosign version
 ```
 
 Sign out and back in after changing group membership, then verify the non-root operator can reach Docker:
@@ -93,46 +98,45 @@ Membership in the `docker` group is effectively root-level host access. Use a de
 
 ## 2. Download and verify a release artifact
 
-Download the Ubuntu amd64 `.deb` or launcher archive plus `CHECKSUMS.txt` from
-the same [RC13 release](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.13).
-Never mix a package, archive, or checksum file from different tags.
+Choose **one** file from the [RC23 release](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.23).
+For Ubuntu use the default `.deb`. To test the portable launcher instead,
+replace the `artifact=` line with `artifact=bitriver-launcher-linux-amd64.tar.gz`.
+Use the same Bash session and an empty working directory. If you already
+downloaded the package from the README, the block refreshes that copy.
 
 ```bash
-release_tag=v1.2.3-rc.13
-base_url="https://github.com/ProhibitedTV/BitRiver-Live/releases/download/${release_tag}"
-curl -fLO "${base_url}/bitriver-live_${release_tag}_amd64.deb"
-curl -fLO "${base_url}/bitriver-launcher-linux-amd64.tar.gz"
-curl -fLO "${base_url}/CHECKSUMS.txt"
-curl -fLO "${base_url}/release-set.json"
-curl -fLO "${base_url}/release-set.sigstore.json"
-grep "  bitriver-live_${release_tag}_amd64.deb$" CHECKSUMS.txt | sha256sum --check -
-grep '  bitriver-launcher-linux-amd64.tar.gz$' CHECKSUMS.txt | sha256sum --check -
-grep '  release-set.json$' CHECKSUMS.txt | sha256sum --check -
-```
-
-Verify the exact tag workflow identity, then compare the package directly with
-its hash in the signed manifest:
-
-```bash
-identity="https://github.com/ProhibitedTV/BitRiver-Live/.github/workflows/release.yml@refs/tags/${release_tag}"
+release_tag=v1.2.3-rc.23
 artifact="bitriver-live_${release_tag}_amd64.deb"
-cosign verify-blob \
-  --bundle release-set.sigstore.json \
-  --certificate-identity "$identity" \
-  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  release-set.json
-expected="$(jq -r --arg name "$artifact" '.artifacts[] | select(.name == $name) | .sha256' release-set.json)"
-printf '%s  %s\n' "$expected" "$artifact" | sha256sum --check -
+base_url="https://github.com/ProhibitedTV/BitRiver-Live/releases/download/${release_tag}"
+identity="https://github.com/ProhibitedTV/BitRiver-Live/.github/workflows/release.yml@refs/tags/${release_tag}"
+(
+  set -euo pipefail
+  for file in "$artifact" CHECKSUMS.txt release-set.json release-set.sigstore.json; do
+    curl -fLO "${base_url}/${file}"
+  done
+  cosign verify-blob \
+    --bundle release-set.sigstore.json \
+    --certificate-identity "$identity" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    release-set.json
+  expected="$(jq -er --arg name "$artifact" --arg tag "$release_tag" '
+    select(.candidate.tag == $tag)
+    | [.artifacts[] | select(.name == $name) | .sha256]
+    | select(length == 1) | .[0] | select(test("^[0-9a-f]{64}$"))
+  ' release-set.json)"
+  printf '%s  %s\n' "$expected" "$artifact" | sha256sum --check -
+  echo "Verified $artifact"
+)
 ```
 
-Do not install when the manifest has no exact entry or a signed revocation
-marker is attached to the candidate. Stable releases retain the RC package
-filename because promotion copies candidate bytes instead of rebuilding them.
+**Stop unless the last line says `Verified` followed by your file name.**
+Stop if a signed revocation marker is attached to the release. Retain the
+checksum list with the package. The signed manifest is the source of the
+expected package hash.
 
-For RC13, the expected `release-set.json` SHA-256 is
-`795fffee84662aec91624eb4352b9c1a9ef5c34b17838939adaf567418797fa0`.
-Confirm that value from the GitHub Release and tracked release note rather than
-copying it from an untrusted forum or installation script.
+For RC23, the expected `release-set.json` SHA-256 is
+`1bc19e64a77e49924852d722e9672b5b43da3c1acea6b99614d26bfea68c7bdd`.
+Compare with the [published snapshot](releases/v1.2.3-rc.23.md).
 
 Confirm the matching images are public before changing the host:
 
@@ -142,39 +146,34 @@ for image in bitriver-live bitriver-viewer bitriver-srs-controller bitriver-tran
 done
 ```
 
-Example archive verification:
-
-```bash
-tar -xzf bitriver-launcher-linux-amd64.tar.gz
-cd bitriver-launcher-linux-amd64
-```
-
-The launcher also contains a keyless Sigstore bundle for its `bitriver`
-binary. If Cosign is installed, verify that the binary was signed by the exact
-tag workflow before running the installer:
-
-```bash
-cosign verify-blob \
-  --bundle bin/bitriver.sigstore.json \
-  --certificate-identity "https://github.com/ProhibitedTV/BitRiver-Live/.github/workflows/release.yml@refs/tags/${release_tag}" \
-  --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
-  bin/bitriver
-```
-
 ## 3. Stage the disabled service
 
-Archive path:
+### Ubuntu package
+
+Run only for a verified `.deb`. Then skip the portable launcher section.
 
 ```bash
-sudo ./install.sh install --operator-user "$USER"
+sudo apt install "./bitriver-live_${release_tag}_amd64.deb" &&
+  sudo bitriver-host install --operator-user "$USER"
 ```
 
-Package path:
+### Portable launcher
+
+Run only for a verified launcher archive. Verify the binary inside the
+archive before running its installer.
 
 ```bash
-sudo apt install "./bitriver-live_${release_tag}_amd64.deb"
-sudo bitriver-host install --operator-user "$USER"
+tar -xzf bitriver-launcher-linux-amd64.tar.gz &&
+  cd bitriver-launcher-linux-amd64 &&
+  cosign verify-blob \
+    --bundle bin/bitriver.sigstore.json \
+    --certificate-identity "$identity" \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    bin/bitriver &&
+  sudo ./install.sh install --operator-user "$USER"
 ```
+
+### What to expect
 
 Installation is deliberately two-phase. It rotates sample credentials and installs a disabled systemd unit, but it does not start public services before production network values pass validation.
 

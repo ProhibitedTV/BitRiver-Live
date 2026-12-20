@@ -39,6 +39,7 @@ for file in "${files[@]}"; do
   done
 done
 
+current_candidate='v1.2.3-rc.23'
 required_current_candidate_files=(
   "README.md"
   "CHANGELOG.md"
@@ -48,8 +49,20 @@ required_current_candidate_files=(
   "docs/releases/README.md"
 )
 for file in "${required_current_candidate_files[@]}"; do
-  if ! grep -Fq 'v1.2.3-rc.13' "$file"; then
-    echo "current release candidate missing from $file" >&2
+  if ! grep -Fwq "$current_candidate" "$file"; then
+    echo "current release candidate $current_candidate missing from $file" >&2
+    failed=1
+  fi
+done
+
+# A historical mention must not satisfy the download instructions.
+for file in README.md docs/installing-on-ubuntu.md; do
+  if ! awk -v tag="$current_candidate" '
+    { sub(/\r$/, "") }
+    /^release_tag=/ { count++; if ($0 != "release_tag=" tag) stale = 1 }
+    END { exit !(count && !stale) }
+  ' "$file"; then
+    echo "expected release_tag=$current_candidate for every download in $file" >&2
     failed=1
   fi
 done
@@ -63,8 +76,8 @@ for screenshot in \
   fi
 done
 
-if [[ ! -s docs/releases/v1.2.3-rc.13.md ]]; then
-  echo "current release note is missing: docs/releases/v1.2.3-rc.13.md" >&2
+if [[ ! -s "docs/releases/$current_candidate.md" ]]; then
+  echo "current release note is missing: docs/releases/$current_candidate.md" >&2
   failed=1
 fi
 

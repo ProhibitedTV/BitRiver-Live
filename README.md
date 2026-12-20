@@ -10,13 +10,15 @@ video, chat, follow creators, and play published VODs. The Go control plane,
 Next.js viewer, media services, Postgres, and Redis ship as one Docker Compose
 stack.
 
-**Current public candidate:**
-[`v1.2.3-rc.13`](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.13).
-It is a prerelease for evaluation and staged home-hosting rollout, not a stable
-or managed-service promise. RC13 is the first public candidate produced by the
-current immutable release-set workflow. Its 46 assets, five exact image
-digests, SBOMs, sanitized product evidence, and `CHECKSUMS.txt` are bound by a
-keylessly signed `release-set.json`.
+**Trying BitRiver Live for the first time?** Start with the
+[local setup](docs/quickstart.md#first-successful-run) from current source.
+You'll need Docker, Git and Go. Keep the stack on a private test machine.
+
+**Release status.** [v1.2.3-rc.23](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.23)
+is the latest published prerelease. It predates fixes for stream key
+exposure, uploads and administrator sign-in. Keep it off the public
+Internet. See the [release notes](docs/releases/v1.2.3-rc.23.md) and
+[precautions for existing installations](docs/production-release.md).
 
 ![BitRiver Live viewer home showing one live channel](docs/assets/screenshots/viewer-home.png)
 
@@ -45,7 +47,7 @@ capture, not concept art._
 | Goal | Supported entry point | What has been proved |
 | --- | --- | --- |
 | Evaluate on Windows | Source checkout + Docker Desktop Linux containers | Native PowerShell contract check and full local Compose/OME startup |
-| Host on Ubuntu | RC13 `.deb` or launcher archive on Ubuntu Server 24.04 amd64 | Signed release set, package install/remove, anonymous exact-image pulls, and pull-only media/API product gate |
+| Evaluate the Ubuntu installer | RC23 `.deb` or launcher archive on an isolated Ubuntu Server 24.04 amd64 VM | Signed release set, package install/remove, anonymous exact-image pulls, and pull-only media/API product gate |
 | Develop or contribute | Source checkout on Windows, macOS, or Linux | Cross-platform Go and entrypoint CI plus the canonical repository gate |
 
 The Ubuntu package and archive are real public downloads. Clean XOA VM reboot,
@@ -130,34 +132,21 @@ To start again, repeat the start command for your platform with the same
 
 ## Install the Ubuntu release candidate
 
-The production deployment target is Ubuntu Server 24.04 LTS on amd64 with
-Docker Engine and the Compose plugin. Download the package and checksum from
-the same immutable release:
+Use a private Ubuntu Server 24.04 amd64 test VM with disposable data.
+For your first trial, follow the [source quickstart](docs/quickstart.md).
+Use the package below only to evaluate the published installer.
 
 ```bash
-release_tag=v1.2.3-rc.13
+release_tag=v1.2.3-rc.23
 base_url="https://github.com/ProhibitedTV/BitRiver-Live/releases/download/${release_tag}"
-
 curl -fLO "${base_url}/bitriver-live_${release_tag}_amd64.deb"
-curl -fLO "${base_url}/CHECKSUMS.txt"
-grep "  bitriver-live_${release_tag}_amd64.deb$" CHECKSUMS.txt | sha256sum --check -
-
-sudo apt install "./bitriver-live_${release_tag}_amd64.deb"
-sudo bitriver-host install --operator-user "$USER"
-sudo bitriver-host configure
-sudo bitriver-host doctor
 ```
 
-Installation is deliberately two-phase. It installs a disabled systemd unit
-and rotates sample credentials, but it does not expose the stack until public
-URLs, trusted proxies, image digests, Docker access, and production validation
-pass. Follow the [Ubuntu installation guide](docs/installing-on-ubuntu.md) to
-finish configuration and activate it:
-
-```bash
-sudo bitriver-host activate
-sudo bitriver-host status
-```
+**Before installing**, follow the [Ubuntu verification and installation
+steps](docs/installing-on-ubuntu.md#2-download-and-verify-a-release-artifact)
+in the same directory. Verify the signed release manifest and compare the
+package digest. Stop on any failure. The installer stages a disabled service.
+Activation is a separate step after configuration and health checks.
 
 Prefer a portable archive? The same release includes
 `bitriver-launcher-linux-amd64.tar.gz`, plus Linux arm64 packages, RPMs, a
@@ -237,7 +226,7 @@ the exact trusted-proxy, TLS, firewall, and media-port guidance.
 
 ## Production evidence boundary
 
-RC13 proves:
+RC23 proves:
 
 - a checksum-complete, signed public release set and five signed, anonymously
   readable GHCR image digests;

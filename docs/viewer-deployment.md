@@ -26,12 +26,13 @@ repository. BitRiver does not publish a static-export or GitHub Pages build.
 
 ```bash
 sudo mkdir -p /opt/bitriver-viewer
-sudo tar -xzvf bitriver-viewer-v1.2.3-rc.13.tar.gz -C /opt/bitriver-viewer --strip-components=1
+sudo tar -xzvf bitriver-viewer-v1.2.3-rc.23.tar.gz -C /opt/bitriver-viewer --strip-components=1
 ```
 
-> Keep the viewer bundle, API, and first-party image tag aligned. The current
-> public candidate is `v1.2.3-rc.13`; verify its signed release-set entry before
-> extracting or pulling it.
+> Keep the viewer bundle, API, and first-party image tag aligned. The
+> `v1.2.3-rc.23` example is for private evaluation. It predates security
+> fixes in current source. Verify its signed entry before extracting or
+> pulling it. See the [release precautions](production-release.md).
 
 The extraction creates `/opt/bitriver-viewer/.next/standalone/`,
 `/opt/bitriver-viewer/.next/static/`, and `/opt/bitriver-viewer/public/`. Keep
@@ -101,7 +102,7 @@ docker run -d --name bitriver-viewer \
   --restart unless-stopped \
   -p 3000:3000 \
   --env-file /opt/bitriver-viewer/.env \
-  ghcr.io/prohibitedtv/bitriver-viewer:v1.2.3-rc.13@sha256:9da7986407258fbf503d6a4f78ff812e4364815063c426d8f9060a89ba753f5f
+  ghcr.io/prohibitedtv/bitriver-viewer:v1.2.3-rc.23@sha256:9907dcbf45fe95636e054ce98bc51c7bcb88a18cb890b0e1417b7a9078f43563
 ```
 
 Use Docker Compose or Kubernetes manifests when you need to manage replicas, but
