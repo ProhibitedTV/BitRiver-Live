@@ -1,5 +1,21 @@
 # PLAN
 
+## Verified installer guidance and first use (#1432, #1297)
+
+- Reconcile the RC23 PR with current main, retaining the later security
+  warnings and source-only fixes. Preserve historical notes. Check the
+  signed root, public package, image digests and release identity. Keep
+  the release on hold. No host install, publication or deployment edits.
+- Update the approved installer wording check to require RC23 and its
+  snapshot. Catch stale download commands even if the page mentions RC23.
+  Test the live guides and deliberately stale temporary copies.
+- Keep the shortest local route first, distinguish source and published
+  binaries, and clarify first login, recovery and public exposure. Check
+  links, shell, targeted Go and the full verifier before protected CI.
+- Preserve operator state. Use the existing isolated checkout, retained
+  caches and disposable fixtures to limit disk use. If space runs low,
+  reduce concurrent compilation and retain all operator files.
+
 ## Creator profile export (#1458, #1459, 2026-12-20)
 
 - Preserve the original PR commits and integrate after the first-login fix.

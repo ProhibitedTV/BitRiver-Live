@@ -1,5 +1,18 @@
 # TASKS
 
+## RC23 installer and beginner path (#1432, #1297)
+
+- [x] 1. Confirm the current candidate against signed metadata, review PR
+  overlaps and verify the published package and digest references.
+  Verified release-set signature for v1.2.3-rc.23, 45 checksum entries
+  against metadata, 42 artifact records, five image pins and downloaded
+  amd64 .deb (9d0baee3...). Found old source and workflow IDs in the
+  incoming Ubuntu page. No install or reboot performed.
+- [ ] 2. Integrate #1432 without dropping current warnings. Exercise the
+  approved check against the guides, stale downloads and missing notes.
+- [ ] 3. Check the first-run steps, links, command blocks and release notes.
+  Verify locally, then require green protected CI and identical merge tree.
+
 ## Optional Studio OS export (#1458, #1459)
 
 - [x] 1. Integrate the five original files and verify ancestry, merge
