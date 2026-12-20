@@ -33,7 +33,9 @@
   scorecard comparisons and ./scripts/verify.sh passed. Eight real product
   stages passed in 31.205s. One 502 on startup recovered on retry. Linux
   filesystem checks, production digests and unchanged viewer tests skipped.
-- [ ] 4. Require protected CI and identical merge tree for #1432.
+- [x] 4. Both review findings addressed. Mixed candidate tests and a second
+  ./scripts/verify.sh passed, including the stack and real broadcast.
+  Confirm the new protected merge tree on GitHub before squash.
 
 ## Optional Studio OS export (#1458, #1459)
 

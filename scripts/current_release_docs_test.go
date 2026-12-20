@@ -61,24 +61,60 @@ func TestCurrentReleaseDocumentationConsistency(t *testing.T) {
 		draftPath,
 	} {
 		content := readRepoFile(t, repoRoot, filepath.FromSlash(path))
-		if !strings.Contains(content, tag) {
-			t.Errorf("%s must reference current published candidate %s", path, tag)
+		// The draft also records earlier candidates and recovery hashes.
+		// Check the published paragraph separately from that history.
+		if path == draftPath {
+			_, paragraph, found := strings.Cut(content, "]("+tag+".md) was published")
+			if !found {
+				t.Fatalf("%s lacks a publication paragraph for %s", path, tag)
+			}
+			paragraph, _, _ = strings.Cut(strings.ReplaceAll(paragraph, "\r\n", "\n"), "\n\n")
+			content = tag + paragraph
 		}
-		if path == "docs/installing-on-ubuntu.md" {
-			if !strings.Contains(content, source) || !strings.Contains(content, run) {
-				t.Errorf("%s must match the %s source commit and workflow run", path, tag)
+		check := func(pattern, want string) {
+			t.Helper()
+			if !allReleaseValuesMatch(content, pattern, want) {
+				t.Errorf("%s must consistently identify %s (%s)", path, want, pattern)
 			}
 		}
-		if path == "docs/installing-on-ubuntu.md" || path == "docs/production-status.md" || path == "docs/production-release.md" || path == draftPath {
-			if !strings.Contains(content, root) {
-				t.Errorf("%s must agree with current candidate signed-root hash", path)
-			}
+		check(`\bv\d+\.\d+\.\d+-rc\.\d+\b`, tag)
+		switch path {
+		case "docs/installing-on-ubuntu.md", "docs/production-status.md", "docs/production-release.md", draftPath:
+			check(`\b[a-f0-9]{64}\b`, root)
+		}
+		switch path {
+		case "docs/installing-on-ubuntu.md":
+			check(`\b[a-f0-9]{40}\b`, source)
+			check(`\b[0-9]{10,}\b`, run)
+		case "docs/production-status.md", draftPath:
+			check("`([a-f0-9]{8})`", source[:8])
+			check(`\b[0-9]{10,}\b`, run)
 		}
 		if path == "docs/viewer-deployment.md" {
 			reference := "ghcr.io/prohibitedtv/bitriver-viewer:" + tag + "@" + digests["bitriver-viewer"]
 			if !strings.Contains(content, reference) {
 				t.Error("viewer deployment example must pair current candidate with its exact signed digest")
 			}
+		}
+	}
+}
+
+func allReleaseValuesMatch(content, pattern, want string) bool {
+	values := regexp.MustCompile(pattern).FindAllStringSubmatch(content, -1)
+	for _, match := range values {
+		if match[len(match)-1] != want {
+			return false
+		}
+	}
+	return len(values) > 0
+}
+
+func TestReleaseValuesRejectMixedCandidates(t *testing.T) {
+	const tag = "v1.2.3-rc.23"
+	const pattern = `\bv\d+\.\d+\.\d+-rc\.\d+\b`
+	for _, doc := range []string{"", tag + " and v1.2.3-rc.13", tag + " and v1.2.3-rc.230"} {
+		if allReleaseValuesMatch(doc, pattern, tag) {
+			t.Errorf("accepted missing or contradictory candidate in %q", doc)
 		}
 	}
 }
