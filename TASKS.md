@@ -27,7 +27,7 @@
   262 tests and four snapshots. Windows skips Linux filesystem semantics,
   and production digest enforcement needs its own fixture. Local OME
   CycloneDX inventory SHA-256 starts 37b0df7e. Hosted scans still required.
-- [ ] 5. Require protected CI including viewer and image checks on #1458,
+- [x] 5. Require protected CI including viewer and image checks on #1458,
   then verify the merged tree before reconciling #1459.
   Run 50682515100 passed the product jobs, including strict OME, viewer
   audit, 262 unit tests and 69 browser cases with three skips. Merge gate
@@ -35,6 +35,13 @@
   updated scorecard against both the event base and actual main before
   resubmitting. Chromium, Firefox, WebKit and two mobile emulations
   produced byte-identical profile downloads in local browser tests.
+  Both scorecard comparisons passed. Fresh run 50683686257 at 5f3890ae
+  passed all selected jobs, including 262 unit and 69 browser cases
+  (three skips), npm audit, OME OS scan and protected Merge gate.
+  GitHub test merge f0b8e8be, local HEAD and squash f3d4d0b7 have the
+  same tree 567d5f55. Confirmed 11 changed files from 75798610.
+  #1459 closed with evidence in issuecomment-7895234729. #1297 remains
+  open for clean Linux hosts. See issuecomment-7895046463.
 
 ## Actions queue and beginner setup (2026-12-20)
 
