@@ -15,11 +15,25 @@
   Four glibc/musl lock annotations retained from #1470, with no version downgrade.
   Nine shell/Helm changes preserved. Scripts (29.585s), full API (7.730s),
   server and app tests pass on Go 1.26.12; whitespace/conflict checks pass.
-- [-] 3. Qualify combined source and review four-way evidence boundaries.
+- [x] 3. Qualify combined source and review four-way evidence boundaries.
   Acceptance: fresh audit, verifier, real product/media, browser, vet, Go/image
   scans pass; explicit platform skips, retained reports, fixture cleanup and
   unchanged primary env/OME. Source proof is not release or clean-host approval.
-- [ ] 4. Publish to #1470, require protected exact-head checks and squash merge.
+  Result: fresh Windows/Alpine installs and full audit have zero findings.
+  Literal verifier passes including real migrations, rendered/healthy Compose,
+  all eight product stages (27.559s), strict lint and 233 Jest/four snapshots.
+  Browser matrix passes 69 cases/three established skips with zero retries on
+  port 3128. Edge advances 55 frames/3.59s at 1080p, with zero playlist/CSP
+  errors and no private playback fields. Vet, nine Go symbol scans and five
+  critical/secret image checks plus strict OME OS scan pass. All five binaries
+  report Go 1.26.12; raw scanner metadata confirms the same compiler.
+  Exact workflow inventory returns 11 images/one OME config. Per-run product and
+  complete retained evidence scans pass; owned stack/volumes/env cleaned up.
+  New Trivy DB cache (2 GB) reclaimed safely after identity capture; reports and
+  older data retained. Windows Linux-installer and development digest skips
+  remain explicit. Product SHA-256 `5fa9e098...8fa02f0`; aggregate report
+  `9be9555e...d5d3afb` under .artifacts/security-queue-20261220. Changelog updated.
+- [-] 4. Publish to #1470, require protected exact-head checks and squash merge.
   Acceptance: strict scorecard/secret guard, fresh main, no unresolved reviews,
   all required checks pass; no admin override or security-policy weakening.
 - [ ] 5. Reconcile superseded PRs and bounded roadmap evidence after merge.

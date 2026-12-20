@@ -8,6 +8,9 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 
 ### Changed
 
+- Pin the shared Go toolchain and production builders to 1.26.12, with exact
+  builder-version guards and a documented patch-maintenance procedure. The
+  source compatibility floor remains Go 1.26.0; published images are unchanged.
 - Qualified React/React DOM 19.3.0 and HLS 1.7.3 with a portable Windows/Alpine
   viewer lockfile. Controlled metadata-only HLS transport fixtures and explicit
   playlist-failure/retry coverage remove proven browser-test races without
@@ -36,6 +39,17 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 
 ### Fixed
 
+- Public playback responses no longer expose the private ingest origin. Operators
+  upgrading an exposed instance should follow the stream-key rotation guidance.
+- Live playback stays attached across unchanged metadata refreshes and reattaches
+  on explicit retry. Default viewer media policy permits the blob source needed
+  by MediaSource playback without widening script or API policies.
+- Failed HTTP initialization no longer starts background chat, session-purge or
+  upload-recovery workers against resources being closed.
+- Image scanning now fails closed on missing/failed Compose inventories and
+  verifies all required images before retaining the existing scan severities.
+  Backup/recovery shell predicates consume their input without pipefail races;
+  the generated Helm backup runner stays aligned with its canonical script.
 - Corrected the VOD upload implementation guide to describe shipped validation,
   recording publication, retries and cleanup, with actual operator limitations.
 - Upload creation now rejects client-supplied storage references and media
@@ -52,7 +66,7 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
   explicitly, so background polling cannot skip its offline-state assertions.
 - Production Go dependency `golang.org/x/crypto` now requires patched v0.55.0
   after critical CVE-2026-56854 invalidated RC22 for stable promotion.
-- Viewer dependencies now require Next.js/ESLint config 16.3.8 and
+- Viewer dependencies now require Next.js/ESLint config 16.5.3 and
   brace-expansion 5.0.12. A provenance-preserving local braces fork bounds
   nesting and validates ASTs for the unpatched tooling-only advisory; its
   attack/compatibility tests and removal review are documented in dependency

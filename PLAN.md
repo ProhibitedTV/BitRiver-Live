@@ -29,6 +29,18 @@
   the lock also retains four existing PR glibc/musl architecture annotations.
   No resolved version was downgraded. Focused scripts (including inventory and
   Helm parity), API, server and app suites pass; no conflict markers remain.
+- Bring the root Unreleased changelog into sync with the existing release draft:
+  exact Go/Next pins, private-origin removal, playback continuity/CSP, startup
+  worker ordering and scan/shell reliability. No published-version claims.
+- Combined-source local gates now pass: zero-finding full npm audit, complete
+  verifier with eight real media stages (27.559s), 233 Jest/four snapshots,
+  69 browser cases/three established skips, vet, nine Go scans and six exact-ID
+  image policies. All five executables report Go 1.26.12. Edge advances 55
+  frames/3.59s at 1080p with no private fields, playlist or policy errors.
+- Real workflow preparation/collection returns 11 images and exactly one OME
+  config image. Evidence is secret-scanned under .artifacts/security-queue-20261220;
+  only its newly downloaded 2 GB Trivy DB cache was reclaimed after recording
+  identity. Reports and prior artifacts remain; no unrelated pruning occurred.
 
 ## Follow-up - prevent workers surviving failed API initialization
 
