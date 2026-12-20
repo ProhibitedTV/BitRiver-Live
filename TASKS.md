@@ -1,5 +1,25 @@
 # TASKS
 
+## Actions queue and beginner setup (2026-12-20)
+
+- [x] 1. Verify the seven PR diffs against upstream tags and action inputs.
+  Require only the intended changes, including 19 upload locations.
+  All 41 substitutions match the original diffs. All seven tag commits and
+  configured inputs match upstream metadata, including 19 uploads.
+- [x] 2. Apply reviewed pins and align exact test expectations. Run focused
+  workflow tests, compare all substitutions against PRs and check whitespace.
+  Six workflows matched the expected files byte for byte after EOL
+  normalization. Go 1.26.12 workflow tests passed in 13.465s. Clean diff.
+- [x] 3. Run ./scripts/verify.sh --viewer with the real product path, then
+  submit for protected CI. Go, Docker, migrations, all eight media stages,
+  evidence scan, lint and 233 viewer tests passed. Report SHA-256 starts
+  9c5b02cec469. Linux ownership and production digests require other fixtures.
+  Strict scorecard and secret guard passed.
+- [ ] 4. Test setup from clean source with fresh disposable credentials, check
+  application access, smoke, restart and cleanup. Record any gaps before fixes.
+- [ ] 5. Confirm protected CI on the qualified SHA before squash and check
+  each bot PR against the merged tree before reconciliation.
+
 ## Scoped change - consolidate and qualify the security queue (#1459)
 
 - [x] 1. Refresh live roadmap/PRs and inspect preserved work before planning.

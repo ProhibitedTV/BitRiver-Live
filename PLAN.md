@@ -1,5 +1,20 @@
 # PLAN
 
+## Approved Actions refresh and first-run qualification (2026-12-20)
+
+- Integrate #1442, #1443, #1450, #1461, #1462, #1467 and #1472 together
+  against main 01ba6797. Review all 41 pin replacements, verify upstream
+  tags and inputs, and align the three exact upload SHA assertions. Keep
+  permissions, triggers, policies, release behavior and unrelated pins intact.
+- Run focused workflow tests and the full verifier with viewer and real media.
+  Require current protected CI and squash once. Reconcile bot PRs only after
+  verifying their actual changes landed. No release dispatch or promotion.
+- Separately exercise the documented Windows first run from clean source,
+  including credentials, smoke, restart and safe teardown. Use disposable
+  test state, check disk and port conflicts, and preserve the operator checkout.
+  Record friction and address reproducible problems with tests and docs.
+  No production host or contract changes. RC23 wording guard pending approval.
+
 ## Completed scope - qualify and consolidate security queue (#1459, 2026-12-20)
 
 - Main remains `fbcaf9b3`; preserve the dirty primary checkout and unpublished
