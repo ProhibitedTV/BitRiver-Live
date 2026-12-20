@@ -5,7 +5,9 @@
 - [x] 1. Made live channels watchable without a featured selection.
   Directory and channel display suites passed (29 tests, four snapshots).
   Covered guest, offline, search, loading, failures and changing slide counts.
-- [ ] 2. Tighten the layout and verify watch and setup paths on mobile and desktop.
+- [x] 2. Production build and nine Chromium homepage/mobile tests passed.
+  Checked guest navigation and six rendered states at 320–1360 px. Fixed
+  the narrowest overflow and unreadable counts on light theme overlays.
 - [ ] 3. Integrate the onboarding draft, check translated commands and exercise
   demo capture guardrails.
 - [ ] 4. Verify the viewer, stack and real stream, review capture output and

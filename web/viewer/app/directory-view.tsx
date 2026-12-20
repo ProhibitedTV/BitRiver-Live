@@ -133,7 +133,7 @@ export function HomePageView({
                   <span className="home-hero__eyebrow">{fresh ? "Creator setup" : "No one is live right now"}</span>
                   <h2>{fresh ? "Your first broadcast" : "Ready to go live?"}</h2>
                   <ol>
-                    <li>Sign in and create a channel in Studio.</li>
+                    <li>Sign in and create a channel in Creator setup.</li>
                     <li>Copy your server address and private stream key into OBS.</li>
                     <li>Select <strong>Start Streaming</strong> in OBS, then open your channel to check playback.</li>
                   </ol>
@@ -150,7 +150,7 @@ export function HomePageView({
             <p>{homeError} Showing available broadcasts. <a href={retryPath}>Try again</a></p>
           </div>
         )}
-        {hasLive && (
+        {broadcasts.length > 1 && (
           <section className="home-section surface" id="live-now">
             <div className="home-section__header"><h2>Live now</h2></div>
             <LiveNowGrid channels={broadcasts} />

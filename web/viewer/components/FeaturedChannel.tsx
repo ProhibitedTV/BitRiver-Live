@@ -142,7 +142,12 @@ export function FeaturedChannel({
                 priority
               />
             ) : (
-              <div className="featured-channel__media-fallback" aria-hidden="true" />
+              <div className="featured-channel__media-fallback" aria-hidden="true">
+                <svg viewBox="0 0 240 120" fill="none" stroke="currentColor" strokeLinecap="round">
+                  <path opacity=".45" d="M0 60h240" strokeDasharray="2 5" />
+                  <path strokeWidth="4" d="M16 58v4m8-9v14m8-20v26m8-17v8m8-22v36m8-50v64m8-42v20m8-15v10m8-21v32m8-44v56m8-32v8m8-32v56m8-78v100m8-90v80m8-58v36m8-26v16m8-14v12m8-29v46m8-57v68m8-45v22m8-16v10m8-23v36m8-44v52m8-36v20m8-15v10m8-8v6m8-4v2" />
+                </svg>
+              </div>
             )}
             <div className="overlay overlay--top overlay--scrim">
               <ChannelStatusBadge live={activeChannel.live} offlineClassName="" />

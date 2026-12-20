@@ -64,9 +64,11 @@ test.describe("homepage desktop shell", () => {
 
     const sidebar = page.locator(".viewer-sidebar");
     const heroes = page.locator(".home-hero");
-    const settledHero = page.locator(".home-hero:visible").filter({ hasText: /Relay ready|Signal live/ });
+    const settledHero = page.locator('.home-hero[aria-busy="false"]:visible');
 
     await expect(settledHero).toBeVisible();
+    await expect(settledHero.locator(".home-network-status__signal")).toHaveText(/^(Ready|Live now|Off air|Unavailable)$/);
+    await expect(settledHero.getByRole("heading", { level: 1 })).toBeVisible();
     await expect(heroes).toHaveCount(1);
     await expect(sidebar).toHaveCount(0);
     await expect(page.locator(".viewer-shell")).toHaveClass(/viewer-shell--following-disabled/);
