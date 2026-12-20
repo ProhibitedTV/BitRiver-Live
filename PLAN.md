@@ -1,5 +1,25 @@
 # PLAN
 
+## First-paint navigation and Browse (#1321, #1307)
+
+- Follow-up from beginner testing. Clarify the root environment requirement
+  for the documented source path and remove conflicting 15 GB advice.
+  Verify against Compose, doctor defaults and a fresh Windows preflight.
+
+- The corrected mobile view still repeats status, counts and tags above
+  the channel name. Keep the status and current audience over the preview,
+  put the title first underneath and show each count once. Test live and
+  offline summaries and inspect the snapshot and mobile render.
+
+- Real demo capture showed dark menu backgrounds with light-theme text
+  and an oversized single desktop result. Change only the two menu
+  transitions, Browse card sizing and capture readiness.
+- Preserve focus and keyboard behavior, the existing breakpoints and
+  thumbnail aspect ratio. Confirm one and many results, narrow phone
+  widths, a light/dark switch and the absence of horizontal overflow.
+- Test the production viewer and Chromium, then require the existing
+  verification workflow before integration. No deployment changes.
+
 ## Portable viewer dependency refresh (#1445, #1448, #1471)
 
 - The Ubuntu baseline test still expects seven old package versions. Update

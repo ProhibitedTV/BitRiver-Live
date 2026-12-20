@@ -1,5 +1,23 @@
 # TASKS
 
+## First-paint navigation and Browse (#1321, #1307)
+
+- [x] 1. Both regressions reproduced in Chromium, then passed with all
+  nine prior layout checks on the production Alpine build. The single
+  card measured 277 px wide at 1600 px and 320 px wide at 390 px.
+- [x] 2. Removed repeated labels and moved the channel name above metadata.
+  Updated the focused snapshot. Default API environment restored after
+  preview-only override affected a test. Alpine lint, all 267 tests, four
+  snapshots, production build and 11 Chromium tests passed. Reviewed fixture
+  captures at 1600 and 390 px. Recheck real demo images before publication.
+- [x] 3. Reconciled the 20 GiB doctor default and root environment guidance.
+  Fresh Windows preflight, masked and explicit access, seed preservation on
+  repeat, CLI/doctor tests and 102 Markdown link checks passed. Supplying
+  only an alternate env file reproduced the missing-root-file failure.
+- [x] 4. Ubuntu job 156433038205 passed ./scripts/verify.sh including
+  the Linux installer lifecycle and Compose smoke. Recheck the final
+  merge tree and required PR checks before squash.
+
 ## Portable viewer dependency refresh (#1445, #1448, #1471)
 
 - [x] 1. Reconciled ten direct updates and three transitive records.
@@ -13,9 +31,10 @@
 - [x] 3. Ubuntu run 50694268038 caught stale package expectations before
   verification. Updated seven exact fixtures. The entire scripts package
   passed (22.276s) with all baseline and optional dependency checks intact.
-- [ ] 4. Use the existing Ubuntu test-all workflow for ./scripts/verify.sh
-  and the browser suite before opening the PR. The remaining Windows
-  host disk budget cannot support another full Docker build.
+- [x] 4. Verified through Ubuntu test-all and dedicated viewer CI on
+  e2b4a6fe. Merged #1475 after all 13 checks passed. The 69 passing
+  browser cases included both mobile touch projects. The three desktop
+  projects skipped the mobile-only case. Closed superseded dependency PRs.
 
 ## Beginner discovery and onboarding (#1321, #1465, #1297)
 
