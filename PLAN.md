@@ -2,6 +2,10 @@
 
 ## Verified installer guidance and first use (#1432, #1297)
 
+- Review follow-up. Check every concrete candidate tag and provenance field
+  on current operator pages against the snapshot. Exercise mixed valid and
+  stale values. Keep historical draft and upgrade evidence readable.
+
 - Reconcile the RC23 PR with current main, retaining the later security
   warnings and source-only fixes. Preserve historical notes. Check the
   signed root, public package, image digests and release identity. Keep
