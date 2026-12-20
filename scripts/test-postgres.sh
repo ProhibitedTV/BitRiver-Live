@@ -96,7 +96,7 @@ if [ -z "${BITRIVER_TEST_POSTGRES_DSN:-}" ]; then
       docker logs "$CONTAINER_NAME" >&2 || true
       return 2
     fi
-    if ! docker ps --format '{{.Names}}' | grep -q "^$CONTAINER_NAME$"; then
+    if ! docker ps --format '{{.Names}}' | grep "^$CONTAINER_NAME$" >/dev/null; then
       echo "error: postgres container exited early" >&2
       docker logs "$CONTAINER_NAME" >&2 || true
       return 2

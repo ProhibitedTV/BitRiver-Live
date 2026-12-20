@@ -7,10 +7,15 @@
   pins; local `8e6ef1ca` has later complete source qualification and no hosted
   publication. Its scan repair was approved. Primary operator work preserved;
   Docker restored and limited disk space recorded. No current qualification yet.
-- [-] 2. Integrate existing #1470 into the newer local fixes without history
+- [x] 2. Integrate existing #1470 into the newer local fixes without history
   rewrite. Acceptance: approved inventory behavior, shell/Helm parity and all
   security/runtime regressions preserved; focused checks and clean diff pass.
-- [ ] 3. Qualify combined source and review four-way evidence boundaries.
+  Result: resolved four overlaps after comparing both graphs. Newer Next 16.5.3,
+  Sharp 0.35.6, ws 8.23.4 and Zod 4.6.7 retained; WASM records preserved.
+  Four glibc/musl lock annotations retained from #1470, with no version downgrade.
+  Nine shell/Helm changes preserved. Scripts (29.585s), full API (7.730s),
+  server and app tests pass on Go 1.26.12; whitespace/conflict checks pass.
+- [-] 3. Qualify combined source and review four-way evidence boundaries.
   Acceptance: fresh audit, verifier, real product/media, browser, vet, Go/image
   scans pass; explicit platform skips, retained reports, fixture cleanup and
   unchanged primary env/OME. Source proof is not release or clean-host approval.

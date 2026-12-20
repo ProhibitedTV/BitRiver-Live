@@ -245,7 +245,7 @@ for container_name in \
   bitriver-live bitriver-viewer bitriver-postgres bitriver-srs \
   bitriver-srs-controller bitriver-srs-config bitriver-transcoder \
   bitriver-transcoder-public bitriver-ome bitriver-ome-health-token-check; do
-  if docker ps -aq --filter "name=^/${container_name}$" | grep -q .; then
+  if docker ps -aq --filter "name=^/${container_name}$" | grep . >/dev/null; then
     fail "refusing to collide with existing container $container_name"
   fi
 done

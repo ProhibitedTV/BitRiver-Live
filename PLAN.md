@@ -25,6 +25,10 @@
   exact-head CI, current base, clear reviews and normal squash merge. Only after
   confirmed merge, close demonstrably superseded drafts and update #1459/#1306.
   Leave unqualified dependency/Actions PRs, candidate and physical gates open.
+- Integration review retained the newer package/runtime/scan files exactly;
+  the lock also retains four existing PR glibc/musl architecture annotations.
+  No resolved version was downgraded. Focused scripts (including inventory and
+  Helm parity), API, server and app suites pass; no conflict markers remain.
 
 ## Follow-up - prevent workers surviving failed API initialization
 
