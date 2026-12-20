@@ -33,12 +33,24 @@
   older data retained. Windows Linux-installer and development digest skips
   remain explicit. Product SHA-256 `5fa9e098...8fa02f0`; aggregate report
   `9be9555e...d5d3afb` under .artifacts/security-queue-20261220. Changelog updated.
-- [-] 4. Publish to #1470, require protected exact-head checks and squash merge.
+- [x] 4. Publish to #1470, require protected exact-head checks and squash merge.
   Acceptance: strict scorecard/secret guard, fresh main, no unresolved reviews,
   all required checks pass; no admin override or security-policy weakening.
-- [ ] 5. Reconcile superseded PRs and bounded roadmap evidence after merge.
+  Result: normal history-preserving push at `3852963d` passes all selected
+  protected jobs and Merge gate in `50674744087`, with clear review threads,
+  unchanged base and CLEAN/MERGEABLE. Squash merged as `01ba6797` on Dec 20.
+  Completed logs confirm Linux installer/migrations, real production product
+  path, image/ARM64 scans, three-platform Go/entrypoints and viewer 233 unit /
+  69 browser cases (three established skips), plus zero-finding npm audit.
+- [x] 5. Reconcile superseded PRs and bounded roadmap evidence after merge.
   Acceptance: verify actual overlap before closure, link replacement commit and
   CI; leave unrelated upgrades, #1459's feature follow-up and external gates open.
+  Result: #1464/#1468/#1469 confirmed CLOSED as superseded (not independently
+  merged), with replacement/CI comments and retained branches. #1470 confirmed
+  MERGED at `01ba6797`; 13 other PRs remain. Bounded evidence posted in #1459
+  issuecomment-7894019651, #1306 issuecomment-7894019970, #1307
+  issuecomment-7894020204 and #1293 issuecomment-7894040137. All four issues stay
+  OPEN; #1458 and remaining dependency/Actions work require separate qualification.
 
 ## Scoped change - Go 1.26.12 and repeatable patch upgrades
 

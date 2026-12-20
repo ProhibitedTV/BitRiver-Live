@@ -1,6 +1,6 @@
 # PLAN
 
-## Current scope - qualify and consolidate security queue (#1459, 2026-12-20)
+## Completed scope - qualify and consolidate security queue (#1459, 2026-12-20)
 
 - Main remains `fbcaf9b3`; preserve the dirty primary checkout and unpublished
   `fix/viewer-release-readiness` at `8e6ef1ca`. Reuse its isolated worktree on
@@ -41,6 +41,15 @@
   config image. Evidence is secret-scanned under .artifacts/security-queue-20261220;
   only its newly downloaded 2 GB Trivy DB cache was reclaimed after recording
   identity. Reports and prior artifacts remain; no unrelated pruning occurred.
+- PR #1470 exact head `3852963d` passes protected CI `50674744087`, including
+  Merge gate and executed Linux/product/browser checks. Clear review state and
+  fresh main confirmed; normal squash merge is `01ba6797`. Reconcile only the
+  verified superseded #1464/#1468/#1469 drafts next; no broad gate closure.
+- Confirmed #1464/#1468/#1469 CLOSED as superseded, with branches/history retained.
+  #1470 is MERGED; 13 other PRs remain. Source checkpoints posted to #1459,
+  #1306/#1307 and release epic #1293; all remain open for unmet acceptance.
+  Additional runtime/tooling upgrades are not wholly superseded; Actions edits
+  require their own approval and protected qualification. RC23 is unchanged.
 
 ## Follow-up - prevent workers surviving failed API initialization
 
