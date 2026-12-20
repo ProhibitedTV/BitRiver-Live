@@ -1,5 +1,20 @@
 # PLAN
 
+## Portable viewer dependency refresh (#1445, #1448, #1471)
+
+- The Ubuntu baseline test still expects seven old package versions. Update
+  only its exact version fixtures to match the tested manifest and rerun
+  the full scripts suite. Preserve required assertions and audit thresholds.
+
+- Reconcile the three proposed groups with current main. Keep the newer
+  Next.js and ESLint config, Sharp, optional Linux peers and libc selectors.
+  Apply only the requested package records and necessary transitive updates.
+- Confirm the exact brace-expansion package and callable CommonJS adapter.
+  Exercise clean Alpine and Windows dependency resolution, focused compatibility,
+  lint, Jest, build, playback and audit. Avoid exhausting the Windows host disk.
+- Keep scanner policy, checks, workflows and deployment unchanged. Require
+  the full verifier and protected checks for an integration PR.
+
 ## Beginner discovery and onboarding (#1321, #1465, #1297)
 
 - A real stream reached the directory while the homepage still announced

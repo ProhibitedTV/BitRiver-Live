@@ -89,9 +89,11 @@ Alpine builder and an empty dependency directory, then prove clean installs on
 both Windows and Alpine. The structural WASM lock test catches missing entries;
 it does not replace `npm ci`, version resolution, audit, or image qualification.
 
-The October 2026 tooling refresh pins Node types 26.6.4 and ts-jest 29.4.14.
+The current tooling pins Node types 26.6.6 and ts-jest 29.4.15.
+Playwright 1.65.0 and axe-core 4.14.0 exercise the viewer built with
+React 19.3.1, hls.js 1.7.4 and OvenPlayer 0.10.55.
 Node type package versions do not change the supported Node 24 runtime.
-The ts-jest patch reverts compiler utility changes, so qualification must run
+The earlier ts-jest 29.4.14 patch reverted compiler utility changes. Run
 the transformed Jest suite as well as lint, the production build and browser
 matrix. See the [upstream changelog](https://github.com/kulshekhar/ts-jest/blob/v29.4.14/CHANGELOG.md).
 
@@ -112,7 +114,7 @@ Go exceptions live in `scripts/govulncheck-baseline.json`; the scanner rejects i
 The December source update pairs Next.js and eslint-config-next 16.5.3
 with Sharp 0.35.6. It also locks cross-spawn 7.1.2, ws 8.23.4, Zod 4.6.7
 and both supported semver lines (6.3.2 and 7.8.6). Keep Browserslist 4.28.9,
-PostCSS 8.5.28 and the brace-expansion 5.0.12 CommonJS adapter in place.
+PostCSS 8.5.28 and the brace-expansion 5.1.6 CommonJS adapter in place.
 
 Jest, test-exclude and TypeScript ESLint still request older glob or
 minimatch versions. The scoped overrides select glob 14.0.9 and minimatch
