@@ -63,7 +63,12 @@
 - [x] 3c. Updated README, quickstart, bootstrap description and changelog.
   Installer wording, generated contract, 92 public Markdown files and
   focused script tests passed. The RC23 wording check remains separate.
-- [ ] 4. Qualify the setup patch on current main. Require protected CI before merge.
+- [x] 4. Qualify against 859dcf24. Full ./scripts/verify.sh --viewer passed
+  including Go, migrations, Compose, eight product stages in 30.382s,
+  evidence scan, lint, 233 tests and four snapshots. Report SHA-256 starts
+  3c5c34c88525. One viewer readiness 502 recovered on retry. Linux ownership
+  and production digest enforcement require their respective fixtures.
+- [ ] 5. Require protected CI on the submitted revision before squash merge.
 
 ## Scoped change - consolidate and qualify the security queue (#1459)
 
