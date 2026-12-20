@@ -282,6 +282,11 @@ The viewer discovery surfaces also keep navigation contextual: homepage category
 
 The public viewer navigation is now centered on the literal destinations `Home`, `Browse`, `Following`, `Go Live`, `Videos`, and signed-in `Profile`. Replay discovery is exposed through `/videos`, and signed-in people who have not created a channel yet can use the self-serve creator flow under `/creator` or `/creator/getting-started` to create a first channel, copy OBS settings, preview the stream, and share the public viewer link without admin intervention.
 
+On an empty site, select **Start streaming** for Creator setup. For a
+single live channel, **Watch live** opens it directly, even before anyone
+features it. With more than one stream, **Watch live** opens the live list.
+**Try again** reloads a failed directory request and keeps your search.
+
 Administrators and creators must complete multi-factor authentication (MFA) when signing in. The control centre prompts you to enroll the first time, provides recovery codes, and only issues a session after you verify a code. Keep the recovery codes somewhere safe in case you lose access to your authenticator.
 
 Deployment `.env` files must keep `BITRIVER_LIVE_MODE=production`; the Go env validator (invoked by `deploy/check-env.sh`) fails fast when the mode is empty, still at the example placeholder, or still `development`. For local HTTP-only demos, leave `.env` at production and override the mode inline (for example, `BITRIVER_LIVE_MODE=development docker compose --env-file ./.env -f deploy/docker-compose.yml up -d`) or with a one-off Compose override that sets the API service's `BITRIVER_LIVE_MODE` to `development`. Drop the override after you enable HTTPS via `BITRIVER_LIVE_TLS_CERT`/`BITRIVER_LIVE_TLS_KEY` or a reverse proxy so cookies regain the `Secure` flag.

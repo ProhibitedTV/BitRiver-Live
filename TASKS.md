@@ -8,8 +8,9 @@
 - [x] 2. Production build and nine Chromium homepage/mobile tests passed.
   Checked guest navigation and six rendered states at 320–1360 px. Fixed
   the narrowest overflow and unreadable counts on light theme overlays.
-- [ ] 3. Integrate the onboarding draft, check translated commands and exercise
-  demo capture guardrails.
+- [x] 3. Integrated the onboarding draft. Four command blocks in all six
+  translations match the README. 102 Markdown files and capture syntax
+  passed. Missing confirmation, arbitrary origin and dirty checkout rejected.
 - [ ] 4. Verify the viewer, stack and real stream, review capture output and
   require protected checks before merging.
 
