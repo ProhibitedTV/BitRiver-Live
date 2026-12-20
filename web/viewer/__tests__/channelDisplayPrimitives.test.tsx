@@ -132,14 +132,14 @@ describe("channel display primitives", () => {
 
     const liveCard = screen.getByRole("heading", { level: 3, name: "Neon Nights" }).closest("article");
     expect(liveCard).toBeTruthy();
-    expect(within(liveCard!).getAllByText("Live").length).toBeGreaterThan(0);
-    expect(within(liveCard!).getAllByText("27 viewers").length).toBeGreaterThan(0);
-    expect(within(liveCard!).getByText("Followers: 1 follower")).toBeInTheDocument();
+    expect(within(liveCard!).getByText("Live")).toBeInTheDocument();
+    expect(within(liveCard!).getByText("27 viewers")).toBeInTheDocument();
+    expect(within(liveCard!).getByText("1 follower")).toBeInTheDocument();
 
     const offlineCard = screen.getByRole("heading", { level: 3, name: "Archive Sessions" }).closest("article");
     expect(offlineCard).toBeTruthy();
-    expect(within(offlineCard!).getAllByText("Offline").length).toBeGreaterThan(0);
-    expect(within(offlineCard!).getAllByText("2 followers").length).toBeGreaterThan(0);
+    expect(within(offlineCard!).getByText("Offline")).toBeInTheDocument();
+    expect(within(offlineCard!).getByText("2 followers")).toBeInTheDocument();
 
     expect(asFragment()).toMatchSnapshot();
   });

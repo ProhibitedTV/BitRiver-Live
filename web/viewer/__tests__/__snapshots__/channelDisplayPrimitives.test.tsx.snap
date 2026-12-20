@@ -36,11 +36,6 @@ exports[`channel display primitives renders consistent badge and count labels in
                 27 viewers
               </span>
             </div>
-            <span
-              class="pill pill--frost"
-            >
-              Music
-            </span>
           </div>
           <div
             class="overlay overlay--bottom overlay--scrim overlay--frost"
@@ -57,49 +52,11 @@ exports[`channel display primitives renders consistent badge and count labels in
                 </span>
               </div>
             </div>
-            <div
-              class="overlay__tags"
-            >
-              <span
-                class="pill pill--tag"
-              >
-                #synthwave
-              </span>
-              <span
-                class="pill pill--tag"
-              >
-                #retro
-              </span>
-            </div>
           </div>
         </div>
         <div
           class="directory-card__content"
         >
-          <div
-            class="directory-card__meta-row"
-          >
-            <span
-              class="badge badge--live"
-            >
-              Live
-            </span>
-            <span
-              class="meta-chip"
-            >
-              27 viewers
-            </span>
-            <span
-              class="meta-chip meta-chip--muted"
-            >
-              Followers: 1 follower
-            </span>
-            <span
-              class="meta-chip meta-chip--pill"
-            >
-              Music
-            </span>
-          </div>
           <div
             class="directory-card__header"
           >
@@ -112,6 +69,20 @@ exports[`channel display primitives renders consistent badge and count labels in
               class="directory-card__subtitle muted"
             >
               DJ Nova
+            </span>
+          </div>
+          <div
+            class="directory-card__meta-row"
+          >
+            <span
+              class="meta-chip"
+            >
+              1 follower
+            </span>
+            <span
+              class="meta-chip meta-chip--pill"
+            >
+              Music
             </span>
           </div>
           <p
@@ -176,17 +147,7 @@ exports[`channel display primitives renders consistent badge and count labels in
               >
                 Offline
               </span>
-              <span
-                class="overlay__meta"
-              >
-                2 followers
-              </span>
             </div>
-            <span
-              class="pill pill--frost"
-            >
-              Music
-            </span>
           </div>
           <div
             class="overlay overlay--bottom overlay--scrim overlay--frost"
@@ -203,49 +164,11 @@ exports[`channel display primitives renders consistent badge and count labels in
                 </span>
               </div>
             </div>
-            <div
-              class="overlay__tags"
-            >
-              <span
-                class="pill pill--tag"
-              >
-                #synthwave
-              </span>
-              <span
-                class="pill pill--tag"
-              >
-                #retro
-              </span>
-            </div>
           </div>
         </div>
         <div
           class="directory-card__content"
         >
-          <div
-            class="directory-card__meta-row"
-          >
-            <span
-              class="badge badge--muted"
-            >
-              Offline
-            </span>
-            <span
-              class="meta-chip"
-            >
-              2 followers
-            </span>
-            <span
-              class="meta-chip meta-chip--muted"
-            >
-              Followers: 2 followers
-            </span>
-            <span
-              class="meta-chip meta-chip--pill"
-            >
-              Music
-            </span>
-          </div>
           <div
             class="directory-card__header"
           >
@@ -258,6 +181,20 @@ exports[`channel display primitives renders consistent badge and count labels in
               class="directory-card__subtitle muted"
             >
               DJ Nova
+            </span>
+          </div>
+          <div
+            class="directory-card__meta-row"
+          >
+            <span
+              class="meta-chip"
+            >
+              2 followers
+            </span>
+            <span
+              class="meta-chip meta-chip--pill"
+            >
+              Music
             </span>
           </div>
           <p

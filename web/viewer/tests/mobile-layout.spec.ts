@@ -226,6 +226,42 @@ async function expectNoHorizontalOverflow(page: Page) {
 }
 
 test.describe("mobile viewer layout", () => {
+  test("keeps a single Browse result readable on desktop and phones", async ({ page }) => {
+    await mockViewerApis(page, { signedIn: false });
+    await page.route("**/api/directory", (route) =>
+      route.fulfill({ json: { channels: [mobileChannels[0]], generatedAt } }),
+    );
+    await page.setViewportSize({ width: 1600, height: 1000 });
+    await page.goto("/browse");
+    const card = page.locator(".directory-card:not(.directory-card--skeleton)");
+    await expect(card).toHaveCount(1);
+    await expect(card.getByRole("heading", { level: 3 })).toBeInViewport();
+    expect(await card.evaluate((element) => element.clientWidth)).toBeLessThan(500);
+    await page.setViewportSize({ width: 320, height: 844 });
+    await expectNoHorizontalOverflow(page);
+    await expect(card.getByRole("heading", { level: 3 })).toBeVisible();
+  });
+
+  test("switches the mobile menu surface and text together", async ({ page }) => {
+    await mockViewerApis(page, { signedIn: false });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.goto("/browse");
+    const menu = page.getByRole("button", { name: "Open navigation menu" });
+    await expect(menu).toBeVisible();
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("body")).toHaveAttribute("data-theme", "light");
+    for (const button of [menu, page.getByRole("button", { name: "Open site menu" })]) {
+      const properties = await button.evaluate((element) => getComputedStyle(element).transitionProperty.split(", "));
+      expect(properties).not.toContain("all");
+      expect(properties).not.toContain("background");
+      expect(properties).not.toContain("background-color");
+    }
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#viewer-nav-menu")).toBeVisible();
+  });
+
   test("keeps guest discovery chrome and auth overlay inside small viewports", async ({ page }) => {
     await mockViewerApis(page, { signedIn: false });
 

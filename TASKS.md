@@ -1,5 +1,17 @@
 # TASKS
 
+## First-paint navigation and Browse (#1321, #1307)
+
+- [x] 1. Both regressions reproduced in Chromium, then passed with all
+  nine prior layout checks on the production Alpine build. The single
+  card measured 277 px wide at 1600 px and 320 px wide at 390 px.
+- [x] 2. Removed repeated labels and moved the channel name above metadata.
+  Updated the focused snapshot. Default API environment restored after
+  preview-only override affected a test. Alpine lint, all 267 tests, four
+  snapshots, production build and 11 Chromium tests passed. Reviewed fixture
+  captures at 1600 and 390 px. Recheck real demo images before publication.
+- [ ] 3. Require the full verifier and protected checks before merging.
+
 ## Portable viewer dependency refresh (#1445, #1448, #1471)
 
 - [x] 1. Reconciled ten direct updates and three transitive records.

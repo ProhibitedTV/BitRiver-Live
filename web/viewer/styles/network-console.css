@@ -277,6 +277,13 @@ h4 {
   background: var(--navbar-surface);
 }
 
+/* Theme changes must switch foreground and surface in the same frame. */
+.nav-toggle,
+.site-menu-button,
+.avatar-button {
+  transition-property: border-color, transform, box-shadow;
+}
+
 .accent-button,
 .primary-button,
 .secondary-button,
@@ -766,8 +773,14 @@ select {
 }
 
 .home-sections--simple .live-now-grid,
-.home-sections--simple .directory-grid {
+.home-sections--simple .directory-grid,
+.browse-results .directory-grid {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17.5rem), 1fr));
+}
+
+.browse-results .directory-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .home-section,

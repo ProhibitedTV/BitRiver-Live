@@ -39,6 +39,8 @@ try {
       isMobile: capture.width < 500,
       hasTouch: capture.width < 500,
       locale: "en-US",
+      colorScheme: "light",
+      reducedMotion: "reduce",
       serviceWorkers: "block",
     });
     try {
@@ -56,6 +58,9 @@ try {
         throw new Error("Expected a successful local viewer response: " + capture.path);
       }
       await page.locator(capture.selector).first().waitFor({ state: "visible", timeout: 20000 });
+      // The server starts in dark mode. Wait for the viewer to read the
+      // browser preference and apply its theme before measuring the layout.
+      await page.locator('body[data-theme="light"]').waitFor({ timeout: 20000 });
       const title = page.getByRole("heading", { name: demoTitle, exact: true }).first();
       await title.waitFor({ state: "visible", timeout: 20000 });
       if (await page.locator(".state-panel--error:visible").count()) {

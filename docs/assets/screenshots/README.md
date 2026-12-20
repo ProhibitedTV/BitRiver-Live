@@ -34,7 +34,8 @@ boolean. Never stage that file. The helper waits for the demo title before
 saving images. For the disposable quickstart smoke stack only, append
 `--smoke` to select loopback port 18080 while the test channel is live.
 
-The helper records
+The helper requests light mode and reduced motion and waits for the viewer
+theme and fonts before capture. It records
 four PNG files (1600×1000 desktop and 390×844 mobile, home and Browse) and a
 manifest with the checkout commit and image SHA-256 hashes in a new temporary
 directory. The commit identifies the checkout, not a verified server build:
