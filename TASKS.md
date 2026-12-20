@@ -1,5 +1,19 @@
 # TASKS
 
+## Optional Studio OS export (#1458, #1459)
+
+- [ ] 1. Integrate the five original files and verify ancestry, merge
+  scope, test discovery and companion schema.
+- [ ] 2. Cover invalid endpoints, mismatched channels, nested viewer
+  routes and importer limits. Run focused Jest and confirm CI discovery.
+- [ ] 3. Integrate the owner-only download in Stream settings. Check
+  the owner and access boundaries, actual JSON after revealing a key,
+  browser behavior, build and read-only companion import.
+- [ ] 4. Update beginner guidance and check links, audit and full local
+  verification on current main. Record skips.
+- [ ] 5. Require protected CI including viewer and image checks on #1458,
+  then verify the merged tree before reconciling #1459.
+
 ## Actions queue and beginner setup (2026-12-20)
 
 - [x] 1. Verify the seven PR diffs against upstream tags and action inputs.
