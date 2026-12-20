@@ -8,14 +8,12 @@ For the promotion ladder that explains which checks are blocking or advisory at
 each stage, read [`docs/release-gates.md`](release-gates.md) before changing CI,
 release workflows, or operator-facing deployment behavior.
 
-The latest published prerelease as of 2026-12-18 is
-[`v1.2.3-rc.23`](https://github.com/ProhibitedTV/BitRiver-Live/releases/tag/v1.2.3-rc.23).
-**Hold stable promotion.** RC23 predates the viewer dependency and upload
-authorization fixes. RC22 remains excluded by CVE-2026-56854. See the
-[stable-line draft](releases/v1.2.3-draft.md) for successor preparation.
+The latest published prerelease is [v1.2.3-rc.23](releases/v1.2.3-rc.23.md).
+**Hold stable promotion.** RC23 predates the viewer dependency, upload
+authorization, stream key privacy and first-login fixes. RC22 remains
+excluded by CVE-2026-56854. See the [stable-line draft](releases/v1.2.3-draft.md).
 A successor must pass publication and pull-only product gates, then bind every
-external gate to its own signed root. Do not infer target-host approval from
-source, CI, hosted VM, or an earlier candidate's evidence.
+external gate to its own signed root. Repeat the target-host checks for it.
 
 **Stream key exposure on older builds.** The public channel playback response
 could include a private ingest URL during a live stream. For any affected
@@ -115,13 +113,26 @@ tears down the disposable stack. Attach only
 `production-golden-path.json`; raw Compose logs and generated media-service
 configuration are not release evidence.
 
-Before tagging or promoting a release candidate, run the named golden-path release gate and attach its artifact directory to the release ticket/change request:
+Before tagging, run the named full source release gate in a disposable checkout
+with generated test credentials and owned Compose state. Keep the saved env at
+production; use the documented inline development override for source builds.
+The explicit network settings let clean Docker builders download the upstream
+production graph; they do not change the verifier's offline host-Go defaults:
 
 ```bash
-./scripts/release-gate-smoke.sh --tier full --target vX.Y.Z
+BITRIVER_LIVE_MODE=development \
+  GOPROXY=https://proxy.golang.org,direct GOSUMDB=sum.golang.org \
+  ./scripts/release-gate-smoke.sh --tier full --target vX.Y.Z
 ```
 
-The full tier writes `.artifacts/release-gate/release-gate-report.json`, redacted env evidence, a contract snapshot, Compose config output, quickstart/smoke logs, and Compose diagnostics. If Docker Compose is not available on a local review machine, the fast tier can still produce non-mutating evidence, but the full tier must pass on a Docker-capable release-candidate host before tagging:
+The full tier leaves its test stack running: tear down only the owned test
+project and remove its credentials after collecting evidence. It writes
+`.artifacts/release-gate/release-gate-report.json`, redacted env evidence, a
+contract snapshot, Compose config output, quickstart/smoke logs and diagnostics.
+Raw rendered config/logs can contain test secrets and stay private; share only
+scanner-approved evidence, not the entire raw directory. If Docker Compose is
+unavailable, fast tier can produce non-mutating evidence, but full tier must
+pass on a disposable Docker-capable source host before tagging:
 
 ```bash
 ./scripts/release-gate-smoke.sh --tier fast --target vX.Y.Z
@@ -372,9 +383,9 @@ signature references, pinned third-party digests, and gate evidence. The job
 keylessly signs that root, writes `CHECKSUMS.txt` over every other immutable
 asset, re-verifies the complete set, and only then creates the prerelease.
 
-The current public RC13 is the first candidate carrying this root. Its
+The published candidate v1.2.3-rc.23 has a signed root. Its
 `release-set.json` SHA-256 is
-`795fffee84662aec91624eb4352b9c1a9ef5c34b17838939adaf567418797fa0`.
+`1bc19e64a77e49924852d722e9672b5b43da3c1acea6b99614d26bfea68c7bdd`.
 Verify that root, its exact tag workflow identity, and selected artifact/image
 hashes using [`docs/release-promotion.md`](release-promotion.md); a tag or
 `CHECKSUMS.txt` alone is not the complete current provenance contract.

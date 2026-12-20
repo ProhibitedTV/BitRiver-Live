@@ -17,14 +17,6 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 - Pin the shared Go toolchain and production builders to 1.26.12, with exact
   builder-version guards and a documented patch-maintenance procedure. The
   source compatibility floor remains Go 1.26.0; published images are unchanged.
-- Qualified React/React DOM 19.3.0 and HLS 1.7.3 with a portable Windows/Alpine
-  viewer lockfile. Controlled metadata-only HLS transport fixtures and explicit
-  playlist-failure/retry coverage remove proven browser-test races without
-  changing the real player, capability assertions or zero-retry CI policy.
-- Qualified immutable QEMU 4.4.0, Buildx 4.4.1 and build-push 7.4.0 action pins
-  with a cross-workflow guard; release-only execution remains a candidate gate.
-- Corrected release references to identify RC22 as historical/rejected and
-  distinguish patched successor preparation from publication or stable approval.
 - Added a manual no-checkout Ubuntu 24.04 host-qualification workflow for
   signed public candidates, including package/systemd/Docker lifecycle,
   authenticated OME and restart recovery, retained-data uninstall, and
@@ -77,13 +69,38 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
   separate qualification.
 - Creator setup browser qualification now controls the simulated encoder state
   explicitly, so background polling cannot skip its offline-state assertions.
-- Production Go dependency `golang.org/x/crypto` now requires patched v0.55.0
-  after critical CVE-2026-56854 invalidated RC22 for stable promotion.
-- Viewer dependencies now require Next.js/ESLint config 16.5.3 and
-  brace-expansion 5.0.12. A provenance-preserving local braces fork bounds
-  nesting and validates ASTs for the unpatched tooling-only advisory; its
-  attack/compatibility tests and removal review are documented in dependency
-  policy. The successor must still pass blocking release scans.
+- The current source tree requires Next.js and ESLint config 16.5.3.
+  This update and the first-run fixes above require a new release.
+
+## [v1.2.3-rc.23] - 2026-10-04
+
+### Fixed
+
+- Patched `golang.org/x/crypto` to v0.55.0 after CVE-2026-56854 invalidated RC22.
+- Updated Next.js and ESLint config to 16.3.8 and brace-expansion to 5.0.12.
+  The local braces fork limits nesting and validates syntax trees.
+
+### Changed
+
+- Qualified React/React DOM 19.3.0 and HLS 1.7.3 with a portable Windows/Alpine
+  lockfile. Controlled metadata-only HLS fixtures and explicit playlist-failure/
+  retry tests remove proven test races without changing the player, capability
+  assertions or zero-retry CI policy.
+- Qualified immutable QEMU 4.4.0, Buildx 4.4.1 and build-push 7.4.0 action pins
+  with a cross-workflow regression guard.
+- Corrected current public release/download references and signed-root/viewer
+  digest examples; RC22 remains historical/rejected for stable promotion.
+
+### Verified
+
+- Release run `37222962594` passed, including release-only actions, package
+  acceptance, blocking scans and the eight-stage tagged pull-only product gate.
+- All 46 public assets match server digests and complete checksum coverage.
+  The signed root and five exact anonymous image signatures verify against the
+  RC23 workflow identity. No stable/latest promotion or deployment change.
+
+See [published notes](docs/releases/v1.2.3-rc.23.md) for the exact root and
+remaining candidate-bound external gates.
 
 ## [v1.2.3-rc.13] - 2026-08-03
 

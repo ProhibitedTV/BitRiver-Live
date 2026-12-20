@@ -1,5 +1,28 @@
 # TASKS
 
+## RC23 installer and beginner path (#1432, #1297)
+
+- [x] 1. Confirm the current candidate against signed metadata, review PR
+  overlaps and verify the published package and digest references.
+  Verified release-set signature for v1.2.3-rc.23, 45 checksum entries
+  against metadata, 42 artifact records, five image pins and downloaded
+  amd64 .deb (9d0baee3...). Found old source and workflow IDs in the
+  incoming Ubuntu page. No install or reboot performed.
+- [x] 2. Integrate #1432 without dropping current warnings. Exercise the
+  approved check against the guides, stale downloads and missing notes.
+  Old check failed on four corrected guides. Updated check passed and
+  rejected a mixed README, stale Ubuntu release_tag, RC230 and a missing
+  RC23 snapshot. Focused release tests and whitespace checks passed.
+- [x] 3. Check the first-run steps, links, command blocks and release notes.
+  Both download snippets passed with jq and Cosign, including launcher
+  binary verification. 94 Markdown files, generated contract, both PR
+  scorecard comparisons and ./scripts/verify.sh passed. Eight real product
+  stages passed in 31.205s. One 502 on startup recovered on retry. Linux
+  filesystem checks, production digests and unchanged viewer tests skipped.
+- [x] 4. Both review findings addressed. Mixed candidate tests and a second
+  ./scripts/verify.sh passed, including the stack and real broadcast.
+  Confirm the new protected merge tree on GitHub before squash.
+
 ## Optional Studio OS export (#1458, #1459)
 
 - [x] 1. Integrate the five original files and verify ancestry, merge
@@ -27,7 +50,7 @@
   262 tests and four snapshots. Windows skips Linux filesystem semantics,
   and production digest enforcement needs its own fixture. Local OME
   CycloneDX inventory SHA-256 starts 37b0df7e. Hosted scans still required.
-- [ ] 5. Require protected CI including viewer and image checks on #1458,
+- [x] 5. Require protected CI including viewer and image checks on #1458,
   then verify the merged tree before reconciling #1459.
   Run 50682515100 passed the product jobs, including strict OME, viewer
   audit, 262 unit tests and 69 browser cases with three skips. Merge gate
@@ -35,6 +58,13 @@
   updated scorecard against both the event base and actual main before
   resubmitting. Chromium, Firefox, WebKit and two mobile emulations
   produced byte-identical profile downloads in local browser tests.
+  Both scorecard comparisons passed. Fresh run 50683686257 at 5f3890ae
+  passed all selected jobs, including 262 unit and 69 browser cases
+  (three skips), npm audit, OME OS scan and protected Merge gate.
+  GitHub test merge f0b8e8be, local HEAD and squash f3d4d0b7 have the
+  same tree 567d5f55. Confirmed 11 changed files from 75798610.
+  #1459 closed with evidence in issuecomment-7895234729. #1297 remains
+  open for clean Linux hosts. See issuecomment-7895046463.
 
 ## Actions queue and beginner setup (2026-12-20)
 
@@ -810,7 +840,7 @@
   - Result: draft/current references/changelog refreshed without claiming
     publication, stable or target approval. Focused release/promotion/action/
     dependency policy tests passed; local links passed for 92 public files.
-- [-] Task 3 - Verify and merge release documentation
+- [x] Task 3 - Verify and merge release documentation
   - Acceptance: literal verifier, strict PR scorecard, exact-head protected CI
     and clear review state; squash merge with confirmed commit.
   - Local result: literal verifier passed Go, release/docs/contracts, real
@@ -819,10 +849,45 @@
     qualification remains recorded. Linux installer/digest enforcement skips
     explicit. Primary env/OME unchanged; temporary fixture removed. Strict
     PR scorecard passed. Publish and protected CI remain.
-- [ ] Task 4 - Publish and verify immutable prerelease
+  - Completion: documentation-only protected run `37222767976` passed on
+    exact head `a8edb0de`, including Merge gate. Clean merge state and no review
+    threads; #1431 squash merged `98d36dd3`. Product code unchanged from the
+    source/CI-qualified `95d309fd`.
+- [x] Task 4 - Publish and verify immutable prerelease
   - Acceptance: recheck tag, tag qualified main, release workflow passes,
     public asset checksums/root/signature/images/product evidence verify;
     bounded roadmap checkpoint. Never promote stable/latest or change deploy.
+  - Pretag: refreshed main `98d36dd3`; rc.23 still absent remotely and latest
+    published candidate remains rc.22. Push a new tag at that exact main commit
+    and require release workflow success before calling it published.
+  - Completion: rc.23 published 2026-10-04; release run `37222962594` passed.
+    All 46 public downloads match server digests; full checksum coverage/root
+    validation, root/five exact image signatures and anonymous tag/root digest
+    equality passed. Public payload scan and all eight published product stages
+    passed. Root `1bc19e64a77e49924852d722e9672b5b43da3c1acea6b99614d26bfea68c7bdd`.
+    Human release notes and #1293/#1301/#1306/#1307 checkpoints posted. No stable,
+    latest or operator deployment changes.
+- [-] Task 5 - Reconcile published notes and onboarding
+  - Acceptance: only after verified publication, snapshot actual signed root/
+    source/run/support limits, update current download references and real
+    viewer digest, clarify disposable source gate settings, then run focused
+    docs checks/literal verifier and exact-head protected documentation PR.
+    Keep historical notes and all external/stable gates unchanged.
+  - Additional acceptance: current-release consistency guard derives the tag,
+    root and five well-formed digests from the published snapshot, checks
+    onboarding/download references, and passes focused Go/doc checks. It does
+    not substitute for public cryptographic verification.
+  - Focused result: new guard caught a malformed OME digest in the prepared
+    snapshot; corrected it from verified public bytes. Guard plus existing
+    release/promotion/pin tests passed, all five snapshot digests match the
+    public root, and all 93 public-document links passed. Current tag/root/
+    viewer references aligned; historical snapshots unchanged. Full verifier
+    and protected documentation PR remain.
+  - Full local result: literal verifier passed Go (including the new guard),
+    docs/release/contracts, real Postgres migrations, Compose/image builds and
+    healthy API/viewer smoke. Unchanged viewer correctly skipped; Linux
+    ownership and non-production digest skips explicit. Primary env/OME hashes
+    unchanged; disposable fixture removed. Protected PR qualification remains.
 
 ## Scoped change: qualify Docker action updates #1425-#1427 (2026-10-03)
 

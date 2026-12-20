@@ -1,5 +1,25 @@
 # PLAN
 
+## Verified installer guidance and first use (#1432, #1297)
+
+- Review follow-up. Check every concrete candidate tag and provenance field
+  on current operator pages against the snapshot. Exercise mixed valid and
+  stale values. Keep historical draft and upgrade evidence readable.
+
+- Reconcile the RC23 PR with current main, retaining the later security
+  warnings and source-only fixes. Preserve historical notes. Check the
+  signed root, public package, image digests and release identity. Keep
+  the release on hold. No host install, publication or deployment edits.
+- Update the approved installer wording check to require RC23 and its
+  snapshot. Catch stale download commands even if the page mentions RC23.
+  Test the live guides and deliberately stale temporary copies.
+- Keep the shortest local route first, distinguish source and published
+  binaries, and clarify first login, recovery and public exposure. Check
+  links, shell, targeted Go and the full verifier before protected CI.
+- Preserve operator state. Use the existing isolated checkout, retained
+  caches and disposable fixtures to limit disk use. If space runs low,
+  reduce concurrent compilation and retain all operator files.
+
 ## Creator profile export (#1458, #1459, 2026-12-20)
 
 - Preserve the original PR commits and integrate after the first-login fix.
@@ -554,6 +574,25 @@
 - Preserve primary dirty checkout, env and generated OME. Own test credentials,
   diagnostics and disposable stack stay under ignored artifacts; only scanner-
   approved evidence is shared. Stable/channel promotion is out of scope.
+- After actual publication verification, refresh public onboarding references,
+  the published note snapshot and source-gate invocation guidance in a separate
+  documentation-only PR. Do not advertise unavailable downloads or substitute
+  a new tag into an old digest example. Historical snapshots stay unchanged.
+- Publication verified: rc.23 from `98d36dd3`, release run `37222962594`, root
+  `1bc19e64a77e49924852d722e9672b5b43da3c1acea6b99614d26bfea68c7bdd`.
+  All 46 server digests/checksum coverage, root/five image signatures, anonymous
+  tags and eight published product stages passed. Human notes and bounded
+  checkpoints posted; external/stable acceptance remains separate.
+- Onboarding scope: README/SUPPORT, quickstart, Ubuntu install, viewer bundle,
+  production status/runbook and release index/draft/snapshot/changelog only.
+  Replace the exact current candidate root and viewer digest from verified
+  bytes, not historical values. Document source-build inline/network settings
+  and private raw diagnostics; leave all executable scripts/contracts intact.
+- Add a read-only documentation consistency regression in the existing Go test
+  suite: derive the current tag/root/viewer digest from the published snapshot
+  and require current onboarding references/download commands to agree. This
+  catches drift, not cryptographic authenticity; public bytes remain separately
+  verified. No workflow, required-check configuration or script behavior edit.
 
 ## Current scope - qualify Docker action updates #1425-#1427 (2026-10-03)
 
