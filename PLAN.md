@@ -1,5 +1,31 @@
 # PLAN
 
+## Current scope - qualify and consolidate security queue (#1459, 2026-12-20)
+
+- Main remains `fbcaf9b3`; preserve the dirty primary checkout and unpublished
+  `fix/viewer-release-readiness` at `8e6ef1ca`. Reuse its isolated worktree on
+  `fix/security-release-queue`; no new release or operator deployment.
+- PR #1470 at `6f92a351` already contains the older scan/dependency fixes and
+  reviewed full-consumption shell predicates, with 13 successful hosted checks.
+  Merge its history into the newer local security/runtime fixes without force
+  pushing. Keep the existing backup/Helm parity and the newer compatible pins,
+  exact Go 1.26.12 builders, fail-closed scan inventory and regression tests.
+- Existing approval covers the image inventory repair; preserve scan severity,
+  audit policy and required checks. No new CI policy, Compose/root-env/generated
+  OME expectation or cross-cutting refactor is included. Resolve overlap by
+  reviewing both diffs, not by selecting whole sides indiscriminately.
+- Revalidate the combined source: focused baseline/scan/shell/runtime tests,
+  fresh npm audit, literal forced-viewer verifier with the eight-stage actual
+  product path, browser matrix, vet, Go scanner and image scans. Earlier local
+  and hosted reports are historical until the new head passes its own gates.
+- Docker Desktop has been restored; check fixed container names and project
+  teardown. C: has only about 3 GiB free: monitor space, reuse caches, preserve
+  diagnostics and do not prune unrelated images, volumes, caches or user data.
+- Publish to existing #1470 only after local checks pass; then require protected
+  exact-head CI, current base, clear reviews and normal squash merge. Only after
+  confirmed merge, close demonstrably superseded drafts and update #1459/#1306.
+  Leave unqualified dependency/Actions PRs, candidate and physical gates open.
+
 ## Follow-up - prevent workers surviving failed API initialization
 
 - The Go 1.26.12 vet pass reports an uncanceled worker context when

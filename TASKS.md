@@ -1,5 +1,26 @@
 # TASKS
 
+## Scoped change - consolidate and qualify the security queue (#1459)
+
+- [x] 1. Refresh live roadmap/PRs and inspect preserved work before planning.
+  Main `fbcaf9b3`; 17 open PRs. #1470 has green historical CI but older security
+  pins; local `8e6ef1ca` has later complete source qualification and no hosted
+  publication. Its scan repair was approved. Primary operator work preserved;
+  Docker restored and limited disk space recorded. No current qualification yet.
+- [-] 2. Integrate existing #1470 into the newer local fixes without history
+  rewrite. Acceptance: approved inventory behavior, shell/Helm parity and all
+  security/runtime regressions preserved; focused checks and clean diff pass.
+- [ ] 3. Qualify combined source and review four-way evidence boundaries.
+  Acceptance: fresh audit, verifier, real product/media, browser, vet, Go/image
+  scans pass; explicit platform skips, retained reports, fixture cleanup and
+  unchanged primary env/OME. Source proof is not release or clean-host approval.
+- [ ] 4. Publish to #1470, require protected exact-head checks and squash merge.
+  Acceptance: strict scorecard/secret guard, fresh main, no unresolved reviews,
+  all required checks pass; no admin override or security-policy weakening.
+- [ ] 5. Reconcile superseded PRs and bounded roadmap evidence after merge.
+  Acceptance: verify actual overlap before closure, link replacement commit and
+  CI; leave unrelated upgrades, #1459's feature follow-up and external gates open.
+
 ## Scoped change - Go 1.26.12 and repeatable patch upgrades
 
 - [x] 1. Pin the shared CI toolchain and four builder stages. Confirm exact
