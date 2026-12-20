@@ -13,8 +13,13 @@
   Old check failed on four corrected guides. Updated check passed and
   rejected a mixed README, stale Ubuntu release_tag, RC230 and a missing
   RC23 snapshot. Focused release tests and whitespace checks passed.
-- [ ] 3. Check the first-run steps, links, command blocks and release notes.
-  Verify locally, then require green protected CI and identical merge tree.
+- [x] 3. Check the first-run steps, links, command blocks and release notes.
+  Both download snippets passed with jq and Cosign, including launcher
+  binary verification. 94 Markdown files, generated contract, both PR
+  scorecard comparisons and ./scripts/verify.sh passed. Eight real product
+  stages passed in 31.205s. One 502 on startup recovered on retry. Linux
+  filesystem checks, production digests and unchanged viewer tests skipped.
+- [ ] 4. Require protected CI and identical merge tree for #1432.
 
 ## Optional Studio OS export (#1458, #1459)
 
