@@ -22,6 +22,7 @@ import { useAuth } from "../../../../hooks/useAuth";
 import { useCreatorChannel } from "../../../../hooks/useCreatorChannel";
 import { buildViewerPath, buildViewerUrl } from "../../../../lib/viewer-links";
 import { deriveCreatorGoLiveStatus } from "./stream-status";
+import { buildStudioOSIngestProfile } from "../../../../lib/bitriver-studio-profile";
 import {
   ManagedChannel,
   StreamSession,
@@ -446,6 +447,11 @@ export default function CreatorLivePage() {
         authLoading={authLoading}
         managedLoading={managedLoading}
         isChannelOwner={isChannelOwner}
+        studioProfile={
+          !authLoading && isChannelOwner && managedChannel?.id === channelId
+            ? buildStudioOSIngestProfile(channelId, preferredIngestEndpoint, viewerPageHref)
+            : null
+        }
         streamKeyVisible={streamKeyVisible}
         streamKey={managedChannel?.streamKey}
         preferredIngestEndpoint={preferredIngestEndpoint}

@@ -1,5 +1,41 @@
 # TASKS
 
+## Optional Studio OS export (#1458, #1459)
+
+- [x] 1. Integrate the five original files and verify ancestry, merge
+  scope, test discovery and companion schema.
+  2e05c7e4 is an ancestor. Five files, 179 additions, clean diff. Jest
+  listed 27 suites without the export tests. Checked the five fields,
+  /live endpoint and URL limits against Studio OS #18 at 97047eb1.
+- [x] 2. Cover invalid endpoints, mismatched channels, nested viewer
+  routes and importer limits. Run focused Jest and confirm CI discovery.
+  13 failures reproduced. All 26 cases passed after fixes. Jest now
+  discovers the profile tests among 28 suites with no config change.
+- [x] 3. Integrate the owner-only download in Stream settings. Check
+  the owner and access boundaries, actual JSON after revealing a key,
+  browser behavior, build and read-only companion import.
+  36 focused tests passed. Next standalone build and Chromium download
+  passed. The five-field file (SHA-256 b89dae40...) omitted the visible
+  fixture key. Companion 97047eb1 --dry-run accepted the actual download
+  with its expected target and disabled state. No publisher was started.
+- [x] 4. Update beginner guidance and check links, audit and full local
+  verification on current main. Record skips.
+  93 public Markdown files, installer wording, scorecard and secret guard
+  passed. Old PR lockfile audit returned 29 findings, current main zero.
+  ./scripts/verify.sh --viewer passed on 75798610 plus the export, with
+  Go, migrations, Compose, 8 stages (28.359s, SHA-256 5a3c6164...), lint,
+  262 tests and four snapshots. Windows skips Linux filesystem semantics,
+  and production digest enforcement needs its own fixture. Local OME
+  CycloneDX inventory SHA-256 starts 37b0df7e. Hosted scans still required.
+- [ ] 5. Require protected CI including viewer and image checks on #1458,
+  then verify the merged tree before reconciling #1459.
+  Run 50682515100 passed the product jobs, including strict OME, viewer
+  audit, 262 unit tests and 69 browser cases with three skips. Merge gate
+  rejected the old PR description captured at push time. Validate the
+  updated scorecard against both the event base and actual main before
+  resubmitting. Chromium, Firefox, WebKit and two mobile emulations
+  produced byte-identical profile downloads in local browser tests.
+
 ## Actions queue and beginner setup (2026-12-20)
 
 - [x] 1. Verify the seven PR diffs against upstream tags and action inputs.
@@ -68,7 +104,8 @@
   evidence scan, lint, 233 tests and four snapshots. Report SHA-256 starts
   3c5c34c88525. One viewer readiness 502 recovered on retry. Linux ownership
   and production digest enforcement require their respective fixtures.
-- [ ] 5. Require protected CI on the submitted revision before squash merge.
+- [x] 5. Protected run 50680839686 and Merge gate passed on 6436ba5e.
+  #1474 squash merged as 75798610. Both trees match at acd1698c.
 
 ## Scoped change - consolidate and qualify the security queue (#1459)
 

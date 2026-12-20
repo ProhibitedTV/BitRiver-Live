@@ -186,6 +186,11 @@ below.
 
 Never put a stream key in screenshots, issue bodies, logs, or committed files.
 
+**Using BitRiver Studio OS?** Channel owners can download a
+[profile without the stream key](docs/studio-os-integration.md) from
+**Stream settings**. The companion importer is still under review.
+OBS works independently of this optional download.
+
 ## How media moves
 
 ```mermaid

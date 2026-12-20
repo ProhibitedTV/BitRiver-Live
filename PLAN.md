@@ -1,5 +1,24 @@
 # PLAN
 
+## Creator profile export (#1458, #1459, 2026-12-20)
+
+- Preserve the original PR commits and integrate after the first-login fix.
+  Limit changes to the viewer and docs. Keep current lockfile, scanning
+  policy and Compose settings. Production channel IDs are 32 hex digits.
+- Jest only discovers tests under __tests__. Move the PR tests there and
+  verify discovery. Validate the original RTMP(S) authority and literal
+  /live path before URL normalization. Derive the viewer link from the
+  selected channel and viewer base path. Reject mismatched or stale data.
+- Offer the owner an optional download within Stream settings. Keep
+  credentials out of the component, retain the four-step OBS flow, test
+  role and endpoint boundaries and inspect the actual browser download.
+- The importer is proposed in BitRiver-Studio-OS#18, absent on its main.
+  Check compatibility via the reviewed importer's dry run with dummy data.
+  Document the version boundary and the separate key step. No broadcast,
+  credentials, or changes to Studio OS.
+- Check focused Jest, Playwright, lint, build, audit, full verification and
+  required hosted checks. Keep #1459 open until its evidence is complete.
+
 ## First run and repeat sign-in (#1297, 2026-12-20)
 
 - Inspect the documented Bash source entry point for offline host Go settings

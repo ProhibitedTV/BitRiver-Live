@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { readFile } from "node:fs/promises";
 
 test.describe("creator live setup", () => {
   test("guides a creator from stream settings to a live preview and share link", async ({ page, baseURL }) => {
-    const channelId = "creator-live-setup";
+    const channelId = "0123456789abcdef0123456789abcdef";
     const viewerUrl = new URL(`/channels/${channelId}`, baseURL).href;
     const backupChannelId = "creator-live-backup";
     const streamKey = "sk_live_setup_123";
@@ -216,6 +217,23 @@ test.describe("creator live setup", () => {
 
     await revealButton.click();
     await expect(streamKeyInput).toHaveValue(streamKey);
+
+    await page.getByText("Using BitRiver Studio OS?", { exact: true }).click();
+    const downloadReady = page.waitForEvent("download");
+    await page.getByRole("link", { name: "Download Studio OS profile" }).click();
+    const download = await downloadReady;
+    expect(download.suggestedFilename()).toBe(`bitriver-live-${channelId}-studio-os.json`);
+    const profilePath = test.info().outputPath("studio-profile.json");
+    await download.saveAs(profilePath);
+    const json = await readFile(profilePath, "utf8");
+    expect(json).not.toContain(streamKey);
+    expect(JSON.parse(json)).toEqual({
+      schemaVersion: "bitriver.studio.ingest/v1",
+      provider: "bitriver-live",
+      channelId,
+      rtmpServer: ingestUrl,
+      viewerUrl,
+    });
 
     await copyObsButton.click();
     clipboardWrites = await page.evaluate(
