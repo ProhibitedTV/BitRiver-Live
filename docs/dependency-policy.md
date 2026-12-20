@@ -112,7 +112,7 @@ Go exceptions live in `scripts/govulncheck-baseline.json`; the scanner rejects i
 The December source update pairs Next.js and eslint-config-next 16.5.3
 with Sharp 0.35.6. It also locks cross-spawn 7.1.2, ws 8.23.4, Zod 4.6.7
 and both supported semver lines (6.3.2 and 7.8.6). Keep Browserslist 4.28.9,
-PostCSS 8.5.28 and the brace-expansion 5.0.12 CommonJS adapter in place.
+PostCSS 8.5.28 and the brace-expansion 5.1.6 CommonJS adapter in place.
 
 Jest, test-exclude and TypeScript ESLint still request older glob or
 minimatch versions. The scoped overrides select glob 14.0.9 and minimatch

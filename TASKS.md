@@ -1,5 +1,19 @@
 # TASKS
 
+## Portable viewer dependency refresh (#1445, #1448, #1471)
+
+- [x] 1. Reconciled ten direct updates and three transitive records.
+  Kept Next.js and ESLint config 16.5.3, libc selectors and both @emnapi
+  1.11.3 peers. Go lock guard, clean Node 24 Alpine npm ci (653 packages,
+  zero audit findings), repeat postinstall and both adapter tests passed.
+- [x] 2. Clean Windows npm ci passed on a lower-concurrency retry after
+  local disk exhaustion. Both platforms reported zero audit findings.
+  Windows player, channel and adapter tests passed (34). Clean Node 24
+  Alpine lint, 267 Jest tests, four snapshots and /viewer build passed.
+- [ ] 3. Use the existing Ubuntu test-all workflow for ./scripts/verify.sh
+  and the browser suite before opening the PR. The remaining Windows
+  host disk budget cannot support another full Docker build.
+
 ## Beginner discovery and onboarding (#1321, #1465, #1297)
 
 - [x] 1. Made live channels watchable without a featured selection.
