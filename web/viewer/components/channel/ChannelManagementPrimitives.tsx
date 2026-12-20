@@ -6,6 +6,7 @@ import { Button, buttonClassName } from "../ui/Button";
 import { Card, CardBody, CardHeader } from "../ui/Card";
 import { InlineAlert } from "../ui/InlineAlert";
 import type { ChannelPlaybackResponse, ManagedChannel, StreamSession } from "../../lib/viewer-api";
+import type { StudioOSIngestProfile } from "../../lib/bitriver-studio-profile";
 
 export const MASKED_STREAM_KEY = "********";
 
@@ -354,6 +355,7 @@ export function ChannelSetupCard({
 }
 
 type ObsSettingsPanelProps = {
+  studioProfile?: StudioOSIngestProfile | null;
   authLoading: boolean;
   managedLoading: boolean;
   isChannelOwner: boolean;
@@ -371,6 +373,7 @@ type ObsSettingsPanelProps = {
 };
 
 export function ObsSettingsPanel({
+  studioProfile,
   authLoading,
   managedLoading,
   isChannelOwner,
@@ -466,6 +469,23 @@ export function ObsSettingsPanel({
         <p className="muted">Start streaming after OBS is configured.</p>
         {obsSettingsCopyMessage ? (
           <p className={obsSettingsCopyMessage.startsWith("Copied") ? "muted" : "error"}>{obsSettingsCopyMessage}</p>
+        ) : null}
+        {isChannelOwner && !authLoading && studioProfile ? (
+          <details className="state-panel">
+            <summary>Using BitRiver Studio OS?</summary>
+            <p className="muted">
+              This file contains your channel ID, server address and viewer link.
+              Enter your stream key separately in a compatible Studio OS build.
+            </p>
+            <a
+              className={buttonClassName("secondary")}
+              data-testid="download-studio-os-profile"
+              download={`bitriver-live-${studioProfile.channelId}-studio-os.json`}
+              href={`data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(studioProfile, null, 2) + "\n")}`}
+            >
+              Download Studio OS profile
+            </a>
+          </details>
         ) : null}
       </CardBody>
     </Card>

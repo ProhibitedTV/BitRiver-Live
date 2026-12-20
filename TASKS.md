@@ -2,13 +2,22 @@
 
 ## Optional Studio OS export (#1458, #1459)
 
-- [ ] 1. Integrate the five original files and verify ancestry, merge
+- [x] 1. Integrate the five original files and verify ancestry, merge
   scope, test discovery and companion schema.
-- [ ] 2. Cover invalid endpoints, mismatched channels, nested viewer
+  2e05c7e4 is an ancestor. Five files, 179 additions, clean diff. Jest
+  listed 27 suites without the export tests. Checked the five fields,
+  /live endpoint and URL limits against Studio OS #18 at 97047eb1.
+- [x] 2. Cover invalid endpoints, mismatched channels, nested viewer
   routes and importer limits. Run focused Jest and confirm CI discovery.
-- [ ] 3. Integrate the owner-only download in Stream settings. Check
+  13 failures reproduced. All 26 cases passed after fixes. Jest now
+  discovers the profile tests among 28 suites with no config change.
+- [x] 3. Integrate the owner-only download in Stream settings. Check
   the owner and access boundaries, actual JSON after revealing a key,
   browser behavior, build and read-only companion import.
+  36 focused tests passed. Next standalone build and Chromium download
+  passed. The five-field file (SHA-256 b89dae40...) omitted the visible
+  fixture key. Companion 97047eb1 --dry-run accepted the actual download
+  with its expected target and disabled state. No publisher was started.
 - [ ] 4. Update beginner guidance and check links, audit and full local
   verification on current main. Record skips.
 - [ ] 5. Require protected CI including viewer and image checks on #1458,
@@ -82,7 +91,8 @@
   evidence scan, lint, 233 tests and four snapshots. Report SHA-256 starts
   3c5c34c88525. One viewer readiness 502 recovered on retry. Linux ownership
   and production digest enforcement require their respective fixtures.
-- [ ] 5. Require protected CI on the submitted revision before squash merge.
+- [x] 5. Protected run 50680839686 and Merge gate passed on 6436ba5e.
+  #1474 squash merged as 75798610. Both trees match at acd1698c.
 
 ## Scoped change - consolidate and qualify the security queue (#1459)
 

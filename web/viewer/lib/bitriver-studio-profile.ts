@@ -1,5 +1,5 @@
-/** Public, deliberately key-FREE transport profile for BitRiver Studio OS.
- * Creator credentials must never appear in this JSON download. */
+import { buildViewerUrl } from "./viewer-links";
+
 export const STUDIO_OS_INGEST_PROFILE_VERSION = "bitriver.studio.ingest/v1" as const;
 
 export type StudioOSIngestProfile = {
@@ -15,18 +15,20 @@ export function buildStudioOSIngestProfile(
   rtmpServer: string | undefined,
   viewerUrl: string
 ): StudioOSIngestProfile | null {
-  if (!/^[a-fA-F0-9]{32}$/.test(channelId) || !rtmpServer) return null;
+  if (!/^[a-fA-F0-9]{32}$/.test(channelId) || !rtmpServer || viewerUrl.length > 2048) return null;
+
+  // Check the original string. URL parsing can erase extra segments such
+  // as /key/../live while the downloaded file would retain them.
+  if (!/^rtmps?:\/\/[a-z0-9.-]{1,253}(:[0-9]{1,5})?\/live$/i.test(rtmpServer)) return null;
   try {
     const publish = new URL(rtmpServer);
     const page = new URL(viewerUrl);
-    // Do not accidentally export a key-bearing OBS URL or an internal
-    // controller URL. The SRS service expects a distinct stream key.
-    if (!["rtmp:", "rtmps:"].includes(publish.protocol) ||
-        !publish.hostname || publish.pathname !== "/live" ||
-        publish.username || publish.password || publish.search || publish.hash ||
-        /[|\[\]\s]/.test(rtmpServer)) return null;
-    if (!["http:", "https:"].includes(page.protocol) || !page.hostname ||
-        page.username || page.password || page.search || page.hash) return null;
+    if (publish.port === "0" || publish.pathname !== "/live") return null;
+    if (publish.hostname.split(".").some((label) => !label || label.length > 63 || label.startsWith("-") || label.endsWith("-"))) {
+      return null;
+    }
+    if (!["http:", "https:"].includes(page.protocol) ||
+        viewerUrl !== buildViewerUrl(`/channels/${channelId}`, page.origin)) return null;
     return {
       schemaVersion: STUDIO_OS_INGEST_PROFILE_VERSION,
       provider: "bitriver-live",

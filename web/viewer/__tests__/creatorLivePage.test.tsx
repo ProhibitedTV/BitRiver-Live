@@ -18,19 +18,19 @@ const fetchChannelSessionsMock = viewerApiMocks.fetchChannelSessions;
 const updateChannelMock = viewerApiMocks.updateChannel;
 const originalViewerBasePath = process.env.NEXT_PUBLIC_VIEWER_BASE_PATH;
 
-function renderCreatorLivePage() {
+function renderCreatorLivePage(channelId = "chan-1") {
   const reload = jest.fn().mockResolvedValue(undefined);
 
   renderWithProviders(
     <CreatorChannelProvider
       value={{
-        channelId: "chan-1",
+        channelId,
         loading: false,
         error: undefined,
         reload,
         playback: {
           channel: {
-            id: "chan-1",
+            id: channelId,
             ownerId: "creator-1",
             title: "Main Channel",
             category: "Science & Tech",
@@ -131,6 +131,32 @@ describe("CreatorLivePage", () => {
       return;
     }
     process.env.NEXT_PUBLIC_VIEWER_BASE_PATH = originalViewerBasePath;
+  });
+
+  it.each([
+    ["creator-1", "rtmp://ingest.example.com/live", true],
+    ["another-creator", "rtmp://ingest.example.com/live", false],
+    ["creator-1", "rtmp://ingest.example.com/live/key", false],
+  ] as const)("limits the export for owner %s and server %s", async (ownerId, endpoint, available) => {
+    const channelId = "0123456789abcdef0123456789abcdef";
+    const [channel] = await fetchManagedChannelsMock();
+    fetchManagedChannelsMock.mockResolvedValue([{ ...channel, id: channelId, ownerId, ingestEndpoints: [endpoint] }]);
+    renderCreatorLivePage(channelId);
+    expect(await screen.findByLabelText("Preferred ingest URL")).toHaveValue(endpoint);
+    const link = screen.queryByTestId("download-studio-os-profile");
+    if (!available) {
+      expect(link).toBeNull();
+      return;
+    }
+    expect(link).toHaveAttribute("download", `bitriver-live-${channelId}-studio-os.json`);
+    const href = link!.getAttribute("href")!;
+    expect(JSON.parse(decodeURIComponent(href.substring(href.indexOf(",") + 1)))).toEqual({
+      channelId,
+      provider: "bitriver-live",
+      schemaVersion: "bitriver.studio.ingest/v1",
+      rtmpServer: endpoint,
+      viewerUrl: `http://localhost/viewer/channels/${channelId}`,
+    });
   });
 
   it("renders the guided flow in order and exposes the key live-setup affordances", async () => {
