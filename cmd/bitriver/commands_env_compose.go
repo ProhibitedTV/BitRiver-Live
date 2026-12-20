@@ -263,7 +263,7 @@ func runEnvInit(args []string) error {
 		promptForAdminEmail(existingValues)
 	}
 
-	generated, _, err := generateEnvValues(existingValues)
+	generated, err := generateEnvValues(existingValues)
 	if err != nil {
 		return fmt.Errorf("generate env values: %w", err)
 	}
@@ -589,11 +589,6 @@ func runQuickstart(args []string) error {
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read env file before init: %w", err)
 	}
-	preExistingCopy := copyEnvValues(preExisting)
-	_, generatedSecrets, err := generateEnvValues(preExistingCopy)
-	if err != nil {
-		return quickstartStageFailure("Env init", fmt.Errorf("generate env values: %w", err), fmt.Sprintf("Retry quickstart; if this persists, verify system entropy and rerun with %s.", *envFile))
-	}
 	if err := validateQuickstartOMEAuthMode(preExisting["BITRIVER_OME_HEALTHCHECK_AUTH_MODE"], *envFile); err != nil {
 		return quickstartStageFailure("Env validate", err, fmt.Sprintf("Review OME auth values in %s, then rerun quickstart.", *envFile))
 	}
@@ -687,7 +682,6 @@ func runQuickstart(args []string) error {
 		return quickstartStageFailure("Admin bootstrap", err, "Confirm admin env values and database readiness, then rerun quickstart.")
 	}
 
-	printGeneratedSecrets(generatedSecrets)
 	printQuickstartSuccessSummary(*composeFile, *envFile, envValues)
 	return nil
 }
@@ -894,9 +888,15 @@ func printQuickstartSuccessSummary(composeFile, envFile string, values map[strin
 	fmt.Fprintf(os.Stdout, "- Admin sign-in URL: %s\n", resolveAdminSignInURL(values))
 	fmt.Fprintf(os.Stdout, "- Admin email: %s\n", adminEmail)
 	fmt.Fprintf(os.Stdout, "- Env file: %s\n", envFile)
-	fmt.Fprintf(os.Stdout, "- Bootstrap credentials: stored in %s (use the CLI's `env admin` subcommand later if you need this summary again)\n", envFile)
-	fmt.Fprintln(os.Stdout, "- Password note: if you rotate the admin password later in /admin, the env-backed bootstrap password becomes a historical seed value.")
+	fmt.Fprintf(os.Stdout, "- Bootstrap credentials: stored in %s. Use the CLI's `env admin` command with --show-password in a private terminal for the first sign-in.\n", envFile)
+	fmt.Fprintln(os.Stdout, "- Already signed in before? Use your current password. Running quickstart again does not reset it.")
 	fmt.Fprintln(os.Stdout, "- Useful next commands:")
+	if strings.ContainsAny(composeFile, " \t") {
+		composeFile = `"` + composeFile + `"`
+	}
+	if strings.ContainsAny(envFile, " \t") {
+		envFile = `"` + envFile + `"`
+	}
 	fmt.Fprintf(os.Stdout, "  - docker compose --file %s --env-file %s ps\n", composeFile, envFile)
 	fmt.Fprintf(os.Stdout, "  - docker compose --file %s --env-file %s logs -f\n", composeFile, envFile)
 	fmt.Fprintf(os.Stdout, "  - docker compose --file %s --env-file %s down\n", composeFile, envFile)
@@ -922,7 +922,7 @@ func printBootstrapAdminAccessSummary(out io.Writer, envPath string, values map[
 	default:
 		fmt.Fprintln(out, "- Bootstrap password: hidden by default; rerun with --show-password to reveal the env-backed seed credential")
 	}
-	fmt.Fprintln(out, "- Note: the env-backed bootstrap password is only the original seed credential. If you changed it later in /admin, use the newer password instead.")
+	fmt.Fprintln(out, "- Note: the env-backed bootstrap password is only the original seed credential. If you changed it later, use the newer password instead.")
 
 	return nil
 }
@@ -1687,49 +1687,12 @@ func runBootstrapAdmin(composeFile, envFile string, values map[string]string) er
 		return fmt.Errorf("unsupported storage driver %q for bootstrap-admin", storageDriver)
 	}
 
-	args := append(composeArgsWithEnv(composeFile, envFile), "exec", "-T", "bitriver-live", "/app/bootstrap-admin")
-	dsn, err := buildPostgresDSN(values)
-	if err != nil {
-		return err
-	}
-	args = append(args, "--postgres-dsn", dsn)
-
-	args = append(args, "--email", email, "--password", password)
-
-	fmt.Fprintln(os.Stdout, "Seeding administrator account via bootstrap-admin...")
+	// The running service already has the effective Compose credentials. Keep
+	// them out of both the docker process arguments and command error output.
+	args := append(composeArgsWithEnv(composeFile, envFile), "exec", "-T", "bitriver-live", "/app/bootstrap-admin", "--quickstart")
+	fmt.Fprintln(os.Stdout, "Checking administrator account via bootstrap-admin...")
 	if err := commandRunner("docker", args...); err != nil {
-		return err
+		return fmt.Errorf("seed administrator using the matching BitRiver service image: %w", err)
 	}
 	return nil
-}
-
-// buildPostgresDSN builds postgres dsn from runtime state used by downstream handlers.
-func buildPostgresDSN(values map[string]string) (string, error) {
-	if dsn := strings.TrimSpace(values["BITRIVER_LIVE_POSTGRES_DSN"]); dsn != "" {
-		return dsn, nil
-	}
-
-	user := strings.TrimSpace(values["BITRIVER_POSTGRES_USER"])
-	password := strings.TrimSpace(values["BITRIVER_POSTGRES_PASSWORD"])
-	db := strings.TrimSpace(values["BITRIVER_POSTGRES_DB"])
-	if db == "" {
-		db = "bitriver"
-	}
-	if user == "" || password == "" {
-		return "", errors.New("postgres credentials missing for bootstrap-admin")
-	}
-
-	host := "postgres"
-	port := "5432"
-	u := url.URL{
-		Scheme: "postgres",
-		User:   url.UserPassword(user, password),
-		Host:   fmt.Sprintf("%s:%s", host, port),
-		Path:   "/" + db,
-	}
-	q := u.Query()
-	q.Set("sslmode", "disable")
-	u.RawQuery = q.Encode()
-
-	return u.String(), nil
 }

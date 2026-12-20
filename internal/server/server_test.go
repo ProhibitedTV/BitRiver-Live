@@ -324,6 +324,22 @@ func TestSignupRouteRedirectsIntoViewerOverlayWhenViewerOriginConfigured(t *test
 	}
 }
 
+func TestViewerSignInReturnsOnlyToExactAdminRoute(t *testing.T) {
+	t.Parallel()
+	for _, next := range []string{"/admin", "/admin/", "/admin?next=/viewer", "/admin#extra", "/administration", "/api/status", "//example.org/admin", "https://example.org/admin"} {
+		req := httptest.NewRequest(http.MethodGet, "/signup?next="+url.QueryEscape(next), nil)
+		rec := httptest.NewRecorder()
+		viewerSignupRedirectHandler().ServeHTTP(rec, req)
+		want := "/viewer?auth=signin"
+		if next == "/admin" {
+			want += "&next=%2Fadmin"
+		}
+		if got := rec.Header().Get("Location"); got != want || rec.Code != http.StatusTemporaryRedirect {
+			t.Errorf("next=%q: got %d %q, want redirect to %q", next, rec.Code, got, want)
+		}
+	}
+}
+
 func TestAdminRouteServesControlCenter(t *testing.T) {
 	t.Parallel()
 

@@ -141,8 +141,69 @@ func TestEnvInitWritesGeneratedValues(t *testing.T) {
 		t.Fatalf("expected generated .env to persist BITRIVER_LIVE_MODE=production, got %q", values["BITRIVER_LIVE_MODE"])
 	}
 }
+
+func TestFirstRunUsesLocalPublicURLsAndKeepsOperatorValues(t *testing.T) {
+	example, err := os.ReadFile(defaultExampleEnv())
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous := interactivePromptAvailable
+	interactivePromptAvailable = func() bool { return false }
+	t.Cleanup(func() { interactivePromptAvailable = previous })
+	for _, tc := range []struct {
+		name, initial, viewer, media string
+	}{
+		{"empty", "", "http://localhost:8080/viewer", "http://localhost:9080/hls"},
+		{"copied template", string(example), "http://localhost:8080/viewer", "http://localhost:9080/hls"},
+		{"custom ports", "BITRIVER_LIVE_PORT=18080\nBITRIVER_TRANSCODER_PUBLIC_PORT=19080\n", "http://localhost:18080/viewer", "http://localhost:19080/hls"},
+		{"operator", "NEXT_PUBLIC_VIEWER_URL=https://watch.example.org/viewer\nBITRIVER_TRANSCODER_PUBLIC_BASE_URL=https://media.example.org/hls\n", "https://watch.example.org/viewer", "https://media.example.org/hls"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "test setup.env")
+			if tc.initial != "" {
+				if err := os.WriteFile(path, []byte(tc.initial), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var password string
+			for attempt := 0; attempt < 2; attempt++ {
+				if err := runEnvInit([]string{"--env-file", path}); err != nil {
+					t.Fatal(err)
+				}
+				values, err := loadEnvValues(path, false)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if values["NEXT_PUBLIC_VIEWER_URL"] != tc.viewer || values["BITRIVER_TRANSCODER_PUBLIC_BASE_URL"] != tc.media {
+					t.Fatal("incorrect viewer or public HLS URL")
+				}
+				if values["BITRIVER_LIVE_MODE"] != "production" || values["BITRIVER_DEPLOY_IMAGE_SOURCE"] != "pull" {
+					t.Fatal("saved production defaults changed")
+				}
+				if attempt > 0 && password != values["BITRIVER_LIVE_ADMIN_PASSWORD"] {
+					t.Fatal("repeat init changed admin password")
+				}
+				password = values["BITRIVER_LIVE_ADMIN_PASSWORD"]
+				if tc.name == "operator" {
+					continue
+				}
+				if resolveAdminSignInURL(values) != strings.TrimSuffix(tc.viewer, "/viewer")+"/admin" {
+					t.Fatal("wrong local admin link")
+				}
+				result := validateEnvWithRuntimeMode(values, "development")
+				if len(result.Errors)+len(result.Blocked)+len(result.Missing) != 0 {
+					t.Fatalf("development validation failed with %d errors, %d blocked, %d missing", len(result.Errors), len(result.Blocked), len(result.Missing))
+				}
+				if len(validateEnvWithRuntimeMode(values, "production").Errors) == 0 {
+					t.Fatal("production accepted local evaluation URLs")
+				}
+			}
+		})
+	}
+}
+
 func TestGenerateEnvValuesGeneratesOMEAPIToken(t *testing.T) {
-	generated, _, err := generateEnvValues(map[string]string{})
+	generated, err := generateEnvValues(map[string]string{})
 	if err != nil {
 		t.Fatalf("generate env values: %v", err)
 	}
@@ -155,7 +216,7 @@ func TestGenerateEnvValuesGeneratesOMEAPIToken(t *testing.T) {
 	}
 }
 func TestGenerateEnvValuesEmptyModeDefaultsToProduction(t *testing.T) {
-	generated, _, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "   "})
+	generated, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "   "})
 	if err != nil {
 		t.Fatalf("generate env values: %v", err)
 	}
@@ -164,7 +225,7 @@ func TestGenerateEnvValuesEmptyModeDefaultsToProduction(t *testing.T) {
 	}
 }
 func TestGenerateEnvValuesPromotesDevelopmentModeToProduction(t *testing.T) {
-	generated, _, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "development"})
+	generated, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "development"})
 	if err != nil {
 		t.Fatalf("generate env values: %v", err)
 	}
@@ -186,7 +247,7 @@ func TestGenerateEnvValuesNormalizesOMEHealthcheckAuthMode(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			generated, _, err := generateEnvValues(map[string]string{"BITRIVER_OME_HEALTHCHECK_AUTH_MODE": tc.input})
+			generated, err := generateEnvValues(map[string]string{"BITRIVER_OME_HEALTHCHECK_AUTH_MODE": tc.input})
 			if err != nil {
 				t.Fatalf("generate env values: %v", err)
 			}
@@ -197,7 +258,7 @@ func TestGenerateEnvValuesNormalizesOMEHealthcheckAuthMode(t *testing.T) {
 	}
 }
 func TestGenerateEnvValuesPlaceholderModeDefaultsToProduction(t *testing.T) {
-	generated, _, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "placeholder"})
+	generated, err := generateEnvValues(map[string]string{"BITRIVER_LIVE_MODE": "placeholder"})
 	if err != nil {
 		t.Fatalf("generate env values: %v", err)
 	}
@@ -213,7 +274,7 @@ func TestGenerateEnvValuesReturnsErrorWhenSecretEntropyReadFails(t *testing.T) {
 	}
 	t.Cleanup(func() { entropyRead = orig })
 
-	_, _, err := generateEnvValues(map[string]string{})
+	_, err := generateEnvValues(map[string]string{})
 	if err == nil {
 		t.Fatal("expected generateEnvValues to fail when entropy read fails")
 	}
@@ -245,7 +306,7 @@ func TestGenerateEnvValuesReturnsErrorWhenSuffixEntropyReadFails(t *testing.T) {
 	existing["BITRIVER_LIVE_METRICS_TOKEN"] = "already-set"
 	existing["BITRIVER_OME_USERNAME"] = ""
 
-	_, _, err := generateEnvValues(existing)
+	_, err := generateEnvValues(existing)
 	if err == nil {
 		t.Fatal("expected generateEnvValues to fail when suffix entropy read fails")
 	}
@@ -985,12 +1046,29 @@ func TestValidateComposeEffectiveEnvironmentAllowsDevelopmentModeOverride(t *tes
 	}
 }
 
+func TestQuickstartBootstrapKeepsCredentialsOutOfDockerArguments(t *testing.T) {
+	original := commandRunner
+	t.Cleanup(func() { commandRunner = original })
+	called := false
+	commandRunner = func(name string, args ...string) error {
+		called = true
+		want := []string{"compose", "--env-file", "local.env", "--file", "compose.yml", "exec", "-T", "bitriver-live", "/app/bootstrap-admin", "--quickstart"}
+		if name != "docker" || !reflect.DeepEqual(args, want) {
+			t.Fatal("expected bootstrap using only the running service environment")
+		}
+		return nil
+	}
+	if err := runBootstrapAdmin("compose.yml", "local.env", buildValidProductionEnv(t)); err != nil || !called {
+		t.Fatalf("bootstrap failed: %v", err)
+	}
+}
+
 func TestRunQuickstartBootstrapsAfterReady(t *testing.T) {
 	envPath := filepath.Join(t.TempDir(), ".env")
 	composePath := filepath.Join(t.TempDir(), "compose.yml")
 	values := buildValidProductionEnv(t)
 	values["BITRIVER_LIVE_ADMIN_EMAIL"] = "admin@example.com"
-	values["BITRIVER_LIVE_ADMIN_PASSWORD"] = "supersecret"
+	delete(values, "BITRIVER_LIVE_ADMIN_PASSWORD")
 	values["BITRIVER_LIVE_PORT"] = "18080"
 	var lines []string
 	for key, value := range values {
@@ -1040,7 +1118,7 @@ func TestRunQuickstartBootstrapsAfterReady(t *testing.T) {
 		if !reflect.DeepEqual(args, expected) {
 			t.Fatalf("env init args = %v, want %v", args, expected)
 		}
-		return nil
+		return runEnvInit(args)
 	}
 	envValidateRunner = func(args []string) error {
 		calls = append(calls, "env-validate")
@@ -1124,10 +1202,19 @@ func TestRunQuickstartBootstrapsAfterReady(t *testing.T) {
 		if values["BITRIVER_LIVE_ADMIN_EMAIL"] != "admin@example.com" {
 			t.Fatalf("expected admin email to propagate, got %s", values["BITRIVER_LIVE_ADMIN_EMAIL"])
 		}
+		saved, err := loadEnvValues(envFile, false)
+		if err != nil || saved["BITRIVER_LIVE_ADMIN_PASSWORD"] == "" || saved["BITRIVER_LIVE_ADMIN_PASSWORD"] != values["BITRIVER_LIVE_ADMIN_PASSWORD"] {
+			t.Fatal("bootstrap did not receive the saved admin password")
+		}
 		return nil
 	}
-	if err := runQuickstart([]string{"--env-file", envPath, "--compose-file", composePath}); err != nil {
-		t.Fatalf("quickstart failed: %v", err)
+	out := captureStdout(t, func() {
+		if err := runQuickstart([]string{"--env-file", envPath, "--compose-file", composePath}); err != nil {
+			t.Fatalf("quickstart failed: %v", err)
+		}
+	})
+	if strings.Contains(out, "Generated credentials") || strings.Contains(out, "BITRIVER_LIVE_ADMIN_PASSWORD=") || !strings.Contains(out, "--show-password") {
+		t.Fatal("quickstart should give opt-in access instructions without printing credentials")
 	}
 	expectedCalls := []string{"doctor", "env-init", "env-validate", "docker-version", "docker-compose-version", "host-port-preflight", "image-preflight", "migrations", "compose-up", "wait", "health", "bootstrap"}
 	if !reflect.DeepEqual(calls, expectedCalls) {
@@ -1387,6 +1474,17 @@ func captureStdout(t *testing.T, fn func()) string {
 	return string(data)
 }
 
+func TestQuickstartCommandsQuotePathsWithSpaces(t *testing.T) {
+	out := captureStdout(t, func() {
+		printQuickstartSuccessSummary("my setup/compose.yml", "my setup/.env", nil)
+	})
+	for _, suffix := range []string{"ps", "logs -f", "down"} {
+		if !strings.Contains(out, `docker compose --file "my setup/compose.yml" --env-file "my setup/.env" `+suffix) {
+			t.Errorf("missing copyable compose %s command", suffix)
+		}
+	}
+}
+
 func TestPrintQuickstartSuccessSummaryIncludesHelpfulDetails(t *testing.T) {
 	out := captureStdout(t, func() {
 		printQuickstartSuccessSummary("deploy/docker-compose.yml", ".env", map[string]string{
@@ -1404,7 +1502,7 @@ func TestPrintQuickstartSuccessSummaryIncludesHelpfulDetails(t *testing.T) {
 		"Env file: .env",
 		"Bootstrap credentials: stored in .env",
 		"env admin",
-		"Password note: if you rotate the admin password later in /admin",
+		"Running quickstart again does not reset it.",
 		"docker compose --file deploy/docker-compose.yml --env-file .env ps",
 		"docker compose --file deploy/docker-compose.yml --env-file .env logs -f",
 		"docker compose --file deploy/docker-compose.yml --env-file .env down",

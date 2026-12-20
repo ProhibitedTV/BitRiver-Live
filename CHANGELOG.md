@@ -39,6 +39,13 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 
 ### Fixed
 
+- Fixed local source setup from a new or copied environment file. Windows
+  shows build progress and keeps the saved login path. Bash keeps offline
+  compilation settings out of Docker. Admin sign-in returns to the control
+  centre after MFA. Quickstart no longer prints generated secrets, resets
+  existing administrators or grants admin rights to a matching viewer.
+  Use the CLI and service image from the same revision.
+
 - Public playback responses no longer expose the private ingest origin. Operators
   upgrading an exposed instance should follow the stream-key rotation guidance.
 - Live playback stays attached across unchanged metadata refreshes and reattaches

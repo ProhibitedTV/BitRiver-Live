@@ -40,59 +40,64 @@ All entrypoints above execute one canonical deployment contract: `deploy/docker-
 | Migrations | Apply database migrations via the same control-plane flow. |
 | Compose up | Start services with `deploy/docker-compose.yml`. |
 | Readiness | Poll `/readyz` until core services are healthy. |
-| Bootstrap | Seed or print admin credentials when required. |
+| Bootstrap | Create a missing administrator and show the sign-in URL. Existing admins keep their current password. |
 
 The source wrappers and Go CLI converge on this same pipeline.
 
 ## First successful run
 
-For the quickest source-based evaluation:
+Start Docker, open the repository root and choose **one** path below.
+Use a fresh checkout on a private test machine. The development stack uses
+HTTP and publishes ports on the host. Keep it off the public internet.
 
-```bash
-cp deploy/.env.example .env
-go run ./cmd/bitriver env init --env-file ./.env
-BITRIVER_LIVE_MODE=development go run ./cmd/bitriver quickstart --compose-file deploy/docker-compose.yml --image-source build
-go run ./cmd/bitriver smoke --env-file ./.env
-```
+### Windows with Docker Desktop
 
-Native PowerShell:
+Select Linux containers and wait for the engine to start. In PowerShell run
 
 ```powershell
-Copy-Item deploy/.env.example .env
-go run ./cmd/bitriver env init --env-file ./.env
-$env:BITRIVER_LIVE_MODE = "development"
-go run ./cmd/bitriver quickstart --compose-file deploy/docker-compose.yml --image-source build
-Remove-Item Env:BITRIVER_LIVE_MODE
-go run ./cmd/bitriver smoke --env-file ./.env
-```
-
-On Windows 11 with Docker Desktop, the repository includes a native proof
-command. The default run checks the Windows client, Docker Desktop's Linux
-engine, Compose V2, and the canonical Compose render without starting services:
-
-```powershell
-.\scripts\verify-windows-docker.ps1
-```
-
-Add `-Start` to compile the CLI with the pinned local Go contract, build the
-first-party images from this checkout, run migrations, wait for service health,
-bootstrap the administrator, and require `200` responses from `/healthz`,
-`/readyz`, `/viewer`, and `/admin`:
-
-```powershell
+go run ./cmd/bitriver env init --env-file .\.env
 .\scripts\verify-windows-docker.ps1 -Start
 ```
 
-The full proof derives a temporary development/build environment from `.env`
-and deletes that temporary file afterward. It does not rewrite the saved
-production mode in `.env`. The running stack remains available for inspection;
-use the cleanup command printed at the end when you are finished.
+Enter your admin email when prompted, or press Enter for the local default.
+The script uses a temporary copy of the saved settings for the build. It
+shows each stage, checks four HTTP routes and leaves the stack running.
+Without `-Start` it only checks Docker and the Compose configuration.
 
-Success looks like:
+### Linux, macOS or Git Bash
 
-- `http://localhost:8080/viewer` serves the viewer
-- `http://localhost:8080/admin` serves the control centre
-- `go run ./cmd/bitriver smoke --env-file ./.env` exits successfully
+```bash
+go run ./cmd/bitriver env init --env-file ./.env
+BITRIVER_LIVE_MODE=development ./scripts/quickstart.sh --image-source build
+```
+
+Both paths create the root `.env` for you. If you copied the sample earlier,
+rerun `env init` to replace the example viewer and CDN addresses. Never copy
+the template over existing credentials. Keep the saved mode at `production`.
+Warnings about localhost are expected during this local evaluation.
+
+### Verify and sign in
+
+1. Run `go run ./cmd/bitriver smoke --env-file ./.env`. Expect **7/7 checks
+   passed**. OME may return HTTP 401 on its protected root while passing
+   the reachability check.
+2. In a private terminal, run
+   `go run ./cmd/bitriver env admin --env-file ./.env --show-password`.
+   Without the final flag the command hides the initial password.
+3. Open <http://localhost:8080/admin>. The viewer opens its sign-in dialog.
+   Enter the email and password from step 2. For first-time MFA, add the
+   secret to an authenticator and save your recovery codes privately.
+   Enter a current code and choose **Verify** to return to **Overview**.
+4. Open <http://localhost:8080/viewer>. An empty directory is normal until a
+   creator goes live. Follow [First broadcast](../README.md#first-broadcast).
+
+To stop without deleting data, run
+`docker compose --env-file .env -f deploy/docker-compose.yml down`.
+To restart, repeat just the start command from your platform above.
+Keep the same checkout and `.env`. The initial password only works until
+changed. Quickstart preserves existing administrators and stops if their
+configured email belongs to a non-admin. Check `BITRIVER_LIVE_ADMIN_EMAIL`
+before retrying. Use a matching CLI and service image for bootstrap.
 
 ## Migration note for older local scripts
 
@@ -146,7 +151,8 @@ The Go-based quickstart defines the canonical deployment contract across Tier 1 
 
 ## First step: run environment preflight
 
-Before quickstart, run the canonical environment check wrapper:
+For a production host with public URLs and pinned images, run the environment
+check below. Local evaluations already run the appropriate checks during startup.
 
 ```bash
 bash deploy/check-env.sh
@@ -193,7 +199,9 @@ go run ./cmd/bitriver quickstart --env-file ./.env --compose-file deploy/docker-
 
 The wizard is interactive and collects the key first-run controls that usually send operators back into `.env`: admin email, viewer/API URLs, API port, OME bind/public host values, transcoder public URL, and self-signup. Missing required secrets are still generated automatically, and non-interactive shells keep the existing no-wizard behavior.
 
-The Go CLI renders `deploy/ome/Server.generated.xml` directly (no Python dependency) before launching Compose. The quickstart waits for the API `/readyz` probe to succeed before seeding the admin user via the bundled `bootstrap-admin` binary, then prints a "Generated credentials" block for any secrets it auto-created so you can store them securely before logging in. The success summary now also points administrators at `/admin`, reminds you that the bootstrap credentials live in the deployment `.env`, and supports a recovery helper when you need to revisit them later:
+Quickstart renders the OME configuration and waits for API readiness before
+creating the administrator. It displays the sign-in URL and email. To review
+the saved account details later, use the helper for your installation.
 
 ```bash
 bitriver-live env admin --env-file ./.env
@@ -201,7 +209,8 @@ bitriver-live env admin --env-file ./.env
 go run ./cmd/bitriver env admin --env-file ./.env
 ```
 
-Add `--show-password` only when you explicitly need to reveal the env-backed seed password. If you rotate the admin password later in `/admin`, treat the `.env` value as historical and use the newer live credential instead.
+Add `--show-password` only in a private terminal. Once the password has
+changed, use the current password. Rerunning quickstart does not reset it.
 
 ### Deployment image source mode (`BITRIVER_DEPLOY_IMAGE_SOURCE`)
 
@@ -217,7 +226,8 @@ Compose/quickstart now supports an explicit image-source switch:
   - Requires local source build prerequisites and checks Dockerfiles before startup.
   - Runs compose in intentional build mode (`docker compose up --build --pull never`).
 
-Until a tagged release and its images are actually published, use `build`. Pull mode is the intended immutable production path once those artifacts exist; its registry preflight is expected to fail if the requested image tag is unavailable.
+Use `build` for local source evaluation. For a release install, use the exact
+images paired with the downloaded CLI and its signed manifest.
 
 You can set the mode in `.env`, export it in the shell, or override per-run:
 
@@ -225,11 +235,8 @@ You can set the mode in `.env`, export it in the shell, or override per-run:
 go run ./cmd/bitriver quickstart --image-source pull
 ```
 
-For source-checkout local rehearsals, do not keep a production `.env` and only flip the CLI flag. Switch the saved env file itself to local build settings first (`BITRIVER_LIVE_MODE=development` and `BITRIVER_DEPLOY_IMAGE_SOURCE=build`), then use direct Compose so the stack builds the first-party images from the checkout instead of expecting published GHCR artifacts:
-
-```bash
-docker compose --env-file .env -f deploy/docker-compose.yml up -d --build --pull never
-```
+For a local rebuild, follow [First successful run](#first-successful-run)
+with the temporary development override. Keep production deployments separate.
 
 ### OME auth preflight
 
@@ -263,11 +270,11 @@ Use explicit development settings when intentionally running local-only workflow
 
 ### What the command configures
 
-1. Verifies that both Docker and Docker Compose V2 are available and warns when disk space under the Docker data root is below 15GB.
+1. Checks Docker, Compose, ports and host resources. Where detection is supported the default free disk minimum is 20 GiB.
 2. Generates `.env` with the same defaults baked into `deploy/docker-compose.yml`, defaults `BITRIVER_LIVE_MODE` to `production` when the key is missing, empty, or still at the example placeholder, and rotates required credentials (admin password, Postgres/Redis, SRS, OME, transcoder, metrics) to strong random values unless the file already exists. By default the helper only prompts for the administrator email when it is missing or still set to the example value; with `--wizard`, it also collects the main first-run controls (viewer/API URLs, API port, OME listeners, transcoder public URL, and self-signup) before writing the file. Fresh clones still need production-safe public viewer, LL-HLS, RTMP, and transcoder URLs before `env validate`/`quickstart` will pass. When a pre-existing `.env` is missing required credentials, the helper backfills them (including the OME API username/password and wildcard listener values) so Compose can start once production networking values are in place.
 3. Launches the containers with `docker compose up --pull always --no-build -d` using the compose file in `deploy/`. Production quickstart expects authenticated GHCR access (`docker login ghcr.io`) and pinned tag+digest image references for API, viewer, SRS controller, and transcoder. The manifest enables `restart: unless-stopped` for each long-lived service so they come back online after crashes or host reboots. The `bitriver-live` API service intentionally waits for `srs-controller` and `transcoder` health checks (`/healthz`) before startup, so first boot can take slightly longer but avoids early dependency races.
 4. Renders `deploy/ome/Server.generated.xml` from the bundled template via the Go renderer, mapping `BITRIVER_OME_BIND` to the control listener fields, stamping WebRTC signalling ports from `BITRIVER_OME_SERVER_PORT` / `BITRIVER_OME_SERVER_TLS_PORT`, and stamping Managers API listener ports from `BITRIVER_OME_HTTP_PORT` / `BITRIVER_OME_HTTP_TLS_PORT` while mirroring the OME API token from `.env` so health checks see the same `<Managers><API><AccessToken>` value the compose preflight expects. If the template or token drifts, the generator stops Compose before OME starts. The only supported render path is `go run ./cmd/bitriver ome render` (or the `./scripts/render-ome-config.sh` wrapper). Compose also renders `deploy/srs/conf/srs.generated.conf`, replacing `${BITRIVER_SRS_TOKEN}` from `.env` so SRS ingest hooks stay aligned with the API token.
-5. Waits for the API readiness check to pass (`/readyz`), then invokes the `bootstrap-admin` helper to seed the admin account. After a successful run, the CLI prints any newly generated credentials once so you can store them securely. When the viewer proxy is configured (the default quickstart shape), opening the host root lands in the public viewer flow and administrators should head to `/admin` to sign in to the control centre. Once you sign in, use the control centre **System status** card (powered by `/api/status`) as the primary health view. The raw `/readyz` and `/healthz` endpoints remain available for automation and deep debugging.
+5. Waits for API and service health, then checks the administrator account. See [Verify and sign in](#verify-and-sign-in).
 
 Within the public viewer shell, the standard signed-out sign-in and join actions now open an in-viewer auth dialog so people can authenticate without leaving discovery or channel pages. The standalone `/signup` page remains available for direct links, MFA handoff, and fallback entry when you want to send people straight to the dedicated auth surface.
 
@@ -352,7 +359,10 @@ The health payload still expects the ingest services to be reachable from the AP
 - OME listener and public address fields are intentionally separate: keep `BITRIVER_OME_BIND`/`BITRIVER_OME_IP` wildcard inside Compose, advertise viewer playback with `BITRIVER_OME_PUBLIC_LLHLS_BASE_URL`, and advertise WebRTC relays only through the ICE/TCP relay settings. Boot validates the static `default/live` application through the authenticated manager API; streams do not create or delete that application. The supported browser path is same-origin `/live/`, and direct OME diagnostics remain CORS-compatible through `<Application><Publishers><LLHLS><CrossDomains>`.
 - **Transcoder:** `BITRIVER_TRANSCODER_API` defaults to `http://transcoder:9000`; ensure the host and port resolve from the API container and that the token matches `BITRIVER_TRANSCODER_TOKEN`.
 
-Update the generated `.env` before inviting real users—swap in a valid admin email, capture the generated credentials block (the quickstart rotates secrets only when needed and prints them once), rotate the `BITRIVER_POSTGRES_USER`/`BITRIVER_POSTGRES_PASSWORD` pair (and update `BITRIVER_LIVE_POSTGRES_DSN` to match), change the Redis credentials (`BITRIVER_REDIS_PASSWORD` and `BITRIVER_LIVE_CHAT_QUEUE_REDIS_PASSWORD`), and point `BITRIVER_TRANSCODER_PUBLIC_BASE_URL` at the HTTP origin your viewers can actually reach instead of the default `http://localhost:9080`. Update the public viewer URL to match your domain or reverse proxy as well. Log in immediately at `/admin` and rotate the admin password from the control center settings page. Viewer self-registration stays disabled by default to keep new accounts admin-controlled; set `BITRIVER_LIVE_ALLOW_SELF_SIGNUP=true` in `.env` and rerun `docker compose up -d` to reopen public signups, or leave it false to require manual invites.
+Before inviting users, follow the [security guide](security.md). Protect
+the generated credentials and replace local URLs with your public addresses.
+Viewer self-registration is disabled by default. Set
+`BITRIVER_LIVE_ALLOW_SELF_SIGNUP=true` only if you want public signups.
 
 ### Appendix: Health endpoints (advanced)
 
@@ -366,25 +376,16 @@ The Overview page in the control centre is the preferred health view. It calls `
 
 Compose lives in `deploy/docker-compose.yml`. The Go CLI wraps Docker Compose so you can stay on the same command set across platforms:
 
-- Inspect service health (Compose rerenders `deploy/ome/Server.generated.xml` via the `ome-config` preflight before OME starts, so stale configs block startup instead of leaving the container unhealthy):
-  ```bash
-  go run ./cmd/bitriver compose up --file deploy/docker-compose.yml
-  docker compose ps
-  ```
-- Follow logs for every container:
-  ```bash
-  docker compose logs -f
-  ```
-- Stop the stack and keep data volumes intact:
-  ```bash
-  go run ./cmd/bitriver compose down --file deploy/docker-compose.yml
-  ```
-- Stop the stack and remove data volumes (destructive):
-  ```bash
-  go run ./cmd/bitriver compose down --file deploy/docker-compose.yml --volumes
-  ```
+From the checkout root, inspect services, follow logs or stop with data retained.
 
-All commands assume you are still in the repository root (where `.env` lives) so Docker Compose can locate the project name and compose file. Use `go run ./cmd/bitriver env validate --env-file ./.env` to double-check credentials before a restart.
+```bash
+docker compose --env-file .env -f deploy/docker-compose.yml ps
+docker compose --env-file .env -f deploy/docker-compose.yml logs -f
+docker compose --env-file .env -f deploy/docker-compose.yml down
+```
+
+Press Ctrl+C to stop following logs. Keep logs private. Adding `--volumes`
+to the stop command deletes named volumes, including the database.
 
 ## Updating your stack
 
@@ -397,15 +398,13 @@ All commands assume you are still in the repository root (where `.env` lives) so
   go run ./cmd/bitriver quickstart --compose-file deploy/docker-compose.yml
   ```
   The Go command reuses your existing `.env` and Docker volumes, so configuration, database data, and media files persist across updates. This is the canonical deployment path on Linux, macOS, and Windows.
-  For a source checkout local rebuild, change the saved `.env` to `BITRIVER_LIVE_MODE=development` plus `BITRIVER_DEPLOY_IMAGE_SOURCE=build`, re-render `deploy/ome/Server.generated.xml`, and then run:
-  ```bash
-  docker compose --env-file .env -f deploy/docker-compose.yml up -d --build --pull never
-  ```
+  For a local source rebuild, stop the stack with data retained and repeat the
+  start command in [First successful run](#first-successful-run).
 `docker compose up` (including the quickstart wrapper) reruns the `ome-config` helper so OME consumes the credentials and local listener values from `.env` without requiring an extra compose override.
 - Running `git pull` followed by the quickstart keeps OME in a predictable state:
   - The helper preserves your `.env` while backfilling any new variables introduced upstream so you avoid silent crashes from missing credentials, including the OME managers token.
   - `deploy/ome/Server.generated.xml` is always re-rendered from `deploy/ome/Server.xml` and the refreshed `.env`, eliminating drift between the template and the live config mounted into the container.
-  - Database migrations run automatically before the stack restarts, giving you a clean, rerun-safe deploy loop whenever templates or env keys change. For source-checkout rebuilds, use the direct Compose build command above after switching the saved `.env` into development/build mode.
+  - The migration step applies pending database updates before services start.
 - Codex CLI users: follow the [Codex CLI guide](codex-cli.md) for installation, authentication, and edit workflows tailored to this repository. Rerun `docker compose up -d` after applying Codex patches so containers reload configuration and binaries.
 - Need a safer, step-by-step upgrade flow? Use the upgrade runbook in [`docs/upgrades.md`](upgrades.md#upgrade-essentials-migrations-env-updates-and-ome-re-render) for Compose stop/start sequencing, migration timing, and `.env`/OME template handling.
 

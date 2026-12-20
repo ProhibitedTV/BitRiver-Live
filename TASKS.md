@@ -15,10 +15,60 @@
   evidence scan, lint and 233 viewer tests passed. Report SHA-256 starts
   9c5b02cec469. Linux ownership and production digests require other fixtures.
   Strict scorecard and secret guard passed.
-- [ ] 4. Test setup from clean source with fresh disposable credentials, check
+- [x] 4. Test setup from clean source with fresh disposable credentials, check
   application access, smoke, restart and cleanup. Record any gaps before fixes.
-- [ ] 5. Confirm protected CI on the qualified SHA before squash and check
-  each bot PR against the merged tree before reconciliation.
+  Windows checkout with spaces passed Docker render then failed validation
+  before starting any containers. Both copied viewer and CDN placeholders
+  were rejected. Admin lookup showed the sample host. Retest after repair.
+- [x] 5. #1473 merged as 859dcf24 with passing protected run 50677930887
+  and merge artifact. Its tree matched 60407bfa and the union of seven
+  reviewed diffs. All seven original PRs closed as superseded.
+
+## Beginner setup repair (#1297)
+
+- [x] 1. Cover copied and absent env, local media ports, customized values,
+  unchanged production rejection and no unsaved credential output. Run CLI tests.
+  Reproduced four failing cases, then passed the CLI suite in 5.023s with
+  public HLS port 9080, explicit password lookup and one credential generation.
+- [x] 2. Preserve administrator access on rerun. Test new, existing and
+  non-admin cases and Windows guidance with a retained source env path.
+  Quickstart-only creation uses the Compose service environment, keeping
+  credentials out of command errors. Focused CLI, bootstrap and Windows
+  wrapper tests passed, including explicit standalone maintenance.
+- [x] 3a. Fix PowerShell restoration after reproducing empty RTMP/LL-HLS
+  process overrides during the first retry. Check absent and set variables.
+  Windows script tests passed. Native -ValidateOnly restored both missing
+  GOPROXY and existing GOSUMDB. Recheck the media settings during startup.
+- [x] 3b. Repeat first run and smoke, sign in using the real form.
+  First boot completed, 4/4 HTTP and 7/7 smoke passed with unchanged saved
+  credentials. Edge received HTTP 200 for sign-in but stayed on /viewer.
+- [x] 3b.1. Repair the exact /admin return and quote paths containing spaces.
+  Test safe redirect targets, live progress and failure propagation on Windows.
+  Both regressions failed first, then passed with the focused server, CLI and
+  wrapper tests. Native validation exited zero and the failed start exited
+  one with its Doctor stage visible.
+- [x] 3b.2. Verify browser login through dashboard and logout, retained-data
+  restart and removal of the isolated test stack.
+  Real Edge sign-in through MFA enrollment and a recovery code returned to
+  /admin. Status 200, logout 204 and revoked session 401. Native 7/7 smoke,
+  four HTTP 200s, live stage progress, no temporary paths, unchanged saved
+  settings. Repeated on fresh volumes with no copied template. Both passed.
+  Test containers and volumes removed. This host uses cached build layers.
+- [x] 3b.3. Verify Bash build settings and actual start. Keep the host Go
+  build offline without overriding the Docker build's module settings.
+  Old Compose render showed GOPROXY=off. Wrapper argument and environment
+  tests passed after separating compilation. Git Bash started the canonical
+  stack in the path with spaces, smoke 7/7, test containers/volumes removed.
+  Native Unix ownership selection needs hosted coverage.
+- [x] 3c. Updated README, quickstart, bootstrap description and changelog.
+  Installer wording, generated contract, 92 public Markdown files and
+  focused script tests passed. The RC23 wording check remains separate.
+- [x] 4. Qualify against 859dcf24. Full ./scripts/verify.sh --viewer passed
+  including Go, migrations, Compose, eight product stages in 30.382s,
+  evidence scan, lint, 233 tests and four snapshots. Report SHA-256 starts
+  3c5c34c88525. One viewer readiness 502 recovered on retry. Linux ownership
+  and production digest enforcement require their respective fixtures.
+- [ ] 5. Require protected CI on the submitted revision before squash merge.
 
 ## Scoped change - consolidate and qualify the security queue (#1459)
 

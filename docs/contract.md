@@ -204,7 +204,10 @@ A deployment is considered successful when all of the following are true in the 
 5. `docker compose up` succeeds for canonical services.
 6. API readiness probe succeeds at `http://127.0.0.1:<BITRIVER_LIVE_PORT>/readyz`.
 7. Critical compose services report healthy: `bitriver-live`, `ome`, `srs`, `srs-controller`, `transcoder`, `postgres`, `redis`.
-8. Admin bootstrap completes via `/app/bootstrap-admin` using env credentials.
+8. Admin bootstrap completes via `/app/bootstrap-admin --quickstart` using
+   credentials already present in the running service environment. Use a
+   matching CLI and image. A repeat run preserves the existing admin and
+   rejects a matching non-admin email without changing that account.
 
 SRS readiness deliberately uses the pinned upstream image's built-in Bash
 `/dev/tcp` support to request `/api/v1/versions` and require HTTP 200. It must
