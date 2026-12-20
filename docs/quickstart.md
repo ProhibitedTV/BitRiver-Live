@@ -69,10 +69,17 @@ go run ./cmd/bitriver env init --env-file ./.env
 BITRIVER_LIVE_MODE=development ./scripts/quickstart.sh --image-source build
 ```
 
-Both paths create the root `.env` for you. If you copied the sample earlier,
-rerun `env init` to replace the example viewer and CDN addresses. Never copy
-the template over existing credentials. Keep the saved mode at `production`.
-Warnings about localhost are expected during this local evaluation.
+Both paths create `.env` in the checkout root, next to `README.md`.
+Keep that file there. Compose services load it directly, even when you
+pass another file with `--env-file` or `-EnvFile`. If Compose reports that
+`.env` is missing, check that you are in the right checkout. Restore the
+original file for an existing installation. On a fresh checkout, run the
+`env init` command above before starting Docker services.
+
+If you copied the sample earlier, rerun `env init` to replace the example
+viewer and CDN addresses. Never copy the template over existing credentials.
+Keep the saved mode at `production`. Warnings about localhost are expected
+during this local evaluation.
 
 ### Verify and sign in
 
@@ -107,9 +114,9 @@ If your local scripts still include that override filename or env toggle, remove
 
 | Platform | Docker runtime | Notes |
 | --- | --- | --- |
-| macOS 12+ | Docker Desktop with Compose V2 enabled | Start Docker Desktop first and leave at least 15GB free on Docker's data root. |
+| macOS 12+ | Docker Desktop with Compose V2 enabled | Start Docker Desktop first. Check both the workspace and Docker storage have room for the build. |
 | Ubuntu 22.04+ / other Linux | Docker Engine + Compose plugin | Install the Compose plugin, add yourself to the `docker` group (or prefix commands with `sudo`), and confirm `docker compose` works without root. |
-| Windows 11 (WSL 2 backend) | Docker Desktop | Run the quickstart inside WSL with the WSL 2 backend enabled; check `docker-desktop` has 15GB free. |
+| Windows 11 (WSL 2 backend) | Docker Desktop | Enable the WSL 2 backend and check free space on the Windows drive hosting Docker's virtual disk. |
 | Windows 11 (native PowerShell) | Docker Desktop (WSL 2 backend) | Use the Go CLI or `.\scripts\quickstart.ps1`; do not rely on `bash` unless it is Git Bash or a healthy WSL shell. |
 
 Install Go 1.26+ to use the source-based quickstart (`go run ./cmd/bitriver quickstart`) or CLI tooling. Use the [pinned patch](../.go-version) to reproduce CI and production builds. Check the active compiler with `go env GOVERSION`.
@@ -120,7 +127,7 @@ Install Go 1.26+ to use the source-based quickstart (`go run ./cmd/bitriver quic
 
 - CPU: **4+ logical cores**
 - RAM: **8+ GiB total host memory**
-- Free disk: **20+ GiB** on the BitRiver workspace filesystem
+- Keep **20 GiB or more free** on the BitRiver workspace filesystem.
 - Docker: **24.0.0+**
 - Docker Compose plugin: **2.20.0+**
 

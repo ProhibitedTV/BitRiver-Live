@@ -2,6 +2,10 @@
 
 ## First-paint navigation and Browse (#1321, #1307)
 
+- Follow-up from beginner testing. Clarify the root environment requirement
+  for the documented source path and remove conflicting 15 GB advice.
+  Verify against Compose, doctor defaults and a fresh Windows preflight.
+
 - The corrected mobile view still repeats status, counts and tags above
   the channel name. Keep the status and current audience over the preview,
   put the title first underneath and show each count once. Test live and

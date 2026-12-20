@@ -10,7 +10,11 @@
   preview-only override affected a test. Alpine lint, all 267 tests, four
   snapshots, production build and 11 Chromium tests passed. Reviewed fixture
   captures at 1600 and 390 px. Recheck real demo images before publication.
-- [ ] 3. Require the full verifier and protected checks before merging.
+- [x] 3. Reconciled the 20 GiB doctor default and root environment guidance.
+  Fresh Windows preflight, masked and explicit access, seed preservation on
+  repeat, CLI/doctor tests and 102 Markdown link checks passed. Supplying
+  only an alternate env file reproduced the missing-root-file failure.
+- [ ] 4. Require the full verifier and protected checks before merging.
 
 ## Portable viewer dependency refresh (#1445, #1448, #1471)
 
