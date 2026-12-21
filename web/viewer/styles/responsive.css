@@ -101,21 +101,12 @@
     scrollbar-width: thin;
   }
 
-  .chat-panel__header,
   .chat-message__meta {
     align-items: flex-start;
   }
 
-  .chat-panel__header {
-    flex-wrap: wrap;
-  }
-
   .chat-panel__roster {
     max-height: none;
-  }
-
-  .chat-panel__actions {
-    margin-left: auto;
   }
 }
 

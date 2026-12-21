@@ -512,6 +512,12 @@
   gap: var(--space-xl);
 }
 
+/* The viewer shell already reserves space for the fixed navigation.
+   Keep the extra clearance when the development setup banner is present. */
+body:not(:has(.local-setup-banner)) .workspace-page.channel-page {
+  padding-top: 0;
+}
+
 .channel-page__grid {
   display: grid;
   gap: var(--space-xl);
@@ -546,8 +552,7 @@
   overflow-x: auto;
   border: 1px solid var(--panel-outline);
   border-radius: 999px;
-  background: rgba(10, 13, 20, 0.88);
-  backdrop-filter: blur(16px);
+  background: var(--surface);
 }
 
 .channel-watch-nav a,
@@ -632,9 +637,8 @@
 
   .channel-page__chat-inner {
     position: sticky;
-    top: var(--space-xl);
-    max-height: calc(100vh - (var(--space-xl) * 2));
-    height: calc(100vh - (var(--space-xl) * 2));
+    top: var(--viewer-top-offset);
+    height: calc(100vh - var(--viewer-top-offset) - var(--space-lg));
   }
 
   .channel-page__chat-inner .chat-panel {
@@ -818,11 +822,3 @@
   justify-content: space-between;
   gap: var(--space-sm);
 }
-
-@media (max-width: 1280px) {
-  .navbar-main {
-    grid-template-columns: auto minmax(0, 1fr) minmax(200px, 300px) auto;
-  }
-}
-
-/* Issue #1225: small-screen overflow hardening */

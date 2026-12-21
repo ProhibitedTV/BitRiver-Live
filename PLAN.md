@@ -1,5 +1,24 @@
 # PLAN
 
+## Watch and chat readability (#1307)
+
+- Phone-width Chrome playback exposed light text tokens on fixed dark panels.
+  Exercise the watch links and signed-in chat against both color schemes.
+- Replace fixed backgrounds with viewer surfaces, keep the live badge readable,
+  and remove the duplicate heading and the extra row for chat options.
+- Guard against regressions in dark mode, long room names, narrow screens,
+  the options menu, and message composition. Keep native video controls,
+  API behavior and deployment configuration unchanged.
+- Check production playback and contrast in browsers, mobile layout, chat
+  tests, lint, build, and the repository verifier before review.
+- Follow-up from laptop testing. The watch page reserves the fixed header
+  twice, the tablet header occupies three rows, and Send falls below 720p.
+  Use one navigation row, reserve its height once and size desktop chat to
+  the remaining viewport. Check the fixed header, search, account controls,
+  chat options and Send across the 800, 900 and 1080 px breakpoints.
+- At 320 px, inspect participant names inside each chip too. A passing
+  page-width assertion missed overlap between the role and the next name.
+
 ## First-paint navigation and Browse (#1321, #1307)
 
 - Follow-up from beginner testing. Clarify the root environment requirement

@@ -1,5 +1,32 @@
 # TASKS
 
+## Watch and chat readability (#1307)
+
+- [x] 1. Both Chromium tests failed on the original translucent navigation.
+  Axe alone missed the gradient behind the heading. Tests now require
+  opaque backgrounds before measuring contrast in both themes.
+- [x] 2. Both themes and all 23 targeted Chromium tests passed. Desktop
+  Edge and 320, 390 and 430 px Chrome decoded generated HLS segments
+  with fixture APIs. Confirmed input and options, lint, 267 Jest tests
+  and a production build. Laptop screenshots showed Send below the fold.
+- [x] 3. Fixed duplicated clearance, clipped account control and tablet
+  header overlap. Send ends at 684 px on 1280×720. All 30 focused tests
+  passed, including the new 320–1280 px visibility regression.
+- [x] 4. Fixed the mobile fixture to send API-shaped messages and verified
+  text appears. The original chip overflowed by 34 px. All 30 browser
+  checks now pass, including long names at 320, 360, 390 and 430 px.
+  Rechecked native Play, rendered frames and chat in Edge and Chrome.
+- [x] 5. Updated viewer compatibility docs. Ubuntu run 50698877396 passed
+  the verification gate including Go tests, Compose render and smoke.
+  Lint, 267 Jest tests, production build and 30 targeted Chromium checks
+  passed locally. Windows Firefox decoded the generated clip and Windows
+  WebKit showed the unsupported state. Physical devices and a full-stack
+  run on the next published candidate remain release work.
+  PR run 50699522177 passed the viewer build, dependency audit and 74
+  browser tests. The touch scenario skipped three desktop projects and
+  passed on both emulators. The merge gate flagged the missing PR
+  scorecard. Added it and verified with the strict changed-file check.
+
 ## First-paint navigation and Browse (#1321, #1307)
 
 - [x] 1. Both regressions reproduced in Chromium, then passed with all
