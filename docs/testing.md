@@ -116,7 +116,7 @@ Use these category entrypoints from the repository root:
     warm-up/steady/spike/soak scenario, binds the planned report to one exact
     prerelease candidate, and secret-scans the resulting
     `bitriver.capacity-report/v1` evidence without contacting a stack.
-  - Live mode requires a dedicated already-running stack, the exact verified
+  - Live candidate qualification requires a dedicated running stack, the verified
     `release-set.json`, a protected metrics token file, and the explicit
     `--confirm-dedicated-environment` flag. The harness validates the file hash,
     candidate identity, five-image inventory, and signature-asset reference;
@@ -128,10 +128,15 @@ Use these category entrypoints from the repository root:
     requires at least 80% of configured phase traffic plus matching active
     stream/transcoder gauges, stops child publishers, and scans retained
     evidence for per-run sentinels.
-  - Use `--client docker` to isolate FFmpeg/Python dependencies from the load
-    runner. `--collector-mode co-located --data-path DIR --compose-project NAME`
-    adds direct host/Docker samples for development, but includes the load
-    generator's own overhead and is not formal physical-host capacity proof.
+  - For an external client, set `--transcoder-metrics-url` to the private
+    encoder endpoint as described in [operations](operations.md#capacity-qualification-harness).
+    The API and encoder publish separate process gauges. The harness waits
+    for media before timing and requires downloaded bytes for viewer phases.
+  - For a [source rehearsal](capacity.md), use `--live --source-rehearsal`
+    with a host client and co-located collection. Supply the deployed commit
+    and omit all release options. The separate `bitriver.capacity-rehearsal/v1`
+    report cannot satisfy candidate qualification. Run focused tests with
+    `python -m unittest discover -s scripts -p 'capacity_qualification_test.py'`.
     The initial scenario does not qualify VOD activity, WebRTC/browser
     playback, direct Postgres/Redis/encoder telemetry, SLO thresholds, 4K, or a
     supported concurrency envelope; those stay explicit in the report and in

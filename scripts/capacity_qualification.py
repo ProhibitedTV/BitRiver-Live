@@ -2,8 +2,8 @@
 """Run a bounded BitRiver Live single-host capacity qualification.
 
 The harness targets a dedicated, already-running canonical stack through public
-HTTP/RTMP surfaces. Retained evidence is versioned, candidate-bound, atomic,
-and secret-safe. Host and Docker resource claims are emitted only when the
+HTTP/RTMP surfaces. Retained evidence is versioned, atomic, and secret-safe.
+Source rehearsals use a separate schema. Resource claims are emitted only when the
 runner is explicitly co-located with the Compose host.
 """
 
@@ -38,6 +38,7 @@ import production_golden_path as golden
 
 SCENARIO_SCHEMA = "bitriver.capacity-scenario/v1"
 REPORT_SCHEMA = "bitriver.capacity-report/v1"
+REHEARSAL_SCHEMA = "bitriver.capacity-rehearsal/v1"
 MAX_SCENARIO_BYTES = 1024 * 1024
 MAX_RELEASE_SET_BYTES = 10 * 1024 * 1024
 MAX_PHASES = 12
@@ -126,6 +127,15 @@ class CandidateIdentity:
             "releaseSetSha256": self.release_set_sha256,
             "sourceCommit": self.source_commit,
         }
+
+
+@dataclasses.dataclass(frozen=True)
+class SourceRehearsal:
+    source_commit: str
+
+    def __post_init__(self) -> None:
+        if not COMMIT_RE.fullmatch(self.source_commit):
+            raise CapacityError("source rehearsal requires a 40-hex source commit")
 
 
 @dataclasses.dataclass(frozen=True)
@@ -882,6 +892,12 @@ def phase_workload_failures(
             failures.append(
                 f"{kind} error rate {rate:.4f} exceeded {max_error_rate:.4f}"
             )
+    if phase.viewers:
+        media = summary.get("viewerMedia", {})
+        if media.get("bytes", 0) <= 0:
+            failures.append("viewerMedia delivered no media bytes")
+        if media.get("errorRate", 0) > max_error_rate:
+            failures.append("viewerMedia error rate exceeded the configured maximum")
     total = summary.get("total", {})
     if isinstance(total, dict):
         rate = float(total.get("errorRate", 0))
@@ -1004,13 +1020,15 @@ class DockerSampler:
             "serverVersion": version,
         }
 
-    def _container_ids(self) -> list[str]:
+    def _container_ids(self, service: str = "") -> list[str]:
+        filters = ["--filter", f"label=com.docker.compose.service={service}"] if service else []
         result = subprocess.run(
             [
                 "docker",
                 "ps",
                 "--filter",
                 f"label=com.docker.compose.project={self.project}",
+                *filters,
                 "--format",
                 "{{.ID}}",
             ],
@@ -1025,6 +1043,23 @@ class DockerSampler:
                 f"no running containers found for Compose project {self.project}"
             )
         return ids
+
+    def transcoder_totals(self) -> dict[str, float]:
+        """The API and transcoder have separate in-process metrics registries."""
+        ids = self._container_ids("transcoder")
+        if len(ids) != 1:
+            raise CapacityError("expected exactly one running project transcoder")
+        result = subprocess.run(
+            [
+                "docker", "exec", ids[0], "curl", "-fsS", "--max-time", "5",
+                "http://localhost:9000/metrics",
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return transcoder_totals(result.stdout)
 
     def sample(self) -> list[dict[str, Any]]:
         result = subprocess.run(
@@ -1094,6 +1129,8 @@ def fetch_bounded_bytes(url: str, timeout: float) -> tuple[int, float]:
         raise CapacityError(
             f"GET {golden.sanitize_url(url)} failed: {exc}"
         ) from exc
+    if not total:
+        raise CapacityError("media response was empty")
     return total, (time.monotonic() - started) * 1000
 
 
@@ -1167,14 +1204,14 @@ def viewer_worker(
             media_url, manifest = resolve_safe_media_playlist(
                 playback_url, timeout
             )
+            uris = golden.playlist_uris(manifest) or golden.playlist_part_uris(manifest)
+            if not uris:
+                raise CapacityError("viewer playlist contained no media URI")
             stats.record(
                 "viewerPlaylist",
                 (time.monotonic() - playlist_started) * 1000,
                 byte_count=len(manifest.encode("utf-8")),
             )
-            uris = golden.playlist_uris(manifest) or golden.playlist_part_uris(manifest)
-            if not uris:
-                raise CapacityError("viewer playlist contained no media URI")
             segment_url = urllib.parse.urljoin(media_url, uris[-1])
             if segment_url != last_media_url:
                 failed_kind = "viewerMedia"
@@ -1201,23 +1238,28 @@ class Evidence:
     def __init__(
         self,
         output_path: Path,
-        identity: CandidateIdentity,
+        identity: CandidateIdentity | SourceRehearsal,
         scenario: Scenario,
         sentinels: list[str] | None = None,
         release_set: dict[str, Any] | None = None,
     ) -> None:
         self.output_path = output_path
         self.sentinels = sentinels if sentinels is not None else []
+        self.rehearsal = isinstance(identity, SourceRehearsal)
+        if isinstance(identity, SourceRehearsal):
+            if release_set is not None:
+                raise CapacityError("source rehearsal cannot carry a release set")
+            provenance = {"sourceCommit": identity.source_commit}
+        else:
+            provenance = {"candidate": {
+                **identity.public(),
+                "releaseSet": release_set or {"status": "declared-only"},
+            }}
         self.payload: dict[str, Any] = {
-            "schema": REPORT_SCHEMA,
+            "schema": REHEARSAL_SCHEMA if self.rehearsal else REPORT_SCHEMA,
             "status": "running",
             "startedAt": golden.utc_timestamp(),
-            "candidate": {
-                **identity.public(),
-                "releaseSet": release_set
-                if release_set is not None
-                else {"status": "declared-only"},
-            },
+            **provenance,
             "scenario": scenario.public_summary(),
             "runner": {
                 "platform": platform.system().lower(),
@@ -1254,7 +1296,7 @@ class Evidence:
             raise CapacityError(f"invalid evidence status: {status}")
         self.payload["status"] = status
         self.payload["finishedAt"] = golden.utc_timestamp()
-        validate_report(self.payload, self.sentinels)
+        validate_report(self.payload, self.sentinels, rehearsal=self.rehearsal)
         self.write()
 
     def write(self) -> None:
@@ -1272,20 +1314,28 @@ class Evidence:
         temporary.replace(self.output_path)
 
 
-def validate_report(payload: dict[str, Any], sentinels: Iterable[str] = ()) -> None:
-    """Validate the retained evidence envelope before its final atomic write."""
+def validate_report(
+    payload: dict[str, Any], sentinels: Iterable[str] = (), *, rehearsal: bool = False
+) -> None:
+    """Require candidate evidence unless explicitly validating a source rehearsal."""
     report = _mapping(payload, "capacity report")
-    if report.get("schema") != REPORT_SCHEMA:
-        raise CapacityError(f"capacity report schema must be {REPORT_SCHEMA}")
+    schema = REHEARSAL_SCHEMA if rehearsal else REPORT_SCHEMA
+    if report.get("schema") != schema:
+        raise CapacityError(f"capacity report schema must be {schema}")
     status = report.get("status")
     if status not in {"planned", "passed", "failed"}:
         raise CapacityError("capacity report status must be planned, passed, or failed")
-    candidate = _mapping(report.get("candidate"), "capacity report candidate")
-    CandidateIdentity.parse(
-        str(candidate.get("release", "")),
-        str(candidate.get("releaseSetSha256", "")),
-        str(candidate.get("sourceCommit", "")),
-    )
+    if rehearsal:
+        if "candidate" in report or status == "planned":
+            raise CapacityError("source rehearsal requires live, source-only evidence")
+        SourceRehearsal(str(report.get("sourceCommit", "")))
+    else:
+        candidate = _mapping(report.get("candidate"), "capacity report candidate")
+        CandidateIdentity.parse(
+            str(candidate.get("release", "")),
+            str(candidate.get("releaseSetSha256", "")),
+            str(candidate.get("sourceCommit", "")),
+        )
     scenario = _mapping(report.get("scenario"), "capacity report scenario")
     if scenario.get("schema") != SCENARIO_SCHEMA:
         raise CapacityError("capacity report carries the wrong scenario schema")
@@ -1309,7 +1359,7 @@ def validate_report(payload: dict[str, Any], sentinels: Iterable[str] = ()) -> N
         raise CapacityError("completed capacity evidence must use live mode")
     if status == "failed" and not str(report.get("failure", "")).strip():
         raise CapacityError("failed capacity evidence requires a failure reason")
-    if status == "passed":
+    if status == "passed" and not rehearsal:
         release_set = _mapping(
             candidate.get("releaseSet"), "capacity report release set"
         )
@@ -1320,7 +1370,11 @@ def validate_report(payload: dict[str, Any], sentinels: Iterable[str] = ()) -> N
             raise CapacityError(
                 "passed capacity evidence requires verified release-set bytes"
             )
-        for required in ("application", "loadClient"):
+    if status == "passed":
+        required_collectors = ["application", "loadClient"]
+        if rehearsal:
+            required_collectors.extend(["host", "docker"])
+        for required in required_collectors:
             if collectors[required].get("status") != "available":
                 raise CapacityError(
                     f"passed capacity evidence requires {required} collection"
@@ -1406,6 +1460,17 @@ def summarize_prometheus(samples: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "totals": {key: round(value, 6) for key, value in sorted(totals.items())},
         "degradedServices": sorted(set(degraded_services)),
+    }
+
+
+def transcoder_totals(text: str) -> dict[str, float]:
+    totals = summarize_prometheus(parse_prometheus(text))["totals"]
+    if "activeTranscoderJobs" not in totals:
+        raise CapacityError("transcoder metrics missing active job count")
+    return {
+        key: value
+        for key, value in totals.items()
+        if key in {"activeTranscoderJobs", "transcoderJobEvents", "transcoderFailures"}
     }
 
 
@@ -1499,11 +1564,23 @@ class CapacityHarness:
         parsed = parse_prometheus(metrics_text)
         if not any(str(item.get("name", "")).startswith("bitriver_") for item in parsed):
             raise CapacityError("protected metrics exposed no BitRiver samples")
+        summary = summarize_prometheus(parsed)
+        if self.docker_sampler is not None:
+            summary["totals"].update(self.docker_sampler.transcoder_totals())
+            summary["transcoderSource"] = "project transcoder /metrics"
+        elif self.args.transcoder_metrics_url:
+            # Keep the API bearer and cookies confined to the API client.
+            with urllib.request.urlopen(
+                self.args.transcoder_metrics_url, timeout=self.args.http_timeout
+            ) as response:
+                totals = transcoder_totals(response.read().decode("utf-8"))
+            summary["totals"].update(totals)
+            summary["transcoderSource"] = "separate transcoder /metrics"
         healthy = ready["status"] == 200 and health["status"] == 200
         return healthy, {
             "readyStatus": ready["status"],
             "healthStatus": health["status"],
-            "metrics": summarize_prometheus(parsed),
+            "metrics": summary,
         }
 
     def preflight(self) -> None:
@@ -1516,6 +1593,10 @@ class CapacityHarness:
             raise CapacityError(
                 "dedicated stack must pass /readyz and /healthz before load"
             )
+        if self.host_sampler is not None:
+            free = self.host_sampler.sample()["diskFreeBytes"]
+            if free < self.scenario.stop_conditions.min_host_disk_free_bytes:
+                raise CapacityError("host disk free space below scenario minimum before load")
         self.evidence.payload["preflight"] = application
 
     def provision(self) -> None:
@@ -1611,10 +1692,24 @@ class CapacityHarness:
             playback = response.get("playback")
             if response.get("live") is not True or not isinstance(playback, dict):
                 return None
-            return golden.rewrite_media_host(
+            url = golden.rewrite_media_host(
                 golden.select_transcoder_manifest(playback),
                 self.args.media_host_override,
             )
+            # Live state can precede the first HLS segment by several seconds.
+            media_url, manifest = resolve_safe_media_playlist(url, self.args.http_timeout)
+            uris = golden.playlist_uris(manifest) or golden.playlist_part_uris(manifest)
+            if not uris:
+                return None
+            try:
+                fetch_bounded_bytes(
+                    urllib.parse.urljoin(media_url, uris[-1]), self.args.http_timeout
+                )
+            except CapacityError as exc:
+                if isinstance(exc.__cause__, urllib.error.URLError):
+                    return None
+                raise
+            return url
 
         fixture.playback_url = golden.bounded_poll(
             "capacity publisher live playback",
@@ -1638,7 +1733,7 @@ class CapacityHarness:
     def _api_operation(self) -> int:
         response = golden.ProductClient(
             self.args.base_url, self.args.http_timeout
-        ).request("/api/channels?limit=50")
+        ).request("/api/directory/live?limit=50")
         return len(json.dumps(response, separators=(",", ":")).encode("utf-8"))
 
     def _chat_operation(self, sequence: list[int]) -> int:
@@ -1857,11 +1952,15 @@ class CapacityHarness:
 
 def run_live(
     args: argparse.Namespace,
-    identity: CandidateIdentity,
+    identity: CandidateIdentity | SourceRehearsal,
     scenario: Scenario,
 ) -> Path:
-    output = args.artifact_dir / "capacity-report.json"
-    release_set = load_release_set(args.release_set_file, identity)
+    if isinstance(identity, SourceRehearsal):
+        output = args.artifact_dir / "capacity-rehearsal.json"
+        release_set = None
+    else:
+        output = args.artifact_dir / "capacity-report.json"
+        release_set = load_release_set(args.release_set_file, identity)
     evidence = Evidence(output, identity, scenario, release_set=release_set)
     try:
         harness = CapacityHarness(args, scenario, evidence)
@@ -1903,8 +2002,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     )
     parser.add_argument("--scenario", type=Path, required=True)
     parser.add_argument("--artifact-dir", type=Path, required=True)
-    parser.add_argument("--release", required=True)
-    parser.add_argument("--release-set-sha256", required=True)
+    parser.add_argument("--source-rehearsal", action="store_true")
+    parser.add_argument("--release", default="")
+    parser.add_argument("--release-set-sha256", default="")
     parser.add_argument("--source-commit", required=True)
     parser.add_argument("--release-set-file", type=Path)
     parser.add_argument(
@@ -1916,6 +2016,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--rtmp-base-url", default="rtmp://localhost:1935/live")
     parser.add_argument("--media-host-override", default="")
     parser.add_argument("--metrics-bearer-file", type=Path)
+    parser.add_argument("--transcoder-metrics-url", default="")
     parser.add_argument("--sentinel-file", type=Path)
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--http-timeout", type=float, default=15.0)
@@ -1938,12 +2039,25 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv or sys.argv[1:])
     try:
-        identity = CandidateIdentity.parse(
-            args.release, args.release_set_sha256, args.source_commit
-        )
+        if args.source_rehearsal:
+            if args.release or args.release_set_sha256 or args.release_set_file:
+                raise CapacityError("source rehearsal cannot specify release identity")
+            if args.dry_run or args.collector_mode != "co-located":
+                raise CapacityError("source rehearsal requires live co-located collection")
+            identity = SourceRehearsal(args.source_commit)
+        else:
+            identity = CandidateIdentity.parse(
+                args.release, args.release_set_sha256, args.source_commit
+            )
         scenario = load_scenario(args.scenario)
         require_network_url(args.base_url, "base URL", {"http", "https"})
         require_network_url(args.rtmp_base_url, "RTMP base URL", {"rtmp", "rtmps"})
+        if args.transcoder_metrics_url:
+            if args.collector_mode == "co-located":
+                raise CapacityError("co-located runs already collect transcoder metrics")
+            require_network_url(
+                args.transcoder_metrics_url, "transcoder metrics URL", {"http", "https"}
+            )
         if args.dry_run:
             output = write_dry_run(args.artifact_dir, identity, scenario)
         else:
@@ -1957,7 +2071,9 @@ def main(argv: list[str] | None = None) -> int:
                 raise CapacityError("metrics bearer file does not exist")
             if args.sentinel_file is None:
                 raise CapacityError("live execution requires --sentinel-file")
-            if args.release_set_file is None or not args.release_set_file.is_file():
+            if not args.source_rehearsal and (
+                args.release_set_file is None or not args.release_set_file.is_file()
+            ):
                 raise CapacityError(
                     "live execution requires an existing --release-set-file"
                 )

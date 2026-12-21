@@ -14,6 +14,12 @@ Benötigt werden Git, Go ab Version 1.26, Docker mit Compose V2 und ausreichend 
 
 Mindestens 4 logische CPUs, 8 GiB RAM und 20 GiB freier Speicher. Nutze für beide Varianten die [Go-Version des Projekts](../../.go-version).
 
+## Server und Upload planen
+
+Die Mindestwerte reichen für einen ersten Test. Beginne mit einem Kanal und prüfe die **Upload-Geschwindigkeit** des Servers. Im lokalen Test mit den Standardeinstellungen benötigte jeder Zuschauer bei 1080p im Mittel 6,20 Mbps. Teste für 10 Zuschauer eine Verbindung mit mindestens 100 Mbps dauerhaft nutzbarem Upload. Halte bei Spitzenlast 30 % der Bandbreite, CPU und des Arbeitsspeichers frei. Plane zusätzlichen Speicherplatz für Aufnahmen und Backups ein.
+
+Der kurze Test lief mit 15 Bildern pro Sekunde. Prüfe deine tatsächliche Bildrate und Verbindung vor dem öffentlichen Start. Die [Messwerte](../capacity.md) und der [Leitfaden für einen einzelnen Server](../production-single-host.md) sind auf Englisch verfügbar.
+
 ## Aus dem Quellcode starten (Linux, macOS oder Git Bash)
 
 ```bash

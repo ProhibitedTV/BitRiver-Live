@@ -14,6 +14,12 @@ Il faut Git, Go 1.26 ou ultérieur, Docker avec Compose V2 et suffisamment d'esp
 
 Prévoyez au moins 4 processeurs logiques, 8 Gio de RAM et 20 Gio libres. Utilisez la [version de Go du projet](../../.go-version).
 
+## Choisir un serveur et estimer le débit montant
+
+Les valeurs minimales servent au premier essai. Commencez avec une chaîne et vérifiez le **débit montant** du serveur. Lors du test local avec les réglages par défaut, chaque spectateur en 1080p a consommé en moyenne 6,20 Mbps en régime stable. Pour 10 spectateurs, testez une connexion offrant au moins 100 Mbps en envoi continu. Gardez une marge de 30 % sur la bande passante, le processeur et la mémoire aux heures de pointe. Prévoyez de l’espace supplémentaire pour les enregistrements et les sauvegardes.
+
+Ce bref essai a été réalisé à 15 images par seconde. Avant l’ouverture au public, testez votre connexion à la fréquence d’images prévue. Consultez les [mesures](../capacity.md) et le [guide de déploiement sur un seul serveur](../production-single-host.md) en anglais.
+
 ## Démarrer depuis les sources (Linux, macOS ou Git Bash)
 
 ```bash

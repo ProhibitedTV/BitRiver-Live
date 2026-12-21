@@ -216,6 +216,27 @@ class CandidateIdentityTests(unittest.TestCase):
 
 
 class ParserTests(unittest.TestCase):
+    @mock.patch.object(capacity.shutil, "which", return_value="docker")
+    @mock.patch.object(capacity.subprocess, "run")
+    def test_co_located_jobs_come_from_one_project_transcoder(self, run, _which):
+        sampler = capacity.DockerSampler("test-project")
+        run.side_effect = [
+            SimpleNamespace(stdout="abc123\n"),
+            SimpleNamespace(stdout=(
+                "bitriver_active_streams 0\nbitriver_transcoder_active_jobs 2\n"
+                'bitriver_http_requests_total{status="500"} 4\n'
+            )),
+        ]
+        self.assertEqual(sampler.transcoder_totals(), {"activeTranscoderJobs": 2})
+        filters = run.call_args_list[0].args[0]
+        self.assertIn("label=com.docker.compose.project=test-project", filters)
+        self.assertIn("label=com.docker.compose.service=transcoder", filters)
+        self.assertIn("abc123", run.call_args_list[1].args[0])
+        for ids in ("", "first\nsecond", "no-gauge"):
+            run.side_effect = [SimpleNamespace(stdout=ids), SimpleNamespace(stdout="")]
+            with self.assertRaises(capacity.CapacityError):
+                sampler.transcoder_totals()
+
     def test_network_urls_reject_files_credentials_and_ambiguous_targets(self):
         self.assertEqual(
             capacity.require_network_url(
@@ -382,11 +403,18 @@ class WorkloadTests(unittest.TestCase):
         phase = capacity.Phase("steady", 10, 1, 2, 2, 1)
         adequate = {
             "viewerPlaylist": {"attempts": 16, "errorRate": 0},
+            "viewerMedia": {"attempts": 2, "bytes": 1024, "errorRate": 0},
             "api": {"attempts": 16, "errorRate": 0},
             "chat": {"attempts": 8, "errorRate": 0},
             "total": {"errorRate": 0.05},
         }
         self.assertEqual(capacity.phase_workload_failures(phase, adequate, 0.05), [])
+        for media in ({}, {"bytes": 0}, {"bytes": 1024, "errorRate": 0.06}):
+            with self.subTest(media=media):
+                failures = capacity.phase_workload_failures(
+                    phase, {**adequate, "viewerMedia": media}, 0.05
+                )
+                self.assertTrue(any("viewerMedia" in failure for failure in failures))
         inadequate = copy.deepcopy(adequate)
         inadequate["api"]["attempts"] = 15
         inadequate["chat"]["errorRate"] = 0.051
@@ -438,6 +466,76 @@ class WorkloadTests(unittest.TestCase):
 
 
 class CommandSafetyTests(unittest.TestCase):
+    def test_source_rehearsal_requires_exclusive_identity_and_live_confirmation(self):
+        for extra, reason in (
+            (["--release", "v1.2.3-rc.20"], "release identity"),
+            (["--dry-run"], "live co-located"),
+            (["--collector-mode", "remote"], "live co-located"),
+            ([], "--confirm-dedicated-environment"),
+        ):
+            with self.subTest(extra=extra), contextlib.redirect_stderr(io.StringIO()) as err:
+                status = capacity.main([
+                    "--scenario", str(SCENARIO_PATH), "--artifact-dir", ".",
+                    "--source-commit", SOURCE_COMMIT, "--source-rehearsal",
+                    "--collector-mode", "co-located", *extra,
+                ])
+                self.assertEqual(status, 1)
+                self.assertIn(reason, err.getvalue())
+
+    def test_private_metrics_refuse_credentials_or_ambiguous_sources(self):
+        for url, extra, reason in (
+            ("https://example.invalid/metrics?secret=value", [], "query"),
+            ("http://user@example.invalid/metrics", [], "credentials"),
+            ("file:///metrics", [], "absolute"),
+            ("http://localhost:9001/metrics", ["--collector-mode", "co-located"], "already collect"),
+        ):
+            with self.subTest(url=url), contextlib.redirect_stderr(io.StringIO()) as err:
+                status = capacity.main([
+                    "--scenario", str(SCENARIO_PATH), "--artifact-dir", ".",
+                    "--release", "v1.2.3-rc.20", "--source-commit", SOURCE_COMMIT,
+                    "--release-set-sha256", RELEASE_SET_SHA256,
+                    "--transcoder-metrics-url", url, *extra,
+                ])
+                self.assertEqual(status, 1)
+                self.assertIn(reason, err.getvalue())
+
+    def test_source_evidence_never_validates_as_release_evidence(self):
+        with self.assertRaises(capacity.CapacityError):
+            capacity.SourceRehearsal("short")
+        with tempfile.TemporaryDirectory() as temp:
+            evidence = capacity.Evidence(
+                Path(temp) / "capacity-rehearsal.json",
+                capacity.SourceRehearsal(SOURCE_COMMIT),
+                capacity.load_scenario(SCENARIO_PATH),
+            )
+            evidence.payload.update(mode="live", failure="preflight")
+            evidence.finish("failed")
+            self.assertNotIn("candidate", evidence.payload)
+            with self.assertRaisesRegex(capacity.CapacityError, "schema"):
+                capacity.validate_report(evidence.payload)
+            with self.assertRaisesRegex(capacity.CapacityError, "sentinel"):
+                capacity.validate_report(evidence.payload, ["preflight"], rehearsal=True)
+
+    def test_low_disk_refuses_before_creating_any_fixtures(self):
+        harness = mock.Mock()
+        harness.scenario = capacity.load_scenario(SCENARIO_PATH)
+        harness.collect_application.return_value = (True, {})
+        harness.evidence.payload = {"collectors": {}}
+        harness.host_sampler.sample.return_value = {"diskFreeBytes": 1}
+        harness.preflight.side_effect = lambda: capacity.CapacityHarness.preflight(harness)
+        with self.assertRaisesRegex(capacity.CapacityError, "disk free space"):
+            capacity.CapacityHarness.run(harness)
+        harness.provision.assert_not_called()
+
+    def test_empty_media_fails_even_on_http_success(self):
+        with mock.patch.object(capacity.urllib.request, "urlopen") as request:
+            response = request.return_value.__enter__.return_value
+            response.headers = {}
+            response.read.return_value = b""
+            with self.assertRaisesRegex(capacity.CapacityError, "empty"):
+                capacity.fetch_bounded_bytes("http://localhost/segment.ts", 1)
+
+
     def test_live_mode_requires_explicit_dedicated_environment_confirmation(self):
         with tempfile.TemporaryDirectory() as temp:
             stderr = io.StringIO()
@@ -525,7 +623,7 @@ class LiveHarnessTests(unittest.TestCase):
                         return
                     body = (
                         f"bitriver_active_streams {state['active_publishers']}\n"
-                        f"bitriver_transcoder_active_jobs {state['active_publishers']}\n"
+                        "bitriver_transcoder_active_jobs 0\n"
                         'bitriver_http_requests_total{method="GET",path="/readyz",status="200"} 5\n'
                     ).encode("utf-8")
                     self.send_response(200)
@@ -533,7 +631,15 @@ class LiveHarnessTests(unittest.TestCase):
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
-                elif path == "/api/channels":
+                elif path == "/encoder/metrics":
+                    if "Authorization" in self.headers or "Cookie" in self.headers:
+                        self.send_error(403)
+                        return
+                    body = f"bitriver_transcoder_active_jobs {state['active_publishers']}\n"
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(body.encode())
+                elif path == "/api/directory/live":
                     self.send_json(200, {"items": []})
                 elif path.endswith("/playback"):
                     port = self.server.server_address[1]
@@ -564,6 +670,7 @@ class LiveHarnessTests(unittest.TestCase):
                     self.end_headers()
                     self.wfile.write(body)
                 elif path == "/segment.ts":
+                    state["segments"] = state.get("segments", 0) + 1
                     body = b"synthetic-media-segment"
                     self.send_response(200)
                     self.send_header("Content-Length", str(len(body)))
@@ -636,6 +743,7 @@ class LiveHarnessTests(unittest.TestCase):
                     stage_timeout=2.0,
                     http_timeout=2.0,
                     base_url=f"http://127.0.0.1:{server.server_address[1]}",
+                    transcoder_metrics_url=f"http://127.0.0.1:{server.server_address[1]}/encoder/metrics",
                     rtmp_base_url="rtmp://127.0.0.1/live",
                     media_host_override="",
                     metrics_bearer_file=metrics_file,
@@ -676,6 +784,7 @@ class LiveHarnessTests(unittest.TestCase):
                         scenario,
                     )
                 report = json.loads(output.read_text(encoding="utf-8"))
+                self.assertGreaterEqual(state["segments"], 2)  # readiness plus viewer
                 self.assertEqual(report["status"], "passed")
                 self.assertEqual(
                     report["candidate"]["releaseSet"]["status"], "verified"
@@ -683,6 +792,16 @@ class LiveHarnessTests(unittest.TestCase):
                 self.assertEqual(
                     report["final"]["metrics"]["totals"]["activeStreams"], 0
                 )
+                rehearsal = copy.deepcopy(report)
+                rehearsal.pop("candidate")
+                rehearsal.update(schema=capacity.REHEARSAL_SCHEMA, sourceCommit=SOURCE_COMMIT)
+                with self.assertRaisesRegex(capacity.CapacityError, "requires host"):
+                    capacity.validate_report(rehearsal, rehearsal=True)
+                for name in ("host", "docker"):
+                    rehearsal["collectors"][name]["status"] = "available"
+                capacity.validate_report(rehearsal, rehearsal=True)
+                with self.assertRaisesRegex(capacity.CapacityError, "schema"):
+                    capacity.validate_report(rehearsal)
                 invalid_final = copy.deepcopy(report)
                 invalid_final["final"]["metrics"]["totals"]["activeStreams"] = 1
                 with self.assertRaisesRegex(capacity.CapacityError, "zero final"):

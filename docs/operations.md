@@ -179,35 +179,40 @@ The command does not start or stop services. It records CLI version metadata, re
 
 ## Capacity qualification harness
 
-Do not turn the sizing estimates below into a support claim without measuring
-the exact release candidate on the intended host. The opt-in capacity harness
-provides a bounded, secret-safe instrument for that work; it is not part of
-ordinary quickstart or `./scripts/verify.sh`.
+Start with the [1080p measurements and source rehearsal](capacity.md) to
+size a pilot. Qualify the exact candidate on your intended host before making
+a support claim. The harness runs separately from quickstart and
+`./scripts/verify.sh`.
 
-First validate and bind the small RC scenario without generating load:
+Set `RELEASE`, `RELEASE_SET_SHA256` and `SOURCE_COMMIT` to the exact tag,
+64-hex release-set hash and 40-hex source commit from the independently
+verified candidate. First check the small scenario without generating load.
 
 ```bash
 ./scripts/test-capacity-qualification.sh --dry-run \
-  --release v1.2.3-rc.N \
-  --release-set-sha256 <64-hex-release-set-sha256> \
-  --source-commit <40-hex-source-commit>
+  --release "${RELEASE:?}" --release-set-sha256 "${RELEASE_SET_SHA256:?}" \
+  --source-commit "${SOURCE_COMMIT:?}"
 ```
 
-Live mode is destructive to the qualification environment in the ordinary
-product sense: it persists test accounts/channels and media output. Run it only
-against a dedicated disposable candidate stack, preferably from a separate
-load-generator host:
+Live qualification persists accounts, channels and media. Use a dedicated
+disposable stack and an external load generator. The API counts streams.
+The transcoder counts jobs in its own process. Supply a private
+`--transcoder-metrics-url` reachable from the client container. Keep this
+endpoint off the public Internet. The harness uses a separate request
+without the API bearer or cookies. Omitting the URL assumes the API already
+exposes the real job gauge, which the standard split stack does not do.
+Replace the example paths and hosts with your private test targets.
 
 ```bash
 ./scripts/test-capacity-qualification.sh --live --client docker \
   --confirm-dedicated-environment \
-  --release v1.2.3-rc.N \
-  --release-set-sha256 <64-hex-release-set-sha256> \
+  --release "${RELEASE:?}" --release-set-sha256 "${RELEASE_SET_SHA256:?}" \
   --release-set-file /verified/release-set.json \
-  --source-commit <40-hex-source-commit> \
+  --source-commit "${SOURCE_COMMIT:?}" \
   --base-url https://candidate.example.com \
   --rtmp-base-url rtmp://candidate.example.com:1935/live \
   --metrics-bearer-file /run/secrets/bitriver-metrics-token \
+  --transcoder-metrics-url http://transcoder.internal:9001/metrics \
   --artifact-dir .artifacts/capacity-qualification
 ```
 
@@ -222,7 +227,10 @@ persist. A phase also fails if active stream/transcoder gauges do not match its
 publisher count, less than 80% of configured viewer/API/chat attempts are
 delivered, or its aggregate error rate breaches the limit. A failure or
 interrupt stops all FFmpeg publishers and load workers.
-Live mode hashes the supplied `release-set.json` bytes, requires that hash to
+The timer starts after the first playable segment is available. Viewer
+phases must deliver media bytes and meet the media error threshold.
+
+Live candidate mode hashes the supplied `release-set.json` bytes, requires that hash to
 match `--release-set-sha256`, and validates the declared tag, source commit,
 five first-party candidate references/digests, and Sigstore asset reference.
 It does not verify the Sigstore signature itself, so independently verify the
@@ -236,13 +244,14 @@ raw bounded samples, stop reasons, and explicit unproven claims. Per-run
 account passwords, sessions, stream keys, and the metrics token are sentinel-
 scanned and cannot be retained.
 
-Remote mode reports host and Docker resources as unavailable instead of
-guessing. For a bounded development rehearsal on the Compose host, use a host
-client with `--collector-mode co-located`, `--compose-project NAME`, and
-`--data-path DIR`; Linux `/proc`, direct disk usage, and project-scoped
-`docker stats` are then sampled. That mode includes the synthetic
-publisher/viewer generator's own host cost, so it must not be used to publish a
-supported capacity envelope.
+Remote mode leaves Docker and host resources unmeasured. For a development
+rehearsal on the Compose host, use `--client host --collector-mode co-located`,
+`--compose-project NAME` and `--data-path DIR`. This samples the specified
+disk, Linux CPU and memory when available, and project-scoped `docker stats`.
+It reads the single transcoder's local metrics with `docker exec` and checks
+disk space before provisioning. Host totals include the load generator.
+Use `--source-rehearsal` only for [source builds](capacity.md). Its separate
+`capacity-rehearsal.json` cannot serve as release evidence.
 
 Formal #1303 results still need the supported physical target, an external load
 generator plus target-side resource telemetry, VOD activity, direct
@@ -279,13 +288,14 @@ sudo sysctl --system
 
 If you are using systemd, set `LimitNOFILE=262144` in a Docker service override so containers can inherit the higher limit.
 
-**Tuning by stream count:**
+### Tuning with measurements
 
-- **Transcoder:** add ~1 vCPU and ~1–2 GB RAM per additional 1080p stream (double for 4K or higher ladders).
-- **OME + SRS:** add ~0.25 vCPU and ~256–512 MB RAM per additional 1,000 concurrent viewers or ~50 publishers, plus headroom.
-
-Scale transcoder first when encode latency rises, then increase OME/SRS headroom when ingest connections churn or viewer drops
-increase.
+Start with the [single-host pilot](production-single-host.md). Increase
+publishers and viewers separately. Watch the encoder's job count and CPU,
+HLS download times, OME and SRS health, database waits and outbound traffic.
+A publisher can require several encodes. A direct viewer primarily adds
+delivery traffic. Check the [sample data](capacity.md) before choosing
+container limits. Stop increasing load when headroom falls below 30%.
 
 ### Log locations and triage flows
 
