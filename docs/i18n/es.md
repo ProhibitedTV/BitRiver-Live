@@ -14,6 +14,12 @@ Necesitas Git, Go 1.26 o posterior, Docker con Compose V2 y espacio suficiente. 
 
 Reserva 4 CPU lógicas, 8 GiB de RAM y 20 GiB libres como mínimo. Usa la [versión de Go del proyecto](../../.go-version).
 
+## Elegir el servidor y calcular la velocidad de subida
+
+Los requisitos mínimos sirven para la primera prueba. Empieza con un canal y comprueba la **velocidad de subida** del servidor. En la prueba local con la configuración predeterminada, cada espectador a 1080p consumió una media de 6,20 Mbps en la fase estable. Para 10 espectadores, prueba una conexión con al menos 100 Mbps de subida sostenida. Deja libre un 30 % del ancho de banda, la CPU y la memoria en horas punta. Reserva espacio adicional para grabaciones y copias de seguridad.
+
+La prueba fue breve y se hizo a 15 fotogramas por segundo. Antes de abrir el servicio al público, prueba tu conexión y la frecuencia de imagen que vas a usar. Consulta las [mediciones](../capacity.md) y la [guía para un solo servidor](../production-single-host.md) en inglés.
+
 ## Iniciar desde el código fuente (Linux, macOS o Git Bash)
 
 ```bash

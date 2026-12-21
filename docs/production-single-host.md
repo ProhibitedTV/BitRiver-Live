@@ -26,7 +26,9 @@ Assumptions for sizing below:
 
 ## Baseline host sizes
 
-Use these tiers as a practical starting point for production planning:
+Use these tiers to choose a machine for testing. Capacity depends on your
+frame rate, encoding settings and outbound link. The [1080p measurements
+and bandwidth worksheet](capacity.md) explain how to test a proposed host.
 
 | Tier | Suggested host | Recommended use |
 | --- | --- | --- |
@@ -34,7 +36,10 @@ Use these tiers as a practical starting point for production planning:
 | Medium (default production start) | 16 vCPU, 64 GB RAM, NVMe SSD | Initial production rollout |
 | Large | 32+ vCPU, 128+ GB RAM, high IOPS NVMe | Higher sustained stream/transcode density |
 
-For the medium baseline, start with **up to 20 concurrent live streams** and scale only after measured load testing.
+Start with one live input. Increase load in steps while observing video
+continuity, encoder CPU, memory and upload throughput. Even on the medium
+tier, qualify the intended concurrency on the actual host. The short
+two-input test used 15 fps synthetic sources and local viewers.
 
 ## Resource limits and why they matter
 
@@ -98,7 +103,8 @@ go run ./cmd/bitriver quickstart --limits
 
 Tuning guidance:
 
-1. Keep initial defaults for first production cut.
+1. Test the actual limits overlay. The default transcoder cap of 4 cores
+   leaves little margin for the [measured spike](capacity.md).
 2. Raise `BITRIVER_TRANSCODER_*` and `BITRIVER_OME_*` first for media bottlenecks.
 3. Keep at least ~30% host CPU/RAM headroom at peak.
 4. Validate changes with `go run ./cmd/bitriver env validate --env-file ./.env` before rollout.

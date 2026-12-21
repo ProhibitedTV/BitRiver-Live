@@ -85,6 +85,11 @@ Prerequisites:
 - Go 1.26 or newer. Use the [pinned Go patch](.go-version) to match CI and production builds.
 - At least 4 logical CPUs, 8 GiB RAM, and 20 GiB free disk available to the stack
 
+Hosting for others? Check your **upload speed**. Our local 1080p test used
+6.20 Mbps per viewer in steady playback with the default encoder settings.
+See [server sizing, bandwidth and measured results](docs/capacity.md) before
+planning a public launch.
+
 From PowerShell:
 
 ```powershell

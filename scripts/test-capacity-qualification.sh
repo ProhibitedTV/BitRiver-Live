@@ -8,11 +8,13 @@ usage() {
   cat <<'USAGE'
 Usage: ./scripts/test-capacity-qualification.sh [options]
 
-Required identity:
+Release qualification identity:
   --release TAG                    Exact prerelease tag (for example v1.2.3-rc.20).
   --release-set-sha256 SHA256      Exact signed release-set SHA-256.
   --release-set-file FILE          Exact release-set.json bytes (required live).
-  --source-commit SHA              Exact 40-hex candidate source commit.
+  --source-commit SHA              Exact 40-hex source commit (all modes).
+  --source-rehearsal               Omit release options and use --live --client host
+                                   --collector-mode co-located for source-only data.
 
 Mode and workload:
   --dry-run                        Validate/hash the scenario only (default).
@@ -27,6 +29,7 @@ Live target:
   --rtmp-base-url URL              Public RTMP application URL.
   --media-host-override HOST       Rewrite returned loopback media hosts.
   --metrics-bearer-file FILE       Protected API metrics token file.
+  --transcoder-metrics-url URL     Separate private transcoder /metrics (remote mode).
   --http-timeout SECONDS           Per-request timeout (default: 15).
   --stage-timeout SECONDS          Publisher-live deadline (default: 120).
 
@@ -43,6 +46,7 @@ USAGE
 }
 
 mode="dry-run"
+rehearsal=false
 client="${BITRIVER_CAPACITY_CLIENT:-host}"
 scenario="${BITRIVER_CAPACITY_SCENARIO:-$SCRIPT_DIR/capacity-scenarios/rc-qualification-small.json}"
 artifact_dir="${BITRIVER_CAPACITY_ARTIFACT_DIR:-$REPO_ROOT/.artifacts/capacity-qualification}"
@@ -54,6 +58,7 @@ base_url="${BITRIVER_CAPACITY_BASE_URL:-http://localhost:18080}"
 rtmp_base_url="${BITRIVER_CAPACITY_RTMP_BASE_URL:-rtmp://localhost:1935/live}"
 media_host_override="${BITRIVER_CAPACITY_MEDIA_HOST_OVERRIDE:-}"
 metrics_bearer_file="${BITRIVER_CAPACITY_METRICS_BEARER_FILE:-}"
+transcoder_metrics_url=""
 http_timeout="${BITRIVER_CAPACITY_HTTP_TIMEOUT:-15}"
 stage_timeout="${BITRIVER_CAPACITY_STAGE_TIMEOUT:-120}"
 collector_mode="${BITRIVER_CAPACITY_COLLECTOR_MODE:-remote}"
@@ -65,6 +70,7 @@ while (($# > 0)); do
   case "$1" in
     --dry-run) mode="dry-run" ;;
     --live) mode="live" ;;
+    --source-rehearsal) rehearsal=true ;;
     --confirm-dedicated-environment) confirmed=true ;;
     --client) shift; client="${1:-}" ;;
     --scenario) shift; scenario="${1:-}" ;;
@@ -77,6 +83,7 @@ while (($# > 0)); do
     --rtmp-base-url) shift; rtmp_base_url="${1:-}" ;;
     --media-host-override) shift; media_host_override="${1:-}" ;;
     --metrics-bearer-file) shift; metrics_bearer_file="${1:-}" ;;
+    --transcoder-metrics-url) shift; transcoder_metrics_url="${1:-}" ;;
     --http-timeout) shift; http_timeout="${1:-}" ;;
     --stage-timeout) shift; stage_timeout="${1:-}" ;;
     --collector-mode) shift; collector_mode="${1:-}" ;;
@@ -91,10 +98,19 @@ done
 case "$client" in host|docker) ;; *) echo "error: --client must be host or docker" >&2; exit 2 ;; esac
 case "$collector_mode" in remote|co-located) ;; *) echo "error: --collector-mode must be remote or co-located" >&2; exit 2 ;; esac
 [[ -f $scenario ]] || { echo "error: scenario file not found: $scenario" >&2; exit 2; }
-[[ -n $release && -n $release_set_sha256 && -n $source_commit ]] || {
+if [[ $rehearsal == true ]]; then
+  [[ $mode == live && $collector_mode == co-located && -n $source_commit ]] || {
+    echo "error: source rehearsal requires --live --collector-mode co-located --source-commit SHA" >&2
+    exit 2
+  }
+  [[ -z $release && -z $release_set_sha256 && -z $release_set_file ]] || {
+    echo "error: source rehearsal cannot specify release identity" >&2
+    exit 2
+  }
+elif [[ -z $release || -z $release_set_sha256 || -z $source_commit ]]; then
   echo "error: exact release, release-set SHA-256, and source commit are required" >&2
   exit 2
-}
+fi
 if [[ $mode == live ]]; then
   [[ $confirmed == true ]] || {
     echo "error: --live requires --confirm-dedicated-environment" >&2
@@ -104,7 +120,7 @@ if [[ $mode == live ]]; then
     echo "error: --live requires an existing --metrics-bearer-file" >&2
     exit 2
   }
-  [[ -n $release_set_file && -f $release_set_file ]] || {
+  [[ $rehearsal == true || ( -n $release_set_file && -f $release_set_file ) ]] || {
     echo "error: --live requires an existing --release-set-file" >&2
     exit 2
   }
@@ -125,7 +141,9 @@ artifact_dir="$(cd "$artifact_dir" && pwd)"
 scenario="$(cd "$(dirname "$scenario")" && pwd)/$(basename "$scenario")"
 if [[ $mode == live ]]; then
   metrics_bearer_file="$(cd "$(dirname "$metrics_bearer_file")" && pwd)/$(basename "$metrics_bearer_file")"
-  release_set_file="$(cd "$(dirname "$release_set_file")" && pwd)/$(basename "$release_set_file")"
+  if [[ $rehearsal == false ]]; then
+    release_set_file="$(cd "$(dirname "$release_set_file")" && pwd)/$(basename "$release_set_file")"
+  fi
 fi
 sentinel_file="$(mktemp)"
 trap 'rm -f "$sentinel_file"' EXIT
@@ -133,8 +151,6 @@ trap 'rm -f "$sentinel_file"' EXIT
 common_args=(
   --scenario "$scenario"
   --artifact-dir "$artifact_dir"
-  --release "$release"
-  --release-set-sha256 "$release_set_sha256"
   --source-commit "$source_commit"
   --base-url "$base_url"
   --rtmp-base-url "$rtmp_base_url"
@@ -143,15 +159,21 @@ common_args=(
   --collector-mode "$collector_mode"
   --compose-project "$compose_project"
 )
+if [[ $rehearsal == true ]]; then
+  common_args+=(--source-rehearsal)
+else
+  common_args+=(--release "$release" --release-set-sha256 "$release_set_sha256")
+fi
 [[ -n $media_host_override ]] && common_args+=(--media-host-override "$media_host_override")
 if [[ $mode == dry-run ]]; then
   common_args+=(--dry-run)
 else
   common_args+=(--confirm-dedicated-environment --sentinel-file "$sentinel_file")
   common_args+=(--metrics-bearer-file "$metrics_bearer_file")
-  common_args+=(--release-set-file "$release_set_file")
+  [[ $rehearsal == true ]] || common_args+=(--release-set-file "$release_set_file")
 fi
 [[ -n $data_path ]] && common_args+=(--data-path "$data_path")
+[[ -n $transcoder_metrics_url ]] && common_args+=(--transcoder-metrics-url "$transcoder_metrics_url")
 
 set +e
 if [[ $client == host ]]; then
@@ -210,6 +232,7 @@ else
     --collector-mode remote
   )
   capacity_args+=(--media-host-override "$docker_media_host_override")
+  [[ -n $transcoder_metrics_url ]] && capacity_args+=(--transcoder-metrics-url "$transcoder_metrics_url")
   if [[ $mode == dry-run ]]; then
     capacity_args+=(--dry-run)
   else

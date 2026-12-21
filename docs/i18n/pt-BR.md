@@ -14,6 +14,12 @@ Você precisa de Git, Go 1.26 ou superior, Docker com Compose V2 e espaço em di
 
 Reserve pelo menos 4 CPUs lógicas, 8 GiB de RAM e 20 GiB livres. Use a [versão do Go do projeto](../../.go-version).
 
+## Escolher o servidor e estimar a velocidade de upload
+
+Os requisitos mínimos servem para o primeiro teste. Comece com um canal e verifique a **velocidade de upload** do servidor. No teste local com as configurações padrão, cada espectador em 1080p consumiu em média 6,20 Mbps na fase estável. Para 10 espectadores, teste uma conexão que mantenha pelo menos 100 Mbps de upload. Reserve uma folga de 30% na largura de banda, na CPU e na memória nos horários de pico. Separe espaço extra para gravações e backups.
+
+O teste foi curto e usou 15 quadros por segundo. Antes de abrir o serviço ao público, teste sua conexão com a taxa de quadros desejada. Consulte as [medições](../capacity.md) e o [guia para um único servidor](../production-single-host.md) em inglês.
+
 ## Iniciar a partir do código-fonte (Linux, macOS ou Git Bash)
 
 ```bash

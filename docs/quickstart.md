@@ -131,9 +131,12 @@ Install Go 1.26+ to use the source-based quickstart (`go run ./cmd/bitriver quic
 - Docker: **24.0.0+**
 - Docker Compose plugin: **2.20.0+**
 
-These are baseline requirements for the default Compose stack. Real deployments
-may need more CPU/RAM/disk when you increase concurrent streams, add heavier
-transcoding profiles, retain more recordings, or enable extra compose profiles.
+These checks tell you whether to start a local evaluation. Before inviting
+viewers, check your sustained **upload** speed. For ten viewers at the
+measured 1080p steady rate, test a connection with at least 100 Mbps of
+usable upload. Keep 30% spare CPU, memory and bandwidth at peak. Allow extra
+disk space for recordings and backups. See the [measured example](capacity.md)
+and [single-host guide](production-single-host.md) before going public.
 
 Run preflight explicitly at any time:
 

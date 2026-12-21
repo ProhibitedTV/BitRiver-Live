@@ -1,5 +1,30 @@
 # TASKS
 
+## Single-host sizing and first-run guides (#1303, #1320)
+
+- [x] 1. Removed old DirectX shader entries. Losslessly compressed and
+  hash-checked 49 static SDK/browser files. Over 8 GiB free after cleanup.
+  Operator configuration hashes and unrelated services were unchanged.
+  The normal 20 GiB free-space check still applies to a fresh deployment.
+- [x] 2. Added opt-in source rehearsals, separate evidence, a disk preflight
+  and playable-media checks. Passed 37 focused tests, Bash syntax, candidate
+  dry-run and evidence scan. The isolated source stack passed the production
+  golden path and evidence scan with the native FFmpeg client.
+- [x] 3. Fixed the process-local job gauge and anonymous directory request
+  exposed by the first two trials. Tested split metrics with a fixture.
+  Passed 39 capacity and 9 golden-path tests. Both source profiles passed
+  all four phases, playback, VOD and scans. Cross-checked 64 samples and
+  4,497 operations with zero workload errors. No production limit inferred.
+- [x] 4. Published the sizing guide, samples and phase totals. Removed
+  unsupported concurrency guidance. Checked 102 local links in six English
+  files, benchmark command syntax and flags, installer wording, contract
+  freshness and the tracked Markdown check.
+- [x] 5. Updated all six guides. Matched code blocks and links across
+  locales. Verified 184 local links in 13 touched guides. The repository
+  link check passed on 103 files. Windows ./scripts/verify.sh passed with
+  Docker, migrations, quickstart and the production golden path. Linux
+  installer coverage runs in CI. Signed Ubuntu capacity proof remains #1303.
+
 ## Watch and chat readability (#1307)
 
 - [x] 1. Both Chromium tests failed on the original translucent navigation.

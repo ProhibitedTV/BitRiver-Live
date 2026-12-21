@@ -1,5 +1,30 @@
 # PLAN
 
+## Single-host sizing and first-run guides (#1303, #1320)
+
+- Reclaim disposable build and test cache space on C: before starting a
+  benchmark. Preserve project files, evidence, installed tools, user data,
+  Docker volumes and running services. Measure free bytes before and after.
+- Benchmark clean main (8450f348) in an isolated disposable environment.
+  Use bounded synthetic 1080p ingest, HLS clients, API and chat traffic.
+  Collect phase timings, errors, resource use and media rates. Stop on
+  low space or unhealthy services. Keep source observations separate from
+  the signed candidate harness and from supported production limits.
+- The first live sample exposed a process-local metric. Collect job counts
+  from the project's transcoder container in co-located runs and verify
+  start, steady and drain counts. Fail if the service is missing or ambiguous.
+- Use the public live directory for synthetic reads. The second run exposed
+  that anonymous GET /api/channels targets an authenticated owner endpoint.
+- Accept a private transcoder metrics URL for external candidate clients.
+  Keep API credentials confined to the API. Test the split registries and
+  missing gauges, then recheck the co-located path on the default ladder.
+- Publish sanitized, reproducible measurements and limits. Replace the
+  unsupported 20-stream estimate, distinguish preflight from production
+  sizing, and cover bandwidth, storage and headroom in all six guides.
+- Test the existing benchmark and release checks, compare translations,
+  validate Markdown links, inspect evidence for secrets, then run the
+  repository verifier. No changes to the deployment contract or CI.
+
 ## Watch and chat readability (#1307)
 
 - Phone-width Chrome playback exposed light text tokens on fixed dark panels.
