@@ -22,6 +22,10 @@
   passed locally. Windows Firefox decoded the generated clip and Windows
   WebKit showed the unsupported state. Physical devices and a full-stack
   run on the next published candidate remain release work.
+  PR run 50699522177 passed the viewer build, dependency audit and 74
+  browser tests. The touch scenario skipped three desktop projects and
+  passed on both emulators. The merge gate flagged the missing PR
+  scorecard. Added it and verified with the strict changed-file check.
 
 ## First-paint navigation and Browse (#1321, #1307)
 
