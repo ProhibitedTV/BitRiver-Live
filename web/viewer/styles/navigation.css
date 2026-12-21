@@ -928,7 +928,7 @@
   }
 
   .navbar-main {
-    grid-template-columns: auto minmax(0, 1fr) minmax(220px, 340px) auto;
+    grid-template-columns: auto minmax(0, 1fr) minmax(200px, 300px) auto;
     gap: var(--space-sm);
   }
 
@@ -950,9 +950,11 @@
   .navbar-context {
     display: none;
   }
+}
 
-  .navbar-center {
-    grid-column: 1 / -1;
+@media (max-width: 800px) {
+  .navbar-main {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 }
 

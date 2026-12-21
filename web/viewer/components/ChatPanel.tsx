@@ -1024,22 +1024,21 @@ export function ChatPanel({
     <section className="chat-panel">
       <header className="chat-panel__header">
         <div className="chat-panel__title">
-          <span className="chat-panel__eyebrow">Live chat</span>
           <h3>Live chat</h3>
           {roomTitle ? <p className="chat-panel__room-name">{roomTitle}</p> : null}
-          <div className="chat-panel__counts">
-            <span className={`pill ${live === false ? "pill--ghost" : "pill--live"}`}>
-              {roomStatusLabel}
-            </span>
-            {viewerCount !== undefined && (
-              <span className="pill pill--ghost">
-                {viewerCount.toLocaleString()} viewers
-              </span>
-            )}
+        </div>
+        <div className="chat-panel__counts">
+          <span className={`pill ${live === false ? "pill--ghost" : "pill--live"}`}>
+            {roomStatusLabel}
+          </span>
+          {viewerCount !== undefined && (
             <span className="pill pill--ghost">
-              {messageEntries.length} messages
+              {viewerCount.toLocaleString()} viewers
             </span>
-          </div>
+          )}
+          <span className="pill pill--ghost">
+            {messageEntries.length} messages
+          </span>
         </div>
         <div className="chat-panel__actions" aria-label="Chat actions">
           <button

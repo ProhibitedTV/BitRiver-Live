@@ -25,6 +25,14 @@ The release-critical suite covers:
 - creator live-setup rendering and server-authored ingest/stream-key state;
 - mobile touch navigation and horizontal-overflow protection.
 
+The desktop Chromium layout suite also checks the watch page at widths
+from 320 to 1280 px. It checks that navigation clears the player, the
+account button stays visible and the desktop chat form fits at 720 px
+height. At phone widths it checks long names and messages, opens chat
+options with a draft in progress, and checks watch links and chat contrast
+in both themes. These tests use fixture APIs. They do not certify playback
+or the on-screen keyboard on a physical phone.
+
 Initial attachment and API retry use the same capability assertion. Recovery
 must make a fresh playback request and clear the API error; supported engines
 must attach a real source, while the already capability-gated builds must show

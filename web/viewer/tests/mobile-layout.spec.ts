@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
 const MOBILE_WIDTHS = [320, 360, 390, 430] as const;
@@ -203,9 +204,10 @@ async function mockViewerApis(page: Page, { signedIn = true }: { signedIn?: bool
       body: JSON.stringify([
         {
           id: "chat-1",
-          message: "ThisIsAReallyLongUnbrokenChatMessageThatShouldNotCreateHorizontalDocumentOverflowOnTinyScreens",
-          sentAt: generatedAt,
-          user: { id: "viewer-2", displayName: "Mobile Chat Tester" },
+          channelId: "mobile-live",
+          userId: "viewer-with-an-unbroken-name-longer-than-the-room",
+          content: "ThisIsAReallyLongUnbrokenChatMessageThatShouldNotCreateHorizontalDocumentOverflowOnTinyScreens",
+          createdAt: generatedAt,
         },
       ]),
     });
@@ -312,6 +314,60 @@ test.describe("mobile viewer layout", () => {
     }
   });
 
+  test("fits the player below navigation and desktop Send above the fold", async ({ page }) => {
+    await mockViewerApis(page);
+    await page.goto("/channels/mobile-live");
+    const send = page.getByRole("button", { name: "Send", exact: true });
+    await expect(send).toBeVisible();
+    const account = page.getByRole("button", { name: "Open account menu" });
+    for (const width of [320, 390, 800, 820, 900, 1024, 1080, 1081, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      const header = await page.locator(".navbar").boundingBox();
+      const player = await page.locator(".channel-player").boundingBox();
+      const gap = player!.y - (header!.y + header!.height);
+      expect(gap, `player clearance at ${width}px`).toBeGreaterThanOrEqual(0);
+      expect(gap, `space above player at ${width}px`).toBeLessThan(48);
+      await expect(account).toBeInViewport({ ratio: 1 });
+      if (width > 800) await expect(page.locator("#navbar-search")).toBeInViewport({ ratio: 1 });
+      if (width >= 900) await expect(send).toBeInViewport({ ratio: 1 });
+      await expectNoHorizontalOverflow(page);
+    }
+  });
+
+  for (const colorScheme of ["light", "dark"] as const) {
+    test(`keeps watch links and chat readable in ${colorScheme} mode`, async ({ page }) => {
+      await mockViewerApis(page);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
+      await page.goto("/channels/mobile-live");
+      await expect.poll(() => page.evaluate(() => document.body.dataset.theme ?? "dark")).toBe(colorScheme);
+      await expect(page.getByRole("navigation", { name: "Watch page sections" })).toBeVisible();
+      const heading = page.getByRole("heading", { name: "Live chat" });
+      await expect(heading).toBeVisible();
+      const composer = page.getByRole("textbox", { name: "Chat message" });
+      await composer.fill("Hello from a phone");
+      // Axe cannot determine text contrast over a gradient. Require opaque
+      // surfaces beneath the controls it checks, including the sticky header.
+      const surfaces = page.locator(".channel-watch-nav, .chat-panel, .chat-panel__header, .chat-panel__form");
+      await expect(surfaces).toHaveCount(4);
+      for (const surface of await surfaces.all()) {
+        await expect(surface).toHaveCSS("background-image", "none");
+        await expect(surface).toHaveCSS("background-color", /^rgb\(/);
+      }
+      const results = await new AxeBuilder({ page })
+        .include(".channel-watch-nav")
+        .include(".chat-panel")
+        .withRules(["color-contrast"])
+        .analyze();
+      expect(results.violations.flatMap(({ nodes }) => nodes.map(({ target }) => target))).toEqual([]);
+      await expect(page.getByText("Live chat", { exact: true })).toHaveCount(1);
+      await page.getByRole("button", { name: "Open chat options" }).click();
+      await expect(page.locator("#chat-options-menu")).toBeInViewport();
+      await expect(composer).toHaveValue("Hello from a phone");
+      await expectNoHorizontalOverflow(page);
+    });
+  }
+
   test("keeps channel watch, chat, and tabs usable inside small viewports", async ({ page }) => {
     await mockViewerApis(page);
 
@@ -321,6 +377,12 @@ test.describe("mobile viewer layout", () => {
 
       await expect(page.getByRole("navigation", { name: "Watch page sections" })).toBeVisible();
       await expect(page.getByRole("heading", { name: "Live chat" })).toBeVisible();
+      await expect(page.getByRole("log")).toContainText("ThisIsAReallyLongUnbrokenChatMessage");
+      const chatters = page.getByRole("list", { name: "Recent chatters" }).getByRole("listitem");
+      await expect(chatters).toHaveCount(2);
+      for (const chip of await chatters.all()) {
+        expect(await chip.evaluate((item) => item.scrollWidth - item.clientWidth)).toBeLessThanOrEqual(1);
+      }
       await expect(page.getByRole("tab", { name: "About" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Show following" })).toHaveCount(0);
       await expectNoHorizontalOverflow(page);
