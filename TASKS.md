@@ -16,7 +16,12 @@
   text appears. The original chip overflowed by 34 px. All 30 browser
   checks now pass, including long names at 320, 360, 390 and 430 px.
   Rechecked native Play, rendered frames and chat in Edge and Chrome.
-- [ ] 5. Record the compatibility coverage and run the repository gate.
+- [x] 5. Updated viewer compatibility docs. Ubuntu run 50698877396 passed
+  the verification gate including Go tests, Compose render and smoke.
+  Lint, 267 Jest tests, production build and 30 targeted Chromium checks
+  passed locally. Windows Firefox decoded the generated clip and Windows
+  WebKit showed the unsupported state. Physical devices and a full-stack
+  run on the next published candidate remain release work.
 
 ## First-paint navigation and Browse (#1321, #1307)
 
