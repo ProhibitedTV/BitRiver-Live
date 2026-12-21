@@ -20,9 +20,9 @@
     "test:integration": "npm run lint && npm run test && npm run test:playwright"
   },
   "dependencies": {
-    "hls.js": "1.7.4",
+    "hls.js": "1.7.5",
     "next": "16.5.3",
-    "ovenplayer": "0.10.55",
+    "ovenplayer": "0.11.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
