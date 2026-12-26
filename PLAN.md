@@ -1,5 +1,47 @@
 # PLAN
 
+## Single-host integration
+
+1. Finish the Compose isolation work on the current main base. Keep public
+   viewer settings and the Redis credential contract stable. Exercise boot,
+   authenticated readiness and the rendered environment using disposable data.
+2. Qualify pending viewer dependencies and the pinned release action separately.
+   Preserve optional platform packages. Check Node, types, build, test and
+   workflow compatibility before including updates.
+3. Make the first operator session actionable from the console and quickstart.
+   Tie recovery steps to actual readiness checks. Test both healthy and degraded
+   states without exposing private diagnostic details.
+4. Run the repository gate and local broadcast walkthrough on the combination.
+   Submit only reviewed product files. Use the protected squash path on green
+   checks. Keep unrelated checkout data and local evidence outside the PR.
+
+Risks include Redis quoting and privilege changes, client/server routing drift,
+CI status, and gaps between local and clean-host acceptance. No production
+rollout, release promotion or operator data migration is planned.
+
+## Local security remediation
+
+- Base work on main at 8ab59936. Keep private evidence out of version control,
+  preserve operator files, and use only disposable data for verification.
+- Require secret keys for publisher callbacks. Constrain upload inputs before
+  persistence and at media processing, preserving server-managed sources and
+  live ingest. Keep secrets out of diagnostics.
+- Check the assembled request chain and first-party cookie clients together.
+  Bind MFA limits to trusted identities, protect recovery and sessions, and
+  require verified identity and browser continuity for OAuth. Default to the
+  socket peer outside a configured trusted proxy chain.
+- Coordinate changes spanning components and deployment with the maintainer.
+  Scope viewer configuration and Redis startup without changing OME or CI.
+- Risks include existing API callers, upload URL compatibility, proxy routing,
+  identity provider support, and rolling session changes. Test both success
+  and refusal through Go handlers, storage and worker tests, viewer checks,
+  rendered configuration, and the repository gate. Separate local evidence
+  from Docker startup, production acceptance and release.
+- The local npm audit identified an affected parse5 version under the Jest
+  DOM environment. Qualify a targeted override against Node 24, a clean
+  install, DOM tests, lint and audit. Check lockfile portability and keep
+  the viewer runtime dependency set unchanged.
+
 ## Single-host sizing and first-run guides (#1303, #1320)
 
 - Reclaim disposable build and test cache space on C: before starting a

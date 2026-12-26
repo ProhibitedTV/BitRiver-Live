@@ -106,6 +106,26 @@ func (h *Handler) MFAEnroll(w http.ResponseWriter, r *http.Request) {
 	WriteJSON(w, http.StatusOK, enrollment)
 }
 
+// Apply the account budget only after resolving the actual challenge or
+// session. Neither a user-supplied token nor an IP address identifies this bucket.
+func (h *Handler) allowMFAAttempt(w http.ResponseWriter, r *http.Request, userID string) bool {
+	if h.AllowMFA == nil {
+		return true
+	}
+	ok, retry, err := h.AllowMFA(r.Context(), "mfa-user:"+userID)
+	if err != nil {
+		WriteError(w, http.StatusServiceUnavailable, fmt.Errorf("MFA throttling unavailable"))
+		return false
+	}
+	if !ok {
+		if retry > 0 {
+			w.Header().Set("Retry-After", fmt.Sprint((retry+time.Second-1)/time.Second))
+		}
+		WriteError(w, http.StatusTooManyRequests, fmt.Errorf("too many MFA attempts"))
+	}
+	return ok
+}
+
 // MFAVerify performs mfaverify and returns an error when dependent systems reject the operation.
 func (h *Handler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -127,6 +147,9 @@ func (h *Handler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !h.allowMFAAttempt(w, r, userID) {
+		return
+	}
 	settings, exists, err := h.authUsersService().GetMFASettings(userID)
 	if err != nil {
 		WriteError(w, http.StatusInternalServerError, err)
@@ -137,6 +160,7 @@ func (h *Handler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	previous := settings
 	now := time.Now().UTC()
 	verified, err := auth.VerifyTOTP(settings.Secret, req.Code, now)
 	if err != nil {
@@ -147,7 +171,7 @@ func (h *Handler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 		consumed := false
 		for i, hash := range settings.RecoveryCodes {
 			if auth.MatchRecoveryCode(hash, req.Code) {
-				settings.RecoveryCodes = append(settings.RecoveryCodes[:i], settings.RecoveryCodes[i+1:]...)
+				settings.RecoveryCodes = append(settings.RecoveryCodes[:i:i], settings.RecoveryCodes[i+1:]...)
 				consumed = true
 				break
 			}
@@ -164,9 +188,17 @@ func (h *Handler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 	}
 	settings.LastUsedAt = &now
 
-	updated, err := h.authUsersService().UpsertMFASettings(settings)
-	if err != nil {
-		WriteError(w, http.StatusInternalServerError, err)
+	if !previous.Enabled {
+		keep := ExtractToken(r)
+		if tokenUsed {
+			keep = ""
+		}
+		if err := h.sessionManager().RevokeOthers(userID, keep); err != nil {
+			WriteError(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+	if !h.commitMFA(w, previous, &settings) {
 		return
 	}
 
@@ -191,7 +223,7 @@ func (h *Handler) MFAVerify(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	WriteJSON(w, http.StatusOK, buildMFAStatus(updated, true))
+	WriteJSON(w, http.StatusOK, buildMFAStatus(settings, true))
 }
 
 // MFADisable performs mfadisable and returns an error when dependent systems reject the operation.
@@ -206,6 +238,9 @@ func (h *Handler) MFADisable(w http.ResponseWriter, r *http.Request) {
 	}
 	user, ok := h.requireSessionUser(w, r)
 	if !ok {
+		return
+	}
+	if !h.allowMFAAttempt(w, r, user.ID) {
 		return
 	}
 	settings, exists, err := h.authUsersService().GetMFASettings(user.ID)
@@ -239,11 +274,27 @@ func (h *Handler) MFADisable(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if err := h.authUsersService().DeleteMFASettings(user.ID); err != nil {
+	if err := h.sessionManager().RevokeOthers(user.ID, ExtractToken(r)); err != nil {
 		WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
+	if !h.commitMFA(w, settings, nil) {
+		return
+	}
 	WriteJSON(w, http.StatusOK, mfaStatusResponse{Enabled: false, Pending: false})
+}
+
+func (h *Handler) commitMFA(w http.ResponseWriter, previous domain.MFASettings, next *domain.MFASettings) bool {
+	changed, err := h.authUsersService().CommitMFA(previous, next)
+	if err != nil {
+		WriteError(w, http.StatusInternalServerError, err)
+		return false
+	}
+	if !changed {
+		WriteError(w, http.StatusConflict, fmt.Errorf("MFA settings changed, retry verification"))
+		return false
+	}
+	return true
 }
 
 // resolveMFAUser resolves mfauser from flags and environment values, returning validation errors when incompatible settings are provided.

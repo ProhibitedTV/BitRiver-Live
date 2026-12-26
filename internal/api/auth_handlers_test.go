@@ -181,14 +181,16 @@ func TestOAuthCallbackSessionCookiePolicy(t *testing.T) {
 	handler.OAuth = &oauthStub{completeResult: oauth.Completion{
 		ReturnTo: "/dashboard",
 		Profile: oauth.UserProfile{
-			Provider:    "test",
-			Subject:     "sub-1",
-			Email:       "viewer@example.com",
-			DisplayName: "Viewer",
+			EmailVerified: true,
+			Provider:      "test",
+			Subject:       "sub-1",
+			Email:         "viewer@example.com",
+			DisplayName:   "Viewer",
 		},
 	}}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/oauth/test/callback?state=abc&code=xyz", nil)
+	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: "abc"})
 	rec := httptest.NewRecorder()
 
 	handler.OAuthByProvider(rec, req)

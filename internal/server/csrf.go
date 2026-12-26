@@ -31,26 +31,20 @@ var csrfTokenGenerator = generateCSRFToken
 
 func csrfMiddleware(handler *api.Handler, logger *slog.Logger, resolver *clientIPResolver, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !csrfShouldInspect(r) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		if _, ok := api.UserFromContext(r.Context()); !ok {
-			next.ServeHTTP(w, r)
-			return
-		}
-		if csrfPathExempt(r.URL.Path) {
-			next.ServeHTTP(w, r)
-			return
-		}
-		if !cookieAuthWithoutBearer(r) {
+		_, authenticated := api.UserFromContext(r.Context())
+		inspect := authenticated && csrfShouldInspect(r) && cookieAuthWithoutBearer(r) && !csrfPathExempt(r.URL.Path)
+		// Bootstrap first-party clients at sign-in, including challenge responses,
+		// and let existing sessions obtain their token on a safe read.
+		seed := r.URL.Path == "/api/auth/login" || r.URL.Path == "/api/auth/signup" || r.URL.Path == "/api/auth/mfa/verify" ||
+			(r.Method == http.MethodGet && authenticated && cookieAuthWithoutBearer(r))
+		if !inspect && !seed {
 			next.ServeHTTP(w, r)
 			return
 		}
 
 		csrfCookie, err := r.Cookie(csrfCookieName)
 		if err != nil || strings.TrimSpace(csrfCookie.Value) == "" {
-			csrfCookie, err = setCSRFCookie(w)
+			csrfCookie, err = setCSRFCookie(w, r, handler)
 			if err != nil {
 				if requestLogger := loggingWithRequest(logger, resolver, r); requestLogger != nil {
 					requestLogger.Warn("csrf token creation failed", "path", r.URL.Path, "err", err)
@@ -60,6 +54,12 @@ func csrfMiddleware(handler *api.Handler, logger *slog.Logger, resolver *clientI
 			}
 		}
 
+		w.Header().Set(csrfHeaderName, csrfCookie.Value)
+		w.Header().Set("Cache-Control", "private, no-store")
+		if !inspect {
+			next.ServeHTTP(w, r)
+			return
+		}
 		provided := strings.TrimSpace(r.Header.Get(csrfHeaderName))
 		if subtle.ConstantTimeCompare([]byte(provided), []byte(csrfCookie.Value)) != 1 {
 			if requestLogger := loggingWithRequest(logger, resolver, r); requestLogger != nil {
@@ -98,7 +98,7 @@ func csrfPathExempt(path string) bool {
 }
 
 func cookieAuthWithoutBearer(r *http.Request) bool {
-	authHeader := strings.TrimSpace(r.Header.Get("Authorization"))
+	authHeader := r.Header.Get("Authorization")
 	if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
 		return false
 	}
@@ -109,7 +109,7 @@ func cookieAuthWithoutBearer(r *http.Request) bool {
 	return strings.TrimSpace(cookie.Value) != ""
 }
 
-func setCSRFCookie(w http.ResponseWriter) (*http.Cookie, error) {
+func setCSRFCookie(w http.ResponseWriter, r *http.Request, h *api.Handler) (*http.Cookie, error) {
 	token, err := csrfTokenGenerator()
 	if err != nil {
 		return nil, err
@@ -119,8 +119,8 @@ func setCSRFCookie(w http.ResponseWriter) (*http.Cookie, error) {
 		Value:    token,
 		Path:     "/",
 		HttpOnly: false,
-		Secure:   false,
-		SameSite: http.SameSiteLaxMode,
+		Secure:   h.SecureCookie(r),
+		SameSite: h.SessionCookiePolicy.SameSite,
 	}
 	http.SetCookie(w, cookie)
 	return cookie, nil

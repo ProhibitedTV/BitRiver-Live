@@ -17,6 +17,7 @@ import (
 	"time"
 	"unsafe"
 
+	"bitriver-live/internal/auth"
 	"bitriver-live/internal/chat"
 	"bitriver-live/internal/domain"
 	"bitriver-live/internal/ingest"
@@ -222,6 +223,45 @@ func TestPostgresChatMessageLifecycle(t *testing.T) {
 	}
 }
 
+func TestPostgresMFAOneCommit(t *testing.T) {
+	storage.RunMFAOneCommit(t, openPostgresRepository(t))
+}
+
+func TestPostgresMFASessionRevocation(t *testing.T) {
+	openPostgresRepository(t)
+	store, err := auth.NewPostgresSessionStore(os.Getenv("BITRIVER_TEST_POSTGRES_DSN"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close(context.Background()) })
+	manager := auth.NewSessionManager(time.Hour, auth.WithStore(store), auth.WithIdleTimeout(time.Minute))
+	create := func(userID string) string {
+		token, _, err := manager.Create(userID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return token
+	}
+	current, other, unrelated := create("member"), create("member"), create("unrelated")
+	if err := manager.RevokeOthers("member", current); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.Refresh(other, time.Now().Add(time.Minute)); err != nil || ok {
+		t.Fatal("stale refresh must not recreate a revoked session", err)
+	}
+	for token, want := range map[string]bool{current: true, other: false, unrelated: true} {
+		if _, _, ok, err := manager.Validate(token); err != nil || ok != want {
+			t.Fatal("unexpected session state after revocation", err)
+		}
+	}
+	if err := manager.RevokeOthers("member", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, ok, err := manager.Validate(current); err != nil || ok {
+		t.Fatal("enrollment must revoke all prior sessions", err)
+	}
+}
+
 func TestPostgresOAuthLinking(t *testing.T) {
 	storage.RunRepositoryOAuthLinking(t, postgresRepositoryFactory)
 
@@ -231,10 +271,11 @@ func TestPostgresOAuthLinking(t *testing.T) {
 	subject := "null-password"
 
 	created, err := repo.AuthenticateOAuth(storage.OAuthLoginParams{
-		Provider:    provider,
-		Subject:     subject,
-		Email:       "null-password@example.com",
-		DisplayName: "Null Password",
+		EmailVerified: true,
+		Provider:      provider,
+		Subject:       subject,
+		Email:         "null-password@example.com",
+		DisplayName:   "Null Password",
 	})
 	if err != nil {
 		t.Fatalf("create oauth user without password: %v", err)

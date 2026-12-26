@@ -296,6 +296,11 @@ class ProductClient:
             session_token = self._secure_session_token_for_internal_http(url)
             if session_token is not None:
                 request_headers["Authorization"] = f"Bearer {session_token}"
+        if method in {"POST", "PUT", "PATCH", "DELETE"} and self._origin(url) == self._origin(self.base_url):
+            for cookie in self.cookies:
+                if cookie.name == "bitriver_csrf" and cookie.value:
+                    request_headers["X-CSRF-Token"] = cookie.value
+                    break
         if payload is not None:
             body = json.dumps(payload).encode("utf-8")
             request_headers["Content-Type"] = "application/json"

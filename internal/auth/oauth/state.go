@@ -10,6 +10,7 @@ import (
 
 // StateData stores metadata associated with an OAuth state value.
 type StateData struct {
+	Verifier string
 	Provider string
 	ReturnTo string
 	Expires  time.Time

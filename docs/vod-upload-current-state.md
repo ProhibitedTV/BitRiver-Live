@@ -31,7 +31,13 @@ These checks are not a complete media-parser, malware or resource-abuse review.
 Both JSON and multipart reject client-supplied `mediaPath`, `mediaToken`,
 `sourceObjectKey` and `sourceObjectURL` with 400, including case/whitespace
 variants. The server creates those references and capabilities for file uploads.
-Other custom metadata and external `sourceUrl` registration remain supported.
+For external registration, supply a direct HTTPS URL on port 443 in
+`playbackUrl` or metadata `sourceUrl` (also accepted as `sourceURL`).
+Local paths, credentials, private IP literals and other schemes are rejected
+before persistence. The worker checks resolved addresses at connection time,
+ignores environment proxies and rejects redirects. A DNS name that resolves
+to a private IP will fail processing even if the API accepted the name.
+Use a direct MP4, M4V, MOV or WebM file. Playlists are unsupported.
 Channel ownership is checked before persistence/enqueueing. Rejected multipart
 requests remove their pending file, including when a later field is invalid.
 
@@ -48,10 +54,16 @@ blindly delete suspicious rows through the API. Follow the
    go to configured object storage when endpoint and bucket settings are present;
    otherwise they move into `UploadMediaDir` (default
    `os.TempDir()/bitriver-uploads`). See `internal/api/upload_source_storage.go`.
-3. The server stores the source key and a generated media token. A configured
-   object public endpoint can supply the source URL; otherwise the tokenized API
-   media URL uses `BITRIVER_LIVE_UPLOAD_MEDIA_BASE_URL` when set, or the request
-   origin with the configured trusted-forwarded-header policy.
+3. The server stores the source key and a generated media token. For objects
+   without a usable public HTTPS endpoint, the API serves the source using
+   that capability. The default address is `http://bitriver-live:8080` on
+   the Compose network. The worker accepts this private destination only
+   for the exact upload's media route and token format. Outside Compose set
+   `BITRIVER_LIVE_UPLOAD_MEDIA_BASE_URL` to a reachable public HTTPS base.
+   Each worker download has a five-minute timeout and a 512 MiB ceiling,
+   even if the API multipart limit is higher. Allow that much temporary disk
+   space per concurrent job. FFmpeg reads a private, seekable file descriptor.
+   Deploy the worker and API together and review pending jobs for old URLs.
 4. `internal/service/uploads/processor.go` enqueues pending uploads, marks them
    `processing`, and calls the ingest controller/transcoder adapter. Defaults
    are two workers, a queue of 64 and a 30-minute attempt timeout.

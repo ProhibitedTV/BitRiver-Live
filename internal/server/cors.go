@@ -75,7 +75,7 @@ func corsMiddleware(policy corsPolicy, logger *slog.Logger, resolver *clientIPRe
 		w.Header().Set("Access-Control-Allow-Origin", origin)
 		w.Header().Set("Access-Control-Allow-Credentials", "true")
 		appendVaryHeader(w.Header(), "Origin")
-		w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition")
+		w.Header().Set("Access-Control-Expose-Headers", "Content-Disposition, X-CSRF-Token")
 
 		if r.Method == http.MethodOptions {
 			requestedMethod := r.Header.Get("Access-Control-Request-Method")
@@ -88,7 +88,7 @@ func corsMiddleware(policy corsPolicy, logger *slog.Logger, resolver *clientIPRe
 			if requestedHeaders != "" {
 				w.Header().Set("Access-Control-Allow-Headers", requestedHeaders)
 			} else {
-				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+				w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-CSRF-Token")
 			}
 			w.WriteHeader(http.StatusNoContent)
 			return

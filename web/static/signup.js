@@ -230,9 +230,12 @@ function renderEnrollment(enrollment) {
 }
 
 async function requestAuth(path, payload) {
+    const headers = new Headers({ "Content-Type": "application/json" });
+    const csrf = document.cookie.split("; ").find((entry) => entry.startsWith("bitriver_csrf="));
+    if (csrf && path.startsWith("/api/")) headers.set("X-CSRF-Token", csrf.slice("bitriver_csrf=".length));
     const response = await fetch(path, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         credentials: "include",
         body: JSON.stringify(payload),
     });

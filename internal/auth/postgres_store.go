@@ -161,3 +161,36 @@ func isNoRows(err error) bool {
 	}
 	return errors.Is(err, pgx.ErrNoRows)
 }
+
+func (s *PostgresSessionStore) DeleteOthers(userID, keep string) error {
+	var except string
+	if keep != "" {
+		hashed, err := hashSessionToken(keep)
+		if err != nil {
+			return err
+		}
+		except = hashed
+	}
+	ctx, cancel := postgresOperationContext(s.timeout)
+	defer cancel()
+	_, err := s.pool.Exec(ctx, "DELETE FROM auth_sessions WHERE user_id = $1 AND hashed_token <> $2", userID, except)
+	if err != nil {
+		return fmt.Errorf("revoke other sessions: %w", err)
+	}
+	return nil
+}
+
+// Refresh only updates an existing row, so a concurrent revocation wins.
+func (s *PostgresSessionStore) Refresh(token string, expires time.Time) (bool, error) {
+	hashed, err := hashSessionToken(token)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := postgresOperationContext(s.timeout)
+	defer cancel()
+	tag, err := s.pool.Exec(ctx, "UPDATE auth_sessions SET expires_at = GREATEST(expires_at, $2) WHERE hashed_token = $1", hashed, expires.UTC())
+	if err != nil {
+		return false, fmt.Errorf("refresh session: %w", err)
+	}
+	return tag.RowsAffected() == 1, nil
+}

@@ -355,6 +355,10 @@ async function apiRequest(path, options = {}) {
     if (!headers.has("Content-Type")) {
         headers.set("Content-Type", "application/json");
     }
+    const csrf = document.cookie.split("; ").find((entry) => entry.startsWith("bitriver_csrf="));
+    if (csrf && /^(POST|PUT|PATCH|DELETE)$/i.test(options.method || "") && path.startsWith("/api/")) {
+        headers.set("X-CSRF-Token", csrf.slice("bitriver_csrf=".length));
+    }
     const response = await fetch(path, {
         ...options,
         headers,

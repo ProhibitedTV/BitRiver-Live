@@ -13,6 +13,8 @@ type SessionStore interface {
 	Save(token, userID string, expiresAt, absoluteExpiresAt time.Time) error
 	Get(token string) (SessionRecord, bool, error)
 	Delete(token string) error
+	DeleteOthers(userID, keep string) error
+	Refresh(token string, expires time.Time) (bool, error)
 	PurgeExpired(now time.Time) error
 }
 
@@ -139,13 +141,22 @@ func (m *SessionManager) Validate(token string) (string, time.Time, bool, error)
 			refreshTo = absoluteExpiresAt
 		}
 		if refreshTo.After(record.ExpiresAt) {
-			if err := m.store.Save(record.Token, record.UserID, refreshTo.UTC(), absoluteExpiresAt.UTC()); err != nil {
+			if refreshed, err := m.store.Refresh(record.Token, refreshTo.UTC()); err != nil || !refreshed {
 				return "", time.Time{}, false, err
 			}
 			expiresAt = refreshTo
 		}
 	}
 	return record.UserID, expiresAt, true, nil
+}
+
+// RevokeOthers expires the user's sessions except for the current one.
+// An empty token revokes every existing session.
+func (m *SessionManager) RevokeOthers(userID, keep string) error {
+	if userID == "" {
+		return ErrInvalidUserID
+	}
+	return m.store.DeleteOthers(userID, keep)
 }
 
 // Revoke deletes the session token from the backing store.

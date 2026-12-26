@@ -1,6 +1,8 @@
 package auth
 
 import (
+	"crypto/sha256"
+	"fmt"
 	"testing"
 	"time"
 )
@@ -26,6 +28,14 @@ func TestRecoveryCodeMatch(t *testing.T) {
 	hash, err := HashRecoveryCode(code)
 	if err != nil {
 		t.Fatalf("HashRecoveryCode error: %v", err)
+	}
+	second, err := HashRecoveryCode(code)
+	if err != nil || hash == second {
+		t.Fatal("missing per-code salt")
+	}
+	legacy := fmt.Sprintf("%x", sha256.Sum256([]byte(NormalizeMFACode(code))))
+	if !MatchRecoveryCode(legacy, code) {
+		t.Fatal("legacy hash failed")
 	}
 	if !MatchRecoveryCode(hash, "abcd3 456ef") {
 		t.Fatal("expected recovery code to match normalized input")

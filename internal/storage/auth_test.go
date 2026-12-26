@@ -36,10 +36,11 @@ func TestAuthenticateOAuthCreatesUser(t *testing.T) {
 	store := newTestStore(t)
 
 	user, err := store.AuthenticateOAuth(OAuthLoginParams{
-		Provider:    "example",
-		Subject:     "subject-1",
-		Email:       "viewer@example.com",
-		DisplayName: "Viewer",
+		EmailVerified: true,
+		Provider:      "example",
+		Subject:       "subject-1",
+		Email:         "viewer@example.com",
+		DisplayName:   "Viewer",
 	})
 	if err != nil {
 		t.Fatalf("AuthenticateOAuth returned error: %v", err)
@@ -79,7 +80,10 @@ func TestAuthenticateOAuthLinksExistingUser(t *testing.T) {
 		t.Fatalf("CreateUser returned error: %v", err)
 	}
 
-	linked, err := store.AuthenticateOAuth(OAuthLoginParams{Provider: "example", Subject: "subject-2", Email: "linked@example.com", DisplayName: "Viewer"})
+	if _, err := store.AuthenticateOAuth(OAuthLoginParams{Provider: "example", Subject: "subject-2", Email: existing.Email}); err == nil {
+		t.Fatal("unverified email linked")
+	}
+	linked, err := store.AuthenticateOAuth(OAuthLoginParams{EmailVerified: true, Provider: "example", Subject: "subject-2", Email: "linked@example.com", DisplayName: "Viewer"})
 	if err != nil {
 		t.Fatalf("AuthenticateOAuth returned error: %v", err)
 	}

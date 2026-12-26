@@ -1,6 +1,7 @@
 package api
 
 import (
+	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -158,6 +159,12 @@ func (h *Handler) OAuthByProvider(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+const oauthStateCookie = "bitriver_oauth_state"
+
+func (h *Handler) setOAuthState(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
+	http.SetCookie(w, &http.Cookie{Name: oauthStateCookie, Value: value, Path: "/api/auth/oauth/", MaxAge: maxAge, HttpOnly: true, Secure: h.SecureCookie(r), SameSite: http.SameSiteLaxMode})
+}
+
 // oauthStart performs oauth start and propagates validation or dependency failures to the caller.
 func (h *Handler) oauthStart(w http.ResponseWriter, r *http.Request, provider string) {
 	if r.Method != http.MethodPost {
@@ -177,6 +184,8 @@ func (h *Handler) oauthStart(w http.ResponseWriter, r *http.Request, provider st
 		WriteError(w, http.StatusInternalServerError, err)
 		return
 	}
+	h.setOAuthState(w, r, begin.State, 600)
+	w.Header().Set("Cache-Control", "no-store")
 	WriteJSON(w, http.StatusOK, map[string]string{"url": begin.URL})
 }
 
@@ -189,6 +198,12 @@ func (h *Handler) oauthCallback(w http.ResponseWriter, r *http.Request, provider
 
 	query := r.URL.Query()
 	state := query.Get("state")
+	cookie, err := r.Cookie(oauthStateCookie)
+	if err != nil || state == "" || subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(state)) != 1 {
+		WriteRequestError(w, ValidationError("invalid OAuth state"))
+		return
+	}
+	h.setOAuthState(w, r, "", -1)
 	if errParam := query.Get("error"); errParam != "" {
 		redirectTarget := "/"
 		if dest, err := h.OAuth.Cancel(state); err == nil {
@@ -198,10 +213,6 @@ func (h *Handler) oauthCallback(w http.ResponseWriter, r *http.Request, provider
 		return
 	}
 
-	if state == "" {
-		WriteRequestError(w, ValidationError("state parameter is required"))
-		return
-	}
 	code := query.Get("code")
 	if strings.TrimSpace(code) == "" {
 		WriteRequestError(w, ValidationError("authorization code is required"))
@@ -223,10 +234,11 @@ func (h *Handler) oauthCallback(w http.ResponseWriter, r *http.Request, provider
 	}
 
 	user, err := h.authUsersService().AuthenticateOAuth(domain.OAuthLoginParams{
-		Provider:    completion.Profile.Provider,
-		Subject:     completion.Profile.Subject,
-		Email:       completion.Profile.Email,
-		DisplayName: completion.Profile.DisplayName,
+		Provider:      completion.Profile.Provider,
+		Subject:       completion.Profile.Subject,
+		Email:         completion.Profile.Email,
+		EmailVerified: completion.Profile.EmailVerified,
+		DisplayName:   completion.Profile.DisplayName,
 	})
 	if err != nil {
 		http.Redirect(w, r, appendQueryParam(returnPath, "oauth", "error"), http.StatusSeeOther)

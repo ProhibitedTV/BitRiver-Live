@@ -58,3 +58,29 @@ func (s *MemorySessionStore) PurgeExpired(now time.Time) error {
 func (s *MemorySessionStore) Ping(context.Context) error {
 	return nil
 }
+
+func (s *MemorySessionStore) DeleteOthers(userID, keep string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token, record := range s.sessions {
+		if record.UserID == userID && token != keep {
+			delete(s.sessions, token)
+		}
+	}
+	return nil
+}
+
+// Refresh cannot recreate a session revoked since Get.
+func (s *MemorySessionStore) Refresh(token string, expires time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, ok := s.sessions[token]
+	if !ok {
+		return false, nil
+	}
+	if expires.After(record.ExpiresAt) {
+		record.ExpiresAt = expires
+		s.sessions[token] = record
+	}
+	return true, nil
+}

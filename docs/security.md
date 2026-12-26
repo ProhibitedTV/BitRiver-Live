@@ -10,6 +10,17 @@ Use this quick checklist before merging security-sensitive changes:
 
 This document summarizes security-sensitive operator workflows for BitRiver Live.
 
+## Publisher credentials and logging
+
+Use the current private stream key as the RTMP stream name. SRS publish,
+forward and unpublish callbacks require it. Public channel IDs remain valid
+for viewer accounting. Rotate keys if an encoder or log exposed one.
+Keep SRS callbacks on the private network. Configure upstream proxies and
+log collectors to omit query strings for hooks and original media requests.
+The Go HTTP logger and request traces record the path. Check the proxy and
+SRS logs separately. Keep transcoder metrics and health on a trusted network.
+Health responses report component status without raw error messages.
+
 ## Channel authorization regression matrix
 
 `TestChannelAuthorizationMatrix` in `internal/api` exercises eight actions for
@@ -62,7 +73,7 @@ listing policy, token revocation, middleware/session or complete DAST proof.
 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off go test ./internal/api -run 'TestUpload(AuthorizationMatrix|MediaCapabilityMatrix)' -count=1 -timeout=120s
 ```
 
-`POST /api/uploads` accepts custom metadata and external `sourceUrl` values,
+`POST /api/uploads` accepts custom metadata and [public HTTPS media sources](vod-upload-current-state.md),
 but clients must not supply `mediaPath`, `mediaToken`, `sourceObjectKey` or
 `sourceObjectURL`. These are server-managed source references/capabilities.
 JSON and multipart requests containing these keys (case-insensitive, with
@@ -209,7 +220,11 @@ For public deployments:
 Hardening alignment with this stack:
 
 - Keep `BITRIVER_LIVE_RATE_TRUST_FORWARDED_HEADERS=false` unless you explicitly pin `BITRIVER_LIVE_RATE_TRUSTED_PROXIES`.
-- Keep `BITRIVER_LIVE_UPLOADS_TRUST_FORWARDED_HEADERS=false` unless your trusted proxy chain is pinned and header sanitation is guaranteed.
+- Strip client-supplied forwarded IPs at the edge. Restrict direct access to
+  the API to the trusted hops. The resolver walks from the nearest proxy
+  toward the client and stops at the first untrusted IP.
+- Upload capabilities use the configured canonical base or internal Compose
+  API address. Forwarded host and protocol headers cannot override it.
 - Ensure proxy trust/rate-limit settings match your real network path before enabling forwarded-header trust.
 
 ## 4) Auth/session/cookie settings guidance
@@ -224,7 +239,29 @@ Baseline production settings (from `deploy/.env.example` + env validation expect
 Cookie/session expectations:
 
 - Use secure transport (HTTPS) so session cookies are always `Secure` end-to-end.
-- Keep cookies `HttpOnly`; do not rely on browser-accessible session tokens.
+- Keep session, OAuth state and MFA challenge cookies `HttpOnly`.
+- Deploy the API, viewer and embedded control centre together. Refresh
+  cached clients. Existing sessions can bootstrap with `GET /api/viewer/me`
+  or `GET /api/auth/session`. Sign-in also supplies a readable
+  `bitriver_csrf` cookie. Send its value as `X-CSRF-Token` for cookie-based
+  POST, PUT, PATCH and DELETE requests, including multipart and logout.
+  Allowed cross-origin clients can read the response header of the same
+  name. Keep credentials enabled and send this token only to the API.
+  A missing or mismatched token returns 403. Bearer authentication, SRS
+  callbacks and signed payment webhooks use their own credentials.
+- Audit entries for authenticated API mutations include `user_id`, including
+  CSRF denials. Verify attribution with a disposable account after rollout.
+- MFA requests share an IP limit. Verification and disable also use a
+  per-account limit after challenge or session resolution. Respect HTTP
+  429 and `Retry-After`. Enabling or disabling MFA revokes other sessions.
+  Recovery codes are single use. Newly enrolled codes have individual salts.
+  Existing hashes remain usable until redeemed or replaced by re-enrollment.
+- Configure OAuth providers for PKCE S256. The callback must return to the
+  initiating browser within ten minutes. Starting another flow replaces the
+  pending cookie. A new binding with an email requires the matching userinfo
+  `email` and boolean `email_verified: true`. Providers without email may
+  create a unique fallback identity. Review existing provider/subject links
+  separately because sign-in continues to honor those bindings.
 - Only enable cross-site cookie mode when your deployment topology requires it, and pair that with explicit CORS origin allowlists.
 
 Origin and CORS alignment:

@@ -1468,6 +1468,10 @@ func TestOAuthStartEndpoint(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected status 200, got %d", rec.Code)
 	}
+	stateCookie := findCookie(t, rec.Result().Cookies(), oauthStateCookie)
+	if !stateCookie.HttpOnly || stateCookie.SameSite != http.SameSiteLaxMode || stateCookie.Value != "state-123" {
+		t.Fatal("missing browser state binding")
+	}
 	if stub.lastBegin.provider != "test" {
 		t.Fatalf("expected provider to be forwarded to stub, got %s", stub.lastBegin.provider)
 	}
@@ -1483,20 +1487,38 @@ func TestOAuthStartEndpoint(t *testing.T) {
 	}
 }
 
+func TestOAuthCallbackRequiresBrowserState(t *testing.T) {
+	h, _ := newTestHandler(t)
+	h.OAuth = &oauthStub{}
+	for _, cookie := range []string{"", "mismatch"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/auth/oauth/test/callback?state=abc&code=xyz", nil)
+		if cookie != "" {
+			req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: cookie})
+		}
+		rec := httptest.NewRecorder()
+		h.OAuthByProvider(rec, req)
+		if rec.Code != http.StatusBadRequest || len(rec.Result().Cookies()) != 0 {
+			t.Fatal("unbound callback accepted")
+		}
+	}
+}
+
 func TestOAuthCallbackCreatesSession(t *testing.T) {
 	handler, store := newTestHandler(t)
 	stub := &oauthStub{completeResult: oauth.Completion{
 		ReturnTo: "/dashboard",
 		Profile: oauth.UserProfile{
-			Provider:    "test",
-			Subject:     "sub-1",
-			Email:       "viewer@example.com",
-			DisplayName: "Viewer",
+			EmailVerified: true,
+			Provider:      "test",
+			Subject:       "sub-1",
+			Email:         "viewer@example.com",
+			DisplayName:   "Viewer",
 		},
 	}}
 	handler.OAuth = stub
 
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/oauth/test/callback?state=abc&code=xyz", nil)
+	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: "abc"})
 	rec := httptest.NewRecorder()
 	handler.OAuthByProvider(rec, req)
 	if rec.Code != http.StatusSeeOther {
@@ -2515,6 +2537,36 @@ func TestSRSHookInfersActionFromCanonicalRoute(t *testing.T) {
 	}
 	if response.Code != 0 || response.Action != "on_publish" || response.ChannelID != channel.ID {
 		t.Fatalf("unexpected publish response: %+v", response)
+	}
+}
+
+func TestSRSHookPublicIDOnlyForViewerAccounting(t *testing.T) {
+	handler, store := newTestHandler(t)
+	handler.SRSHookToken = "secret"
+	user, err := store.CreateUser(storage.CreateUserParams{DisplayName: "Creator", Email: "srs@example.com", Roles: []string{"creator"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	channel, err := store.CreateChannel(user.ID, "Show", "gaming", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		action string
+		want   int
+	}{
+		{"publish", http.StatusNotFound}, {"forward", http.StatusNotFound},
+		{"unpublish", http.StatusNotFound}, {"play", http.StatusOK}, {"stop", http.StatusOK},
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/api/ingest/srs/"+tc.action+"?token=secret&stream="+channel.ID, nil)
+		handler.SRSHook(rec, req)
+		if rec.Code != tc.want {
+			t.Errorf("%s returned %d, want %d", tc.action, rec.Code, tc.want)
+		}
+	}
+	if _, active := store.CurrentStreamSession(channel.ID); active {
+		t.Error("unexpected active session")
 	}
 }
 
@@ -4662,6 +4714,9 @@ func TestSRSHookRejectsUnknownStream(t *testing.T) {
 
 	handler.SRSHook(rec, req)
 
+	if strings.Contains(rec.Body.String(), payload.Stream) {
+		t.Error("rejected key reflected in response")
+	}
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("expected status 404, got %d", rec.Code)
 	}

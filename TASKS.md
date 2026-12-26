@@ -1,5 +1,51 @@
 # TASKS
 
+## Single-host integration
+
+- [x] 1. Compose rendered six viewer settings. Redis ran as UID 999 with a
+  quoted test password, answered authenticated PING and rejected anonymous
+  PING. Go contract tests, doc regeneration, snapshot and the production
+  digest check with eight resolved registry digests passed. The unpinned
+  example alone correctly failed the production check.
+- [ ] 2. Integrate compatible dependency changes and verify the release action
+  pin. Run portable installs, application checks and workflow checks.
+- [ ] 3. Surface the next operator action in the console and quickstart.
+  Cover setup, readiness and recovery with automated tests.
+- [ ] 4. Run full verification and a local broadcast. Check the proposed diff
+  and submit the qualified changes for protected squash integration.
+
+## Local security remediation
+
+- [x] 1. Publish, forward and unpublish require the private key. Public play
+  and stop still work. `go test ./internal/api -run SRSHook -count=1 -timeout=120s` passed.
+- [x] 2. Validated both source fields and restored jobs, restricted downloads
+  and FFmpeg inputs, removed trace URLs and health error text, randomized IDs.
+  Go tests passed for internal/api, internal/ingest, internal/service/uploads
+  and cmd/transcoder. Local FFmpeg decoded a synthetic MP4 via restricted fd.
+- [x] 3. Assembled server, API and web checks passed, including audit, CSRF,
+  proxy and resolved-account MFA throttling. Viewer lint, 269 Jest tests,
+  static JS syntax and nine golden-path Python tests passed.
+- [x] 4. Salted new recovery hashes with legacy verification, made MFA changes
+  conditional on the checked snapshot and revoked other sessions. Bound OAuth
+  to browser state, S256 and verified email. Go package tests passed. Both
+  TestPostgresMFAOneCommit and TestPostgresOAuthLinking passed on disposable
+  Postgres 15 with the production module and real pgx.
+- [x] 5. Completed in the single-host integration above. Applied the same
+  Redis authentication pattern to the Helm template.
+- [x] 6. Pinned parse5 8.1.1 for the Jest DOM environment. Clean Node 24
+  installation, lint, all 269 Jest tests and the optional WASM dependency
+  guard passed. npm audit fell from four high entries to zero findings.
+- [x] 7. Updated security, proxy and VOD guidance. `./scripts/verify.sh --viewer`
+  passed on Windows with Go 1.26.12 and Node 24 after restoring the optional
+  lock entries and rerunning with normal Windows temp storage. It skipped
+  the Linux host installer and production pull digest enforcement.
+  `./scripts/test-production-golden-path.sh --stack quickstart --client docker`
+  passed all eight stages and its evidence scan. An isolated native worker
+  test passed HLS decode, source cleanup and token checks. The final tagged
+  PostgreSQL run also passed TestPostgresMFASessionRevocation, including
+  protection against stale refresh. Temporary stacks removed. No external
+  provider, live deployment, signed release or clean Linux host was tested.
+
 ## Single-host sizing and first-run guides (#1303, #1320)
 
 - [x] 1. Removed old DirectX shader entries. Losslessly compressed and

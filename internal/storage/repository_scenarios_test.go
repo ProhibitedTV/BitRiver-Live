@@ -191,6 +191,59 @@ func RunRepositoryUserLifecycle(t *testing.T, factory RepositoryFactory) {
 	}
 }
 
+func TestMemoryMFAOneCommit(t *testing.T) {
+	RunMFAOneCommit(t, newTestStore(t))
+}
+
+// RunMFAOneCommit verifies concurrent uses of one recovery code, including
+// a stale TOTP update that might otherwise restore the consumed hash.
+func RunMFAOneCommit(t *testing.T, repo Repository) {
+	t.Helper()
+	user, err := repo.CreateUser(CreateUserParams{DisplayName: "Member", Email: "code@example.com", Roles: []string{"viewer"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = repo.UpsertMFASettings(domain.MFASettings{UserID: user.ID, Enabled: true, Secret: "synthetic", RecoveryCodes: []string{"one", "two"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	previous, ok, err := repo.GetMFASettings(user.ID)
+	if err != nil || !ok {
+		t.Fatal("missing settings", err)
+	}
+	next := previous
+	next.RecoveryCodes = []string{"two"}
+	start := make(chan struct{})
+	results := make(chan bool, 2)
+	for range 2 {
+		go func() {
+			<-start
+			changed, err := repo.CommitMFA(previous, &next)
+			if err != nil {
+				t.Errorf("commit: %v", err)
+			}
+			results <- changed
+		}()
+	}
+	close(start)
+	if <-results == <-results {
+		t.Fatal("expected exactly one successful redemption")
+	}
+	if ok, err := repo.CommitMFA(previous, &previous); err != nil || ok {
+		t.Fatal("stale verification restored a spent code", err)
+	}
+	actual, ok, err := repo.GetMFASettings(user.ID)
+	if err != nil || !ok || !reflect.DeepEqual(actual.RecoveryCodes, next.RecoveryCodes) {
+		t.Fatal("wrong remaining codes", err)
+	}
+	if ok, err := repo.CommitMFA(actual, nil); err != nil || !ok {
+		t.Fatal("disable failed", err)
+	}
+	if ok, err := repo.CommitMFA(actual, &actual); err != nil || ok {
+		t.Fatal("stale snapshot re-enabled MFA", err)
+	}
+}
+
 // RunRepositoryOAuthLinking ensures repositories create and link users via
 // OAuth logins, covering new account creation, linking to an existing email,
 // and fallback metadata generation.
@@ -198,10 +251,11 @@ func RunRepositoryOAuthLinking(t *testing.T, factory RepositoryFactory) {
 	repo := runRepository(t, factory)
 
 	created, err := repo.AuthenticateOAuth(OAuthLoginParams{
-		Provider:    "example",
-		Subject:     "subject-1",
-		Email:       "viewer@example.com",
-		DisplayName: "Viewer",
+		EmailVerified: true,
+		Provider:      "example",
+		Subject:       "subject-1",
+		Email:         "viewer@example.com",
+		DisplayName:   "Viewer",
 	})
 	requireAvailable(t, err, "create oauth user")
 	if created.ID == "" {
@@ -226,7 +280,10 @@ func RunRepositoryOAuthLinking(t *testing.T, factory RepositoryFactory) {
 	existing, err := repo.CreateUser(CreateUserParams{DisplayName: "Existing", Email: "linked@example.com", Roles: []string{"creator"}})
 	requireAvailable(t, err, "create existing user")
 
-	linked, err := repo.AuthenticateOAuth(OAuthLoginParams{Provider: "example", Subject: "subject-2", Email: "linked@example.com", DisplayName: "Viewer"})
+	if _, err := repo.AuthenticateOAuth(OAuthLoginParams{Provider: "example", Subject: "subject-2", Email: existing.Email}); err == nil {
+		t.Fatal("unverified email linked")
+	}
+	linked, err := repo.AuthenticateOAuth(OAuthLoginParams{EmailVerified: true, Provider: "example", Subject: "subject-2", Email: "linked@example.com", DisplayName: "Viewer"})
 	requireAvailable(t, err, "link oauth account")
 	if linked.ID != existing.ID {
 		t.Fatalf("expected oauth login to link to existing user, got %q", linked.ID)

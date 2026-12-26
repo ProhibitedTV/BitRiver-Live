@@ -518,7 +518,7 @@ func TestViewerMeRouteReturnsAuthenticatedViewerWhenSessionCookieIsPresent(t *te
 	}
 }
 
-func TestMiddlewareOrderPreservesAuthBeforeCORSAndRequestID(t *testing.T) {
+func TestMiddlewareAllowsCSRFPreflightAndProtectsActualRequest(t *testing.T) {
 	t.Parallel()
 
 	handler, _ := newTestHandler(t)
@@ -529,18 +529,16 @@ func TestMiddlewareOrderPreservesAuthBeforeCORSAndRequestID(t *testing.T) {
 
 	preflightReq := httptest.NewRequest(http.MethodOptions, "/api/users", nil)
 	preflightReq.Header.Set("Origin", "https://viewer.example")
-	preflightReq.Header.Set("Access-Control-Request-Method", http.MethodGet)
+	preflightReq.Header.Set("Access-Control-Request-Method", http.MethodPost)
+	preflightReq.Header.Set("Access-Control-Request-Headers", csrfHeaderName)
 	preflightRec := httptest.NewRecorder()
 	srv.httpServer.Handler.ServeHTTP(preflightRec, preflightReq)
 
-	if preflightRec.Code != http.StatusUnauthorized {
-		t.Fatalf("expected auth middleware to run before CORS preflight handling, got %d", preflightRec.Code)
-	}
-	if preflightRec.Header().Get("Access-Control-Allow-Origin") != "" {
-		t.Fatal("expected CORS headers to be absent when auth middleware rejects before CORS handling")
+	if preflightRec.Code != http.StatusNoContent || preflightRec.Header().Get("Access-Control-Allow-Origin") != "https://viewer.example" || preflightRec.Header().Get("Access-Control-Allow-Headers") != csrfHeaderName {
+		t.Fatal("allowed viewer preflight did not authorize the CSRF header")
 	}
 	if preflightRec.Header().Get("X-Request-Id") != "" {
-		t.Fatal("expected request id middleware not to run when auth middleware short-circuits")
+		t.Fatal("preflight unexpectedly reached request handlers")
 	}
 
 	authReq := httptest.NewRequest(http.MethodGet, "/api/users", nil)
@@ -937,6 +935,83 @@ func TestAuthMiddlewareAllowsExpiredSessionOnPublicDirectoryRoute(t *testing.T) 
 	}
 }
 
+func TestServerCookieMutationsRequireCSRFAndAuditUser(t *testing.T) {
+	h, store := newTestHandler(t)
+	user, err := store.CreateUser(storage.CreateUserParams{DisplayName: "Viewer", Email: "assembled@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := h.Sessions.Create(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	srv, err := New(h, Config{AuditLogger: slog.New(slog.NewJSONHandler(&log, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	send := func(method, path string, cookie *http.Cookie, header string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, nil)
+		req.AddCookie(&http.Cookie{Name: "bitriver_session", Value: token})
+		if cookie != nil {
+			req.AddCookie(cookie)
+		}
+		if header != "" {
+			req.Header.Set(csrfHeaderName, header)
+		}
+		rec := httptest.NewRecorder()
+		srv.httpServer.Handler.ServeHTTP(rec, req)
+		return rec
+	}
+	bootstrap := send("GET", "/api/viewer/me", nil, "")
+	csrf := findCSRFCookie(t, bootstrap.Result().Cookies())
+	if csrf.Value == "" || csrf.Value != bootstrap.Header().Get(csrfHeaderName) {
+		t.Fatal("missing CSRF bootstrap")
+	}
+	for _, tc := range []struct {
+		method, path, header string
+		want                 int
+	}{
+		{"POST", "/api/auth/mfa/disable", "", 403},
+		{"POST", "/api/channels", "", 403},
+		{"DELETE", "/api/auth/session", "wrong", 403},
+		{"DELETE", "/api/auth/session", csrf.Value, 204},
+	} {
+		log.Reset()
+		got := send(tc.method, tc.path, csrf, tc.header)
+		if got.Code != tc.want || !strings.Contains(log.String(), "\"user_id\":\""+user.ID+"\"") || strings.Contains(log.String(), token) {
+			t.Errorf("%s status=%d audit=%s", tc.path, got.Code, log.String())
+		}
+	}
+}
+
+func TestServerMFAAccountBudgetFollowsResolvedUser(t *testing.T) {
+	h, store := newTestHandler(t)
+	user, err := store.CreateUser(storage.CreateUserParams{DisplayName: "Viewer", Email: "challenge@example.com"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, _, err := h.MFAChallenges.Create(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv, err := New(h, Config{RateLimit: RateLimitConfig{LoginLimit: 1, LoginWindow: time.Minute}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int{400, 429} {
+		body, _ := json.Marshal(map[string]string{"token": token, "code": "synthetic"})
+		req := httptest.NewRequest("POST", "/api/auth/mfa/verify", bytes.NewReader(body))
+		req.RemoteAddr = fmt.Sprintf("192.0.2.%d:1234", i+1)
+		req.AddCookie(&http.Cookie{Name: "bitriver_mfa_challenge", Value: fmt.Sprintf("other-%d", i)})
+		rec := httptest.NewRecorder()
+		srv.httpServer.Handler.ServeHTTP(rec, req)
+		if rec.Code != want {
+			t.Errorf("status %d, want %d", rec.Code, want)
+		}
+	}
+}
+
 func TestCSRFMiddlewareAcceptsValidToken(t *testing.T) {
 	handler, store := newTestHandler(t)
 	user, err := store.CreateUser(storage.CreateUserParams{DisplayName: "CSRF", Email: "csrf@example.com"})
@@ -1209,8 +1284,8 @@ func TestClientIPResolverTrustsForwardedWhenEnabled(t *testing.T) {
 	req.RemoteAddr = "192.0.2.10:1111"
 	req.Header.Set("X-Forwarded-For", "203.0.113.5, 10.0.0.1")
 	ip, source := resolver.ClientIPFromRequest(req)
-	if ip != "203.0.113.5" {
-		t.Fatalf("expected first forwarded ip, got %q", ip)
+	if ip != "10.0.0.1" {
+		t.Fatalf("expected nearest forwarded ip, got %q", ip)
 	}
 	if source != ipSourceXForwardedFor {
 		t.Fatalf("expected source %q, got %q", ipSourceXForwardedFor, source)
@@ -1520,6 +1595,7 @@ func TestRateLimitMiddlewareAuthPaths(t *testing.T) {
 		{name: "oauth start", method: http.MethodPost, path: "/api/auth/oauth/provider/start"},
 		{name: "oauth callback", method: http.MethodGet, path: "/api/auth/oauth/provider/callback"},
 		{name: "mfa enroll", method: http.MethodPost, path: "/api/auth/mfa/enroll"},
+		{name: "mfa disable", method: http.MethodPost, path: "/api/auth/mfa/disable"},
 		{name: "mfa verify", method: http.MethodPost, path: "/api/auth/mfa/verify"},
 	}
 
@@ -1576,7 +1652,7 @@ func TestRateLimitMiddlewareAuthPaths(t *testing.T) {
 	}
 }
 
-func TestRateLimitMiddlewareMFAChallengeKeyIsolation(t *testing.T) {
+func TestRateLimitMiddlewareMFAIgnoresUnverifiedCookies(t *testing.T) {
 	t.Parallel()
 
 	rl, err := newRateLimiter(RateLimitConfig{LoginLimit: 1, LoginWindow: time.Minute})
@@ -1594,7 +1670,7 @@ func TestRateLimitMiddlewareMFAChallengeKeyIsolation(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/auth/mfa/verify", nil)
 		req.RemoteAddr = "1.2.3.4:1234"
 		if challenge != "" {
-			req.AddCookie(&http.Cookie{Name: mfaChallengeRateLimitCookie, Value: challenge})
+			req.AddCookie(&http.Cookie{Name: "bitriver_mfa_challenge", Value: challenge})
 		}
 		return req
 	}
@@ -1616,12 +1692,8 @@ func TestRateLimitMiddlewareMFAChallengeKeyIsolation(t *testing.T) {
 
 	third := httptest.NewRecorder()
 	handler.ServeHTTP(third, base("challenge-b"))
-	if third.Code != http.StatusOK {
-		t.Fatalf("expected request for different challenge to use isolated key, got %d", third.Code)
-	}
-
-	if nextCalls != 2 {
-		t.Fatalf("expected two successful requests to reach next handler, got %d", nextCalls)
+	if third.Code != http.StatusTooManyRequests || nextCalls != 1 {
+		t.Fatal("rotating the cookie reset the IP budget")
 	}
 }
 
