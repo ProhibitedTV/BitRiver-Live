@@ -11,6 +11,7 @@ class UnauthorizedError extends Error {
 const state = {
     users: [],
     channels: [],
+    channelsLoaded: false,
     sessions: {},
     chat: {},
     profiles: [],
@@ -235,7 +236,6 @@ const modalTitle = document.getElementById("modal-title");
 const modalBody = document.getElementById("modal-body");
 const overviewCards = document.getElementById("overview-cards");
 const statusBoard = document.getElementById("status-board");
-const overviewIncidents = document.getElementById("overview-incidents");
 const overviewStreams = document.getElementById("overview-streams");
 const streamsList = document.getElementById("streams-list");
 const systemHealthBoard = document.getElementById("system-health-board");
@@ -319,6 +319,9 @@ function initializeTheme() {
 }
 
 function switchView(id) {
+    for (const details of document.querySelectorAll(".stream-key details[open]")) {
+        details.open = false;
+    }
     for (const panel of document.querySelectorAll(".panel")) {
         panel.classList.toggle("active", panel.id === id);
     }
@@ -666,6 +669,10 @@ function formatStatusName(value) {
     if (!value) {
         return "Unknown";
     }
+    const labels = { srs: "SRS", ovenmediaengine: "OvenMediaEngine", datastore: "Database", chat_queue: "Chat queue", rate_limiter: "Rate limiter" };
+    if (Object.hasOwn(labels, value)) {
+        return labels[value];
+    }
     return value
         .split(/[_\s]+/)
         .filter(Boolean)
@@ -741,6 +748,12 @@ function donationLinesFromProfile(profile) {
         .join("\n");
 }
 
+export function snapshotField(name, value) {
+    // Private delivery URLs may embed the same key as the channel itself.
+    if (["streamKey", "originUrl", "ingestEndpoints", "detail", "error"].includes(name)) return undefined;
+    return value;
+}
+
 function exportSnapshot() {
     const snapshot = {
         generatedAt: new Date().toISOString(),
@@ -751,7 +764,7 @@ function exportSnapshot() {
         profiles: state.profiles,
         status: state.statusReport,
     };
-    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: "application/json" });
+    const blob = new Blob([JSON.stringify(snapshot, snapshotField, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
@@ -786,17 +799,16 @@ async function loadStatus() {
         if (!response.ok) {
             throw new Error(payload?.error || response.statusText);
         }
+        if (!Array.isArray(payload?.checks)) {
+            throw new Error("Invalid status response");
+        }
         state.statusReport = payload;
-    } catch (error) {
+    } catch {
         state.statusReport = {
-            status: "down",
-            checkedAt: new Date().toISOString(),
+            status: "unknown",
             checks: [],
-            recentFailures: [],
-            logHints: [],
-            error: error.message,
+            error: "Check your connection and sign-in, then refresh status.",
         };
-        showToast(`Status check failed: ${error.message}`, "error");
     }
     renderDashboard();
     renderSystemHealth();
@@ -952,6 +964,7 @@ async function handleDeleteUser(userId) {
 async function loadChannels(options = {}) {
     const { hydrate = false } = options;
     state.channels = await apiRequest("/api/channels");
+    state.channelsLoaded = true;
     pruneChannelState();
     if (hydrate && state.channels.length) {
         await Promise.allSettled(
@@ -986,6 +999,28 @@ async function loadAllUploads() {
     }
     await Promise.allSettled(state.channels.map((channel) => loadUploadsForChannel(channel.id)));
     renderUploads();
+}
+
+export function streamKeyControls(key) {
+    if (!key) return createElement("p", { className: "card__meta", textContent: "Stream key unavailable" });
+    const row = createElement("div", { className: "stream-key" });
+    const copy = createElement("button", { className: "secondary", textContent: "Copy stream key", attributes: { type: "button" } });
+    copy.addEventListener("click", async () => {
+        try {
+            await navigator.clipboard.writeText(key);
+            showToast("Stream key copied");
+        } catch {
+            showToast("Clipboard unavailable. Reveal the key and copy it privately.", "error");
+        }
+    });
+    const details = createElement("details");
+    const value = createElement("code");
+    details.append(createElement("summary", { textContent: "Show stream key" }), value);
+    details.addEventListener("toggle", () => {
+        value.textContent = details.open ? key : "";
+    });
+    row.append(copy, details);
+    return row;
 }
 
 function renderChannels() {
@@ -1045,44 +1080,7 @@ function renderChannels() {
         channelMeta.appendChild(stateIndicator);
         card.appendChild(channelMeta);
 
-        if (channel.streamKey) {
-            const details = document.createElement("details");
-            const summary = createElement("summary", { textContent: "Stream key & ingest tips" });
-            details.appendChild(summary);
-            const streamKey = createElement("div", { className: "stream-key" });
-            const copyButton = createElement("button", {
-                className: "secondary",
-                textContent: "Copy",
-            });
-            copyButton.addEventListener("click", async () => {
-                try {
-                    await navigator.clipboard.writeText(channel.streamKey);
-                    showToast("Stream key copied");
-                } catch (error) {
-                    showToast("Clipboard not available", "error");
-                }
-            });
-            streamKey.append(
-                createElement("code", { textContent: channel.streamKey }),
-                copyButton,
-            );
-            details.appendChild(streamKey);
-            const ingest = createElement("p", { className: "card__meta" });
-            ingest.append(
-                "Use ",
-                createElement("code", { textContent: "rtmp://YOUR_INGEST_SERVER/live" }),
-                " with the key above.",
-            );
-            details.appendChild(ingest);
-            card.appendChild(details);
-        } else {
-            card.appendChild(
-                createElement("p", {
-                    className: "card__meta",
-                    textContent: "Stream key unavailable for this channel.",
-                }),
-            );
-        }
+        card.appendChild(streamKeyControls(channel.streamKey));
 
         const actions = createElement("div", { className: "card__actions" });
         actions.append(
@@ -2010,13 +2008,16 @@ async function openProfileEditor(userId) {
 
 function mapStatusOwner(name = "") {
     const normalized = name.toLowerCase();
+    if (normalized === "datastore") return "Postgres";
+    if (normalized === "chat_queue" || normalized === "rate_limiter") return "Redis";
+    if (normalized === "sessions") return "API";
     if (normalized.includes("api") || normalized.includes("postgres") || normalized.includes("redis") || normalized.includes("queue") || normalized.includes("chat")) {
         return "API";
     }
     if (normalized.includes("srs") || normalized.includes("rtmp") || normalized.includes("ingest")) {
         return "SRS";
     }
-    if (normalized.includes("ome") || normalized.includes("origin")) {
+    if (normalized === "ovenmediaengine" || normalized.includes("ome") || normalized.includes("origin")) {
         return "OME";
     }
     if (normalized.includes("transcod")) {
@@ -2025,53 +2026,8 @@ function mapStatusOwner(name = "") {
     return "unknown";
 }
 
-function mapStatusImpact(status = "") {
-    const normalized = normalizeHealthStatus(status);
-    if (normalized === "down") {
-        return "Hard failure; intervention required.";
-    }
-    if (normalized === "degraded") {
-        return "Partial impact; continue with caution.";
-    }
-    if (normalized === "unknown") {
-        return "Health signal unavailable; verify service manually.";
-    }
-    return "Normal operation.";
-}
-
-function inferHealthExplanation(check) {
-    if (check.detail) {
-        return check.detail;
-    }
-    const owner = mapStatusOwner(check.name);
-    const status = normalizeHealthStatus(check.status);
-    if (status === "degraded") {
-        return owner === "unknown" ? "Service is responding with degraded health." : `${owner} is reporting degraded health.`;
-    }
-    if (status === "down") {
-        return owner === "unknown" ? "Service is not reporting healthy status." : `${owner} is down or unreachable.`;
-    }
-    return "No active fault reported.";
-}
-
-function inferNextStep(check) {
-    if (check.remediation) {
-        return check.remediation;
-    }
-    const owner = mapStatusOwner(check.name);
-    if (owner === "SRS") {
-        return "Check SRS logs and restart SRS if ingest is not recovering.";
-    }
-    if (owner === "OME") {
-        return "Check OME logs/config and restart OME if playback stays degraded.";
-    }
-    if (owner === "Transcoder") {
-        return "Check transcoder logs/process and restart transcoder if needed.";
-    }
-    if (owner === "API") {
-        return "Check API logs and backing services, then restart API if required.";
-    }
-    return "Inspect service logs and restart the affected service if recovery stalls.";
+function recoveryStep(check) {
+    return check.remediation || "Check the service logs below, then refresh status.";
 }
 
 function buildPipelineSummary(report) {
@@ -2094,24 +2050,24 @@ function buildPipelineSummary(report) {
     };
     const ingestStatus = pickStatus((name) => /ingest|rtmp|srs/i.test(name));
     const transcoderStatus = pickStatus((name) => /transcod/i.test(name));
-    const playbackStatus = pickStatus((name) => /playback|hls|viewer|origin|ome/i.test(name));
+    const playbackStatus = pickStatus((name) => /playback|hls|viewer|origin|ome|ovenmediaengine/i.test(name));
     return [
         {
             title: "Ingest",
             status: ingestStatus,
-            meaning: ingestStatus === "healthy" ? "Ingest healthy; new streams can connect." : "Ingest risk detected; check SRS before going live.",
+            meaning: ingestStatus === "healthy" ? "SRS is responding." : "Check the SRS service in System Health.",
             owner: "SRS",
         },
         {
             title: "Transcoder",
             status: transcoderStatus,
-            meaning: transcoderStatus === "healthy" ? "Transcoder healthy; renditions can be produced." : "Transcoder risk detected; renditions may be limited.",
+            meaning: transcoderStatus === "healthy" ? "The transcoder is responding." : "Check the transcoder in System Health.",
             owner: "Transcoder",
         },
         {
             title: "Playback readiness",
             status: playbackStatus,
-            meaning: playbackStatus === "healthy" ? "Playback healthy for viewers." : "Playback risk detected; verify OME and viewer playback.",
+            meaning: playbackStatus === "healthy" ? "OME is responding. Confirm playback in the viewer." : "Check OME and test viewer playback.",
             owner: "OME",
         },
     ];
@@ -2128,36 +2084,10 @@ function renderStatusCheck(check) {
     );
     item.appendChild(header);
 
-    item.appendChild(
-        createElement("div", {
-            className: "card__meta",
-            textContent: `${check.category === "ingest" ? "Ingest" : "Core dependency"} · Component: ${owner}`,
-        }),
-    );
-
-    item.appendChild(
-        createElement("p", {
-            className: "status-meta",
-            textContent: `Status: ${createStatusBadge(check.status).textContent}`,
-        }),
-    );
-
-    if (normalized === "degraded" || normalized === "down") {
-        item.appendChild(createElement("p", { className: "status-detail", textContent: `Explanation: ${inferHealthExplanation(check)}` }));
+    item.appendChild(createElement("p", { className: "card__meta", textContent: owner === "unknown" ? "Service check" : owner }));
+    if (normalized !== "healthy") {
+        item.appendChild(createElement("p", { className: "status-remediation", textContent: recoveryStep(check) }));
     }
-
-    item.appendChild(
-        createElement("p", {
-            className: "status-remediation",
-            textContent: `Recommended next step: ${inferNextStep(check)}`,
-        }),
-    );
-    item.appendChild(
-        createElement("p", {
-            className: "status-meta",
-            textContent: `Impact: ${mapStatusImpact(check.status)}`,
-        }),
-    );
 
     item.appendChild(
         createElement("p", {
@@ -2171,12 +2101,16 @@ function renderStatusCheck(check) {
 
 function renderLogHints(logHints) {
     const container = createElement("div", { className: "log-hints" });
-    container.appendChild(createElement("h4", { textContent: "Logs" }));
+    container.appendChild(createElement("h4", { textContent: "Recent service logs" }));
     if (!logHints?.length) {
         container.appendChild(createElement("p", { className: "card__meta", textContent: "No log references available." }));
         return container;
     }
 
+    container.appendChild(createElement("p", {
+        className: "card__meta",
+        textContent: "Run these commands from the installation directory. Remove private information before sharing logs.",
+    }));
     const list = createElement("div", { className: "log-hints__list" });
     for (const hint of logHints) {
         const row = createElement("div", { className: "log-hints__item" });
@@ -2198,106 +2132,91 @@ function renderLogHints(logHints) {
     return container;
 }
 
-function renderStatusBoard() {
-    if (!statusBoard) {
-        return;
+export function broadcastStep(report, channels, userId) {
+    if (!report?.checks?.length || report.error) {
+        return {
+            title: "Waiting for service checks",
+            detail: report?.error || "Refresh status to check the broadcast services.",
+        };
     }
-    clearElement(statusBoard);
-    const report = state.statusReport;
-    const card = createElement("article", { className: "card status-card" });
-    const header = createElement("div", { className: "card__header status-card__header" });
-    const title = createElement("div");
-    title.appendChild(createElement("p", { className: "eyebrow", textContent: "Health" }));
-    title.appendChild(createElement("h3", { textContent: "System status" }));
-    const subtitle = report?.checkedAt
-        ? `Last update: ${formatDate(report.checkedAt)} (${formatRelativeTime(report.checkedAt)})`
-        : "Last update: unknown";
-    title.appendChild(createElement("p", { className: "card__meta", textContent: subtitle }));
-    header.appendChild(title);
-
-    header.appendChild(createStatusBadge(report?.status || "degraded"));
-
-    const actions = createElement("div", { className: "status-card__actions" });
-    const refresh = createElement("button", { className: "secondary", textContent: "Refresh status" });
-    refresh.addEventListener("click", () => loadStatus());
-    actions.appendChild(refresh);
-    header.appendChild(actions);
-    card.appendChild(header);
-
-    if (report?.error) {
-        card.appendChild(createElement("p", { className: "status-error", textContent: report.error }));
+    const problem = report.checks.find((check) => normalizeHealthStatus(check.status) === "down")
+        || report.checks.find((check) => normalizeHealthStatus(check.status) !== "healthy");
+    if (problem || normalizeHealthStatus(report.status) !== "healthy") {
+        return {
+            title: problem ? `Check ${formatStatusName(problem.name)}` : "Review service health",
+            detail: problem ? recoveryStep(problem) : "Refresh status and check the service logs.",
+        };
     }
-
-    const grid = createElement("div", { className: "status-grid" });
-    if (!report || !report.checks?.length) {
-        grid.appendChild(
-            createElement("p", { className: "card__meta", textContent: "No checks have run yet." }),
-        );
-    } else {
-        for (const check of report.checks) {
-            grid.appendChild(renderStatusCheck(check));
-        }
+    if (!channels) {
+        return { title: "Waiting for channels", detail: "Use Refresh data if the channel list does not load." };
     }
-    card.appendChild(grid);
-
-    const failures = report?.recentFailures ?? [];
-    const failuresSection = createElement("section", { className: "status-failures" });
-    failuresSection.appendChild(createElement("h4", { textContent: "Recent failures" }));
-    if (!failures.length) {
-        failuresSection.appendChild(
-            createElement("p", { className: "card__meta", textContent: "All components are ready." }),
-        );
-    } else {
-        const list = document.createElement("ul");
-        list.className = "status-failure-list";
-        for (const failure of failures) {
-            const item = document.createElement("li");
-            item.append(
-                createStatusBadge(failure.status),
-                createElement("span", {
-                    textContent: `${formatStatusName(failure.name)}: ${failure.detail || failure.remediation}`,
-                }),
-            );
-            list.appendChild(item);
-        }
-        failuresSection.appendChild(list);
+    const live = channels.find((channel) => channel.liveState === "live");
+    if (live) {
+        return {
+            title: `Check the broadcast on ${live.title}`,
+            detail: "Confirm video, sound and chat in the public viewer. After stopping OBS, check that the channel goes offline.",
+            label: "Open live channel",
+            href: `/viewer/channels/${encodeURIComponent(live.id)}`,
+        };
     }
-    card.appendChild(failuresSection);
-
-    card.appendChild(renderLogHints(report?.logHints));
-
-    statusBoard.appendChild(card);
+    if (channels.some((channel) => channel.liveState === "starting")) {
+        return { title: "Waiting for the live signal", detail: "Leave OBS running and refresh data to check the channel state." };
+    }
+    const own = channels.find((channel) => userId && channel.ownerId === userId);
+    if (own) {
+        return {
+            title: `Connect OBS to ${own.title}`,
+            detail: "Copy the server URL and stream key into separate OBS fields. Start streaming, then refresh data here.",
+            label: "Open OBS settings",
+            href: `/viewer/creator/live/${encodeURIComponent(own.id)}`,
+        };
+    }
+    return {
+        title: channels.length ? "Set up your own broadcast" : "Create your first channel",
+        detail: "Use creator setup for your own stream. To manage channels for other creators, open Administration.",
+        label: "Open creator setup",
+        href: "/viewer/creator/getting-started",
+    };
 }
 
-function renderOverviewIncidents() {
-    if (!overviewIncidents) {
-        return;
-    }
-    clearElement(overviewIncidents);
-    const report = state.statusReport;
-    const card = createElement("article", { className: "card" });
-    card.appendChild(createElement("h3", { textContent: "Active failures" }));
+function refreshStatusButton() {
+    const refresh = createElement("button", { className: "secondary", textContent: "Refresh status" });
+    refresh.addEventListener("click", loadStatus);
+    return refresh;
+}
 
-    const failures = report?.recentFailures ?? [];
-    if (!failures.length) {
-        card.appendChild(createElement("p", { className: "card__meta", textContent: "No active failures detected." }));
-    } else {
-        const list = createElement("div", { className: "card-column" });
-        for (const failure of failures) {
-            const row = createElement("article", { className: "status-item" });
-            row.append(
-                createElement("h4", { textContent: formatStatusName(failure.name) }),
-                createElement("p", { className: "status-detail", textContent: `What is broken: ${failure.detail || "Check component logs."}` }),
-                createElement("p", { className: "status-meta", textContent: `Owning component: ${mapStatusOwner(failure.name)}` }),
-                createElement("p", { className: "status-remediation", textContent: `Operator action: ${inferNextStep(failure)}` }),
-                createElement("p", { className: "status-meta", textContent: `Last update: ${failure.checkedAt ? formatDate(failure.checkedAt) : "unknown"}` }),
-                createElement("p", { className: "status-meta", textContent: "Verify recovery: Refresh status and confirm component returns to Healthy." }),
-            );
-            list.appendChild(row);
-        }
-        card.appendChild(list);
+function renderStatusBoard() {
+    if (!statusBoard) return;
+    clearElement(statusBoard);
+    const report = state.statusReport;
+    const step = broadcastStep(report, state.channelsLoaded ? state.channels : null, state.currentUser?.id);
+    const card = createElement("article", { className: "card status-card" });
+    const header = createElement("div", { className: "card__header status-card__header" });
+    const health = createElement("button", { className: "secondary", textContent: "System Health" });
+    health.addEventListener("click", () => switchView("system-health"));
+    const actions = createElement("div", { className: "status-card__actions" });
+    actions.append(health, refreshStatusButton());
+    header.append(
+        createStatusBadge(report?.checks?.length ? report.status : "unknown"),
+        createElement("span", { className: "card__meta", textContent: report?.checkedAt ? `Checked ${formatDate(report.checkedAt)}` : "Awaiting status" }),
+        actions,
+    );
+    const next = createElement("div", { className: "broadcast-next", dataset: { testid: "broadcast-next" } });
+    const guidance = createElement("div");
+    guidance.append(
+        createElement("h3", { textContent: step.title }),
+        createElement("p", { textContent: step.detail }),
+    );
+    next.appendChild(guidance);
+    if (step.href) {
+        next.appendChild(createElement("a", {
+            className: "hero__shortcut",
+            textContent: step.label,
+            attributes: { href: step.href, target: "_blank", rel: "noopener noreferrer" },
+        }));
     }
-    overviewIncidents.appendChild(card);
+    card.append(header, next);
+    statusBoard.appendChild(card);
 }
 
 function renderOverviewStreams() {
@@ -2306,7 +2225,6 @@ function renderOverviewStreams() {
     }
     clearElement(overviewStreams);
     if (!state.channels.length) {
-        overviewStreams.appendChild(createElement("div", { className: "empty", textContent: "No channels available." }));
         return;
     }
     for (const channel of state.channels) {
@@ -2385,10 +2303,12 @@ function renderSystemHealth() {
     clearElement(systemHealthBoard);
     const report = state.statusReport;
     const card = createElement("article", { className: "card status-card" });
-    card.appendChild(createElement("h3", { textContent: "Component matrix" }));
+    const header = createElement("div", { className: "card__header status-card__header" });
+    header.append(createElement("h3", { textContent: "Service checks" }), refreshStatusButton());
+    card.appendChild(header);
     const checks = report?.checks ?? [];
     if (!checks.length) {
-        card.appendChild(createElement("p", { className: "card__meta", textContent: "No status checks available." }));
+        card.appendChild(createElement("p", { className: "card__meta", textContent: report?.error || "No status checks available. Refresh status to retry." }));
     } else {
         const list = createElement("div", { className: "status-grid" });
         for (const check of checks) {
@@ -2402,7 +2322,6 @@ function renderSystemHealth() {
 
 function renderDashboard() {
     renderStatusBoard();
-    renderOverviewIncidents();
     renderOverviewStreams();
     const sessions = Object.values(state.sessions).flat();
     const totalDuration = sessions.reduce((sum, session) => sum + computeSessionDuration(session), 0);
@@ -2425,7 +2344,7 @@ function renderDashboard() {
         {
             title: "Channels",
             value: state.channels.length,
-            detail: "Spaces ready to go live",
+            detail: "Configured channels",
         },
         {
             title: "Live channels",
@@ -2438,7 +2357,7 @@ function renderDashboard() {
             detail: "Accumulated session runtime",
         },
         {
-            title: "Peak concurrents",
+            title: "Combined viewer peaks",
             value: totalPeak,
             detail: "Sum across all sessions",
         },
@@ -2500,12 +2419,8 @@ function renderStreamControls() {
 
         const header = createElement("div", { className: "card__header" });
         const title = createElement("h3", { textContent: channel.title });
-        const key = createElement("span", {
-            className: "card__meta",
-            textContent: channel.streamKey || "Stream key unavailable",
-        });
-        header.append(title, key);
-        card.appendChild(header);
+        header.appendChild(title);
+        card.append(header, streamKeyControls(channel.streamKey));
 
         const status = createElement("div", { className: "card__meta" });
         const statusLabel = createElement("strong", {

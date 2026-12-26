@@ -155,31 +155,32 @@ func remediationFor(component string) string {
 	key := strings.ToLower(strings.TrimSpace(component))
 	switch key {
 	case "datastore":
-		return "Verify Postgres is reachable from the API container and that DATABASE_URL matches .env, then restart the server."
+		return "Check Postgres health and the API connection in BITRIVER_LIVE_POSTGRES_DSN. Verify database migrations completed."
 	case "sessions":
-		return "Confirm session secrets are configured and system clocks are in sync across nodes."
+		return "Check the session database connection. BITRIVER_LIVE_SESSION_POSTGRES_DSN defaults to the API database."
 	case "rate_limiter":
-		return "Ensure Redis is running and RATE_LIMIT_REDIS_URL points to it before retrying."
+		return "Check Redis health and the address configured in BITRIVER_LIVE_RATE_REDIS_ADDR."
 	case "chat_queue":
-		return "Check the chat queue Redis broker and restart the chat worker if it is offline."
+		return "Check Redis health and BITRIVER_LIVE_CHAT_QUEUE_REDIS_ADDR. Verify that the chat queue and Redis passwords match."
 	case "srs":
-		return "Confirm SRS is listening on the ingest port and reachable from the API network."
+		return "Check SRS and its controller. Verify the encoder can reach the configured RTMP port."
 	case "ovenmediaengine":
-		return "Verify OvenMediaEngine control and playback endpoints are up, then restart the encoder stack."
+		return "Check OME startup and the rendered configuration. Test playback from a second browser."
 	case "transcoder":
-		return "Restart the transcoder worker and confirm it can reach the media directory."
+		return "Check the transcoder logs, free disk space and write access to the media directory."
 	case "ingest":
-		return "Set up ingest endpoints in .env or disable ingest if you do not need live streaming."
+		return "Verify the ingest endpoints in .env and refresh status before starting OBS."
 	default:
-		return "Inspect service logs from the dashboard and docker compose logs to recover the component."
+		return "Review the service logs below, then refresh status."
 	}
 }
 
 // defaultLogHints returns the default log hints for the current runtime mode.
 func defaultLogHints() []logHint {
+	const logs = "docker compose --env-file .env -f deploy/docker-compose.yml logs --tail=100 "
 	return []logHint{
-		{Label: "API server", Command: "docker compose logs -f server"},
-		{Label: "Ingest pipeline", Command: "docker compose logs -f srs ome transcoder"},
-		{Label: "Database + Redis", Command: "docker compose logs -f postgres redis"},
+		{Label: "API and viewer", Command: logs + "bitriver-live viewer"},
+		{Label: "Ingest and playback", Command: logs + "srs srs-controller ome transcoder"},
+		{Label: "Storage and chat", Command: logs + "postgres postgres-migrations redis"},
 	}
 }

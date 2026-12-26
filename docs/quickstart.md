@@ -104,6 +104,30 @@ changed. Quickstart preserves existing administrators and stops if their
 configured email belongs to a non-admin. Check `BITRIVER_LIVE_ADMIN_EMAIL`
 before retrying. Use a matching CLI and service image for bootstrap.
 
+### Start a broadcast from Overview
+
+1. Choose **Open creator setup** to create your own channel. To create one
+   for another user, choose **Administration → Channels config → Create
+   channel** and select the owner. The owner can sign in and open **Go Live**.
+2. In **Open OBS settings**, copy the server URL and private stream key into
+   separate fields in OBS. Start streaming. Return to **Overview** and choose
+   **Refresh data** to update the channel list and live state.
+3. Choose **Open live channel** to check playback. Use a second browser
+   session to confirm sound and chat. Stop OBS and refresh data again to
+   confirm the offline state.
+
+If a service needs attention, open **System Health**. Start with the named
+service and follow its recovery step. Copy a log command if you need more
+detail and run it from the directory containing the root `.env`. Choose
+**Refresh status** to check recovery. An unknown status means the check
+has not succeeded. Service health alone cannot confirm viewer playback.
+
+Channel and Go Live controls hide stream keys until you choose **Show
+stream key**. **Copy stream key** works without revealing it on screen.
+The JSON snapshot omits stream keys, ingest endpoints, origin URLs and
+error details. Keep it private because it still includes accounts, chat
+and session data.
+
 ## Migration note for older local scripts
 
 BitRiver Live no longer ships `deploy/docker-compose.ome-custom.yml`, and `BITRIVER_OME_CUSTOM_CONFIG` is no longer used. The default quickstart and Compose flow already renders and mounts `deploy/ome/Server.generated.xml` automatically.

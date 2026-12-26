@@ -68,7 +68,9 @@ class FakeElement {
         return [];
     }
 
-    addEventListener() {}
+    addEventListener(name, listener) {
+        this[name + "Listener"] = listener;
+    }
 }
 
 function setupDom() {
@@ -184,4 +186,66 @@ test("deriveStreamStateChangeReason uses neutral fallback instead of TODO text",
     const reason = deriveStreamStateChangeReason("live", "session-1", { id: "session-1", startedAt: new Date().toISOString() });
     assert.equal(reason, "Reason not yet available");
     assert.equal(reason.includes("TODO"), false);
+});
+
+test("broadcast guidance follows the owner, live signal and checks", async () => {
+    globalThis.__BR_SKIP_INIT__ = true;
+    setupDom();
+    const { broadcastStep } = await import("./app.js");
+    const ready = { status: "ready", checks: [{ name: "srs", status: "ok" }] };
+    const channel = { id: "id/1", title: "Studio", ownerId: "creator", liveState: "offline", streamKey: "private-key" };
+    assert.equal(broadcastStep(ready, null).href, undefined);
+    assert.equal(broadcastStep(ready, []).href, "/viewer/creator/getting-started");
+    assert.equal(broadcastStep(ready, [channel], "other").href, "/viewer/creator/getting-started");
+    const step = broadcastStep(ready, [channel], "creator");
+    assert.equal(step.href, "/viewer/creator/live/id%2F1");
+    assert.doesNotMatch(JSON.stringify(step), /private-key/);
+    channel.liveState = "starting";
+    assert.match(broadcastStep(ready, [channel]).title, /Waiting/);
+    channel.liveState = "live";
+    assert.equal(broadcastStep(ready, [channel]).href, "/viewer/channels/id%2F1");
+});
+
+test("missing health and service failures never recommend broadcasting", async () => {
+    globalThis.__BR_SKIP_INIT__ = true;
+    setupDom();
+    const { broadcastStep } = await import("./app.js");
+    for (const report of [null, { status: "ready", checks: [] }, { error: "unavailable", checks: [] }]) {
+        assert.equal(broadcastStep(report, []).href, undefined);
+    }
+    const report = { status: "down", checks: [
+        { name: "chat_queue", status: "degraded" },
+        { name: "datastore", status: "down", detail: "sensitive", remediation: "Check Postgres" },
+    ] };
+    const step = broadcastStep(report, []);
+    assert.equal(step.title, "Check Database");
+    assert.equal(step.detail, "Check Postgres");
+    assert.equal(step.href, undefined);
+    report.checks.pop();
+    assert.equal(broadcastStep(report, []).title, "Check Chat queue");
+});
+
+test("keys are hidden by default, cleared on close and excluded from snapshots", async () => {
+    globalThis.__BR_SKIP_INIT__ = true;
+    setupDom();
+    const { streamKeyControls, snapshotField } = await import("./app.js");
+    const row = streamKeyControls("private-key");
+    const details = row.children[1];
+    const value = details.children[1];
+    assert.equal(value.textContent, "");
+    details.open = true;
+    details.toggleListener();
+    assert.equal(value.textContent, "private-key");
+    details.open = false;
+    details.toggleListener();
+    assert.equal(value.textContent, "");
+    const snapshot = {
+        channels: [{ title: "Demo", streamKey: "private-key" }],
+        sessions: [{ originUrl: "private-key", ingestEndpoints: ["private-key"] }],
+        status: { checks: [{ status: "down", detail: "private-key" }] },
+    };
+    const data = JSON.stringify(snapshot, snapshotField);
+    assert.doesNotMatch(data, /private-key/);
+    assert.match(data, /Demo/);
+    assert.match(data, /down/);
 });

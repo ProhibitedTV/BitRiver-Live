@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -2171,6 +2172,32 @@ func TestStatusRefreshesIngestHealthEvenWhenCacheExists(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected ovenmediaengine status check in payload")
+	}
+}
+
+func TestStatusLogHintsUseComposeServices(t *testing.T) {
+	compose, err := os.ReadFile("../../deploy/docker-compose.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const prefix = "docker compose --env-file .env -f deploy/docker-compose.yml logs --tail=100 "
+	covered := map[string]bool{}
+	for _, hint := range defaultLogHints() {
+		services, ok := strings.CutPrefix(hint.Command, prefix)
+		if !ok {
+			t.Errorf("unexpected command for %s", hint.Label)
+		}
+		for _, name := range strings.Fields(services) {
+			if !strings.Contains(string(compose), "\n  "+name+":") {
+				t.Errorf("unknown Compose service %q", name)
+			}
+			covered[name] = true
+		}
+	}
+	for _, name := range []string{"bitriver-live", "srs", "ome", "transcoder", "postgres", "redis", "viewer"} {
+		if !covered[name] {
+			t.Errorf("missing diagnostic command for %s", name)
+		}
 	}
 }
 

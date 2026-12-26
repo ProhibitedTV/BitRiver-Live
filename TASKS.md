@@ -12,8 +12,10 @@
   workflow/runtime checks passed. Verified the #1483 action commit against
   upstream v3.1.0. Deferred #1482 because ts-jest requires TypeScript below
   7 and eslint-config-next below 6.1. Browser checks follow in step 4.
-- [ ] 3. Surface the next operator action in the console and quickstart.
-  Cover setup, readiness and recovery with automated tests.
+- [x] 3. Added first-broadcast guidance, masked key controls, snapshot
+  filtering and working Compose log commands. All 18 static tests and Go
+  status tests passed. A Chromium walkthrough with synthetic data covered
+  setup, OBS, live, failed status and recovery at desktop and mobile widths.
 - [ ] 4. Run full verification and a local broadcast. Check the proposed diff
   and submit the qualified changes for protected squash integration.
 
