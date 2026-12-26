@@ -1,5 +1,15 @@
 # TASKS
 
+## Room moderation audiences
+
+- [x] 1. Documented public, staff and audit fields. Chat, API and storage
+  tests passed. Eight repeated direct socket runs checked owner, admin,
+  moderator and ordinary delivery, role removal, receipts and persistence.
+- [x] 2. Public summary rows and staff notices passed 28 chat panel tests,
+  static admin tests and the Next.js production build.
+- [ ] 3. Run repository verification on the integrated base and check the
+  release scorecard before requesting protected squash integration.
+
 ## Single-host integration
 
 - [x] 1. Compose rendered six viewer settings. Redis ran as UID 999 with a

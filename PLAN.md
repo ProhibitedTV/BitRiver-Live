@@ -1,5 +1,15 @@
 # PLAN
 
+## Room moderation audiences (#1383)
+
+Keep persistence and audit payloads intact. At WebSocket delivery, send only
+the action and room to the public for manual moderation. Restrict reports and
+automod notices to authorized staff. Use current store roles and channel
+ownership, fail closed on lookup failure, and avoid per-viewer database reads
+on normal messages. Minimize report acknowledgements. Check public, staff and
+revoked subscriptions plus direct commands, viewer rows and recovery on the
+protected integration base.
+
 ## Single-host integration
 
 1. Finish the Compose isolation work on the current main base. Keep public

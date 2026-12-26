@@ -187,10 +187,24 @@ audit destination.
 
 ### Moderation, reports, and automod
 
-`moderation`, `report`, and `automod` event payloads retain their existing
-shape. Moderation actions still use the existing commands: `timeout`,
-`remove_timeout`, `ban`, and `unban`. Moderation events may include `reason`
-when the client supplied one.
+Each WebSocket event retains its type and `occurredAt`. The server projects
+the payload before delivery. Staff means the current channel owner or an
+account with the admin or moderator role. A missing lookup denies detail.
+Reconnect after granting a role. Revocations apply to the next privileged
+command or event, including on a previously opened socket.
+
+| Event | Ordinary room members | Staff additions | Kept out of room delivery |
+| --- | --- | --- | --- |
+| `moderation` | Channel ID and action (timeout, remove_timeout, ban or unban) | Actor ID, target ID, optional reason and expiry | No other account fields |
+| `report` | No event | Report ID, channel ID, status, target ID, optional message ID, reason and creation time | Reporter ID and evidence URL |
+| `automod` | No event | Action ID, channel ID, affected user ID, action and creation time | Rejected text and filter ID, kind and pattern |
+
+The reporting socket gets a private `ack` with report ID, channel ID,
+status and creation time. The message author still receives the direct
+rejection error. Full records stay in the existing moderation and audit
+path. Upgrade clients to accept missing fields and missing staff-only
+events. Use the authorized moderation API for case review. No command or
+persistence format change is required.
 
 ## Lightweight JS client
 

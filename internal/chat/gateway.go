@@ -321,8 +321,8 @@ func (g *Gateway) ApplyModeration(ctx context.Context, actor domain.User, event 
 	if event.Action == ModerationActionTimeout && event.ExpiresAt != nil && event.ExpiresAt.Before(now) {
 		return fmt.Errorf("timeout expiry must be in the future")
 	}
+	event.ActorID = actor.ID
 	evt := Event{Type: EventTypeModeration, Moderation: &event, OccurredAt: now}
-	g.applyModeration(event)
 	g.broadcast(evt)
 	g.publish(ctx, evt)
 	metrics.Default().ObserveChatEvent("moderation:" + string(event.Action))
@@ -498,7 +498,7 @@ func (g *Gateway) validateModeration(actor domain.User, evt ModerationEvent) err
 	if !exists {
 		return fmt.Errorf("channel %s not found", evt.ChannelID)
 	}
-	if actor.ID != channel.OwnerID && !actor.HasRole("admin") && !actor.HasRole("moderator") {
+	if !g.canModerate(actor.ID, channel.OwnerID) {
 		return fmt.Errorf("forbidden")
 	}
 	if evt.Action == ModerationActionTimeout && evt.ExpiresAt == nil {
@@ -548,7 +548,80 @@ func (g *Gateway) roomRecipients(channelID string, skip *client) []*client {
 	return out
 }
 
+// Socket roles can become stale while a room stays open. Recheck privileged
+// operations and delivery against the current account and channel owner.
+func (g *Gateway) canModerate(userID, ownerID string) bool {
+	user, ok := g.lookupUser(userID)
+	return ok && (userID == ownerID || user.HasRole("admin") || user.HasRole("moderator"))
+}
+
 func (g *Gateway) sendEvent(recipients []*client, event Event) {
+	switch event.Type {
+	case EventTypeModeration, EventTypeReport, EventTypeAutoMod:
+	default:
+		g.deliver(recipients, event)
+		return
+	}
+
+	var ownerID string
+	if g.store != nil {
+		if channel, ok := g.store.GetChannel(event.channelID()); ok {
+			ownerID = channel.OwnerID
+		}
+	}
+	var public, staff []*client
+	verified := make(map[string]bool)
+	for _, c := range recipients {
+		// Only check possible staff. New role grants take effect on reconnect.
+		user := c.user
+		if ownerID != "" && (user.ID == ownerID || user.HasRole("admin") || user.HasRole("moderator")) {
+			allowed, checked := verified[user.ID]
+			if !checked {
+				allowed = g.canModerate(user.ID, ownerID)
+				verified[user.ID] = allowed
+			}
+			if allowed {
+				staff = append(staff, c)
+				continue
+			}
+		}
+		public = append(public, c)
+	}
+
+	// Build separate allowlisted events. The original is also used by the
+	// persistence queue and must never be redacted in place.
+	notice := Event{Type: event.Type, OccurredAt: event.OccurredAt}
+	switch event.Type {
+	case EventTypeModeration:
+		m := event.Moderation
+		if m == nil {
+			return
+		}
+		notice.Moderation = &ModerationEvent{ChannelID: m.ChannelID, Action: m.Action}
+		g.deliver(public, notice)
+		notice.Moderation = m
+	case EventTypeReport:
+		r := event.Report
+		if r == nil {
+			return
+		}
+		notice.Report = &ReportEvent{ID: r.ID, ChannelID: r.ChannelID, Status: r.Status,
+			TargetID: r.TargetID, MessageID: r.MessageID, Reason: r.Reason, CreatedAt: r.CreatedAt}
+	case EventTypeAutoMod:
+		a := event.AutoMod
+		if a == nil {
+			return
+		}
+		notice.AutoMod = &AutoModEvent{ID: a.ID, ChannelID: a.ChannelID, UserID: a.UserID,
+			Action: a.Action, CreatedAt: a.CreatedAt}
+	}
+	g.deliver(staff, notice)
+}
+
+func (g *Gateway) deliver(recipients []*client, event Event) {
+	if len(recipients) == 0 {
+		return
+	}
 	payload, err := json.Marshal(outboundMessage{Type: "event", Event: &event})
 	if err != nil {
 		if g.logger != nil {
@@ -959,8 +1032,8 @@ func (c *client) handleReport(ctx context.Context, msg inboundMessage) {
 		c.sendError(err.Error())
 		return
 	}
-	evt := Event{Type: EventTypeReport, Report: &report, OccurredAt: report.CreatedAt}
-	c.sendAck(&evt)
+	receipt := ReportEvent{ID: report.ID, ChannelID: report.ChannelID, Status: report.Status, CreatedAt: report.CreatedAt}
+	c.sendAck(&Event{Type: EventTypeReport, Report: &receipt, OccurredAt: receipt.CreatedAt})
 }
 
 func (c *client) sendAck(event *Event) {

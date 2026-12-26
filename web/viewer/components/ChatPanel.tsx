@@ -48,7 +48,7 @@ type ChatGatewayEnvelope = {
       expiresAt?: string;
     };
     report?: {
-      reporterId?: string;
+      id?: string;
       targetId?: string;
       reason?: string;
       status?: string;
@@ -56,10 +56,8 @@ type ChatGatewayEnvelope = {
     };
     automod?: {
       userId?: string;
-      filterKind?: string;
-      filterPattern?: string;
+      id?: string;
       action?: string;
-      message?: string;
     };
     system?: {
       kind?: string;
@@ -79,10 +77,6 @@ type ChatGatewayEnvelope = {
       };
       content?: string;
       createdAt?: string;
-    };
-    filter?: {
-      name?: string;
-      action?: string;
     };
   };
 };
@@ -286,6 +280,13 @@ function formatNoticeEventType(type: string) {
     .join(" ");
 }
 
+const moderationSummaries: Record<string, string> = {
+  timeout: "A participant was temporarily muted.",
+  remove_timeout: "A participant's timeout was lifted.",
+  ban: "A participant was banned from chat.",
+  unban: "A participant's chat ban was lifted.",
+};
+
 function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomNotice | undefined {
   if (envelope.type === "error") {
     const now = new Date().toISOString();
@@ -310,7 +311,7 @@ function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomN
   const report = event.report;
   const automod = event.automod;
   const system = event.system;
-  const moderationTypes = new Set(["automod", "moderation", "timeout", "ban", "unban", "remove_timeout"]);
+  const moderationTypes = new Set(["automod", "report", "moderation", "timeout", "ban", "unban", "remove_timeout"]);
   const label =
     eventType === "automod"
       ? "Automod"
@@ -321,13 +322,10 @@ function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomN
           : formatNoticeEventType(eventType);
   const targetId = event.targetId ?? moderation?.targetId ?? report?.targetId ?? system?.targetId ?? automod?.userId;
   const reason = event.reason ?? moderation?.reason ?? report?.reason;
-  const filterAction = event.filter?.action ?? automod?.action;
   const detailParts = [
     system?.message,
-    event.filter?.name ? `Filter: ${event.filter.name}` : undefined,
-    filterAction ? `Action: ${filterAction}` : undefined,
-    automod?.filterKind ? `Filter kind: ${automod.filterKind}` : undefined,
-    automod?.filterPattern ? `Filter: ${automod.filterPattern}` : undefined,
+    moderation?.action && !targetId ? moderationSummaries[moderation.action] : undefined,
+    automod?.action ? `Action: ${automod.action}` : undefined,
     targetId ? `Target: ${targetId}` : undefined,
     reason ? `Reason: ${reason}` : undefined,
     report?.status ? `Status: ${report.status}` : undefined,
@@ -335,7 +333,7 @@ function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomN
   ].filter(Boolean);
 
   return {
-    id: `${eventType}-${occurredAt}-${targetId ?? event.actorId ?? moderation?.actorId ?? report?.reporterId ?? detailParts.join("-")}`,
+    id: `${eventType}-${occurredAt}-${report?.id ?? automod?.id ?? targetId ?? event.actorId ?? moderation?.actorId ?? label}`,
     tone: moderationTypes.has(eventType) ? "moderation" : "system",
     label,
     message: detailParts.length > 0 ? detailParts.join(" - ") : `${label} event received.`,

@@ -132,8 +132,8 @@ type SystemEvent struct {
 type ModerationEvent struct {
 	Action    ModerationAction `json:"action"`
 	ChannelID string           `json:"channelId"`
-	ActorID   string           `json:"actorId"`
-	TargetID  string           `json:"targetId"`
+	ActorID   string           `json:"actorId,omitempty"`
+	TargetID  string           `json:"targetId,omitempty"`
 	ExpiresAt *time.Time       `json:"expiresAt,omitempty"`
 	Reason    string           `json:"reason,omitempty"`
 }
@@ -142,9 +142,9 @@ type ModerationEvent struct {
 type ReportEvent struct {
 	ID          string    `json:"id"`
 	ChannelID   string    `json:"channelId"`
-	ReporterID  string    `json:"reporterId"`
-	TargetID    string    `json:"targetId"`
-	Reason      string    `json:"reason"`
+	ReporterID  string    `json:"reporterId,omitempty"`
+	TargetID    string    `json:"targetId,omitempty"`
+	Reason      string    `json:"reason,omitempty"`
 	MessageID   string    `json:"messageId,omitempty"`
 	EvidenceURL string    `json:"evidenceUrl,omitempty"`
 	Status      string    `json:"status"`
@@ -159,7 +159,7 @@ type AutoModEvent struct {
 	FilterID      string    `json:"filterId,omitempty"`
 	FilterKind    string    `json:"filterKind,omitempty"`
 	FilterPattern string    `json:"filterPattern,omitempty"`
-	Message       string    `json:"message"`
+	Message       string    `json:"message,omitempty"`
 	Action        string    `json:"action"`
 	CreatedAt     time.Time `json:"createdAt"`
 }

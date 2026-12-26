@@ -104,8 +104,11 @@ Room events are visually and semantically separate from normal messages:
   rooms may show roster changes without transcript rows.
 - **Moderation:** timeouts, timeout removal, bans, and unbans using a safe public
   summary. Private reasons remain limited to authorized viewers.
-- **Automod:** an authorized moderation notice. Filter internals and rejected
-  message content are not disclosed to ordinary viewers.
+- **Automod and reports** reach the channel owner, administrators and
+  moderators only. Review evidence and blocked text in the moderation tools.
+  Room notices omit evidence links, filter internals and rejected messages.
+  See the [socket audience table](../internal/chat/PROTOCOL.md#moderation-reports-and-automod)
+  for client migration and role refresh behavior.
 - **Error/local status:** send failure, reconnect state, or local transcript
   clearing. Local state must not masquerade as a server event.
 

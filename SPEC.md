@@ -1,5 +1,12 @@
 # SPEC
 
+## Live chat privacy
+
+Ordinary viewers receive a useful moderation summary. The channel owner,
+administrators and moderators can act on approved details. Evidence, filter
+patterns and rejected text stay out of live room delivery. Preserve chat
+commands, moderation records and audit history.
+
 ## Single-host operation
 
 A first-time operator can find the next step from sign-in through the first
