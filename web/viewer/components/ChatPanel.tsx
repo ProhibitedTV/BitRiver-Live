@@ -60,6 +60,7 @@ type ChatGatewayEnvelope = {
       action?: string;
     };
     system?: {
+      id?: string;
       kind?: string;
       message?: string;
       actorId?: string;
@@ -333,7 +334,7 @@ function chatNoticeFromGatewayEnvelope(envelope: ChatGatewayEnvelope): ChatRoomN
   ].filter(Boolean);
 
   return {
-    id: `${eventType}-${occurredAt}-${report?.id ?? automod?.id ?? targetId ?? event.actorId ?? moderation?.actorId ?? label}`,
+    id: system?.id ? `system-${system.id}` : `${eventType}-${occurredAt}-${report?.id ?? automod?.id ?? targetId ?? event.actorId ?? moderation?.actorId ?? label}`,
     tone: moderationTypes.has(eventType) ? "moderation" : "system",
     label,
     message: detailParts.length > 0 ? detailParts.join(" - ") : `${label} event received.`,

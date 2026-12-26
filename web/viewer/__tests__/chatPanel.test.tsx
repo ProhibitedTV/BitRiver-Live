@@ -160,6 +160,34 @@ test("renders compact live-room identity, counts, and roster", async () => {
 });
 
 
+test("orders live and offline notices by service time and announces only additions", async () => {
+  (global as any).WebSocket = MockChatWebSocket;
+  fetchChatMock.mockResolvedValue([]);
+  render(<ChatPanel channelId="chan-live" roomId="room-1" />);
+  await waitFor(() => expect(MockChatWebSocket.instances).toHaveLength(1));
+  const socket = MockChatWebSocket.instances[0];
+  const notice = (kind: string, message: string, occurredAt: string) => ({
+    type: "event",
+    event: { type: "system", occurredAt, system: { id: kind, channelId: "chan-live", kind, message, createdAt: occurredAt } },
+  });
+  const live = notice("stream_live", "The stream is live.", "2026-05-07T18:00:00Z");
+  await act(async () => {
+    socket.open();
+    socket.receive(notice("stream_offline", "The stream has ended.", "2026-05-07T18:30:00Z"));
+    socket.receive(live);
+    socket.receive(live);
+  });
+  const log = await screen.findByRole("log");
+  expect(log).toHaveAttribute("aria-live", "polite");
+  expect(log).toHaveAttribute("aria-atomic", "false");
+  expect(log).toHaveAttribute("aria-relevant", "additions text");
+  const rows = within(log).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveClass("chat-system-row--system");
+  expect(rows[0]).toHaveTextContent("The stream is live.");
+  expect(rows[1]).toHaveTextContent("The stream has ended.");
+});
+
 test("scopes live announcements to the chat message log only", async () => {
   fetchChatMock.mockResolvedValue([]);
 

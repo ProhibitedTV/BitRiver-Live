@@ -98,8 +98,9 @@ User content is always rendered as text. It must never be inserted as raw HTML.
 
 Room events are visually and semantically separate from normal messages:
 
-- **System:** live/offline transitions, pinned announcements, and room-mode
-  changes.
+- **System** rows announce accepted live and offline transitions in the
+  existing chat log. They are ephemeral. Reconnects use the channel state
+  and do not replay old notices.
 - **Presence:** joins and leaves only when the operator enables them; high-volume
   rooms may show roster changes without transcript rows.
 - **Moderation:** timeouts, timeout removal, bans, and unbans using a safe public

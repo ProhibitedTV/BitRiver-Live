@@ -288,7 +288,8 @@ func NewServerRuntime(in ServerRuntimeInput) (*ServerRuntime, error) {
 		chatQueuePinger = pingable
 	}
 	useCases := service.NewStoreUseCases(store)
-	handler := NewHandler(HandlerConfig{Sessions: sessions, MFAChallenges: mfaChallenges, AllowSelfSignup: in.AllowSelfSignup, ChatGateway: gateway, Setup: in.SetupManager, DefaultRenditions: ladderProfileNames(in.IngestConfig.LadderProfiles), SRSHookToken: in.IngestConfig.SRSToken, TrustForwardedHeaders: in.UploadsTrustForwarded, UploadMediaBaseURL: in.UploadMediaBaseURL, UploadMaxBytes: in.UploadMaxBytes, UploadSourceStorage: objectCfg, ChatQueue: chatQueuePinger, AuthUsersService: useCases, ChannelsService: useCases, UploadsService: useCases, RecordingsService: useCases, ChatModerationService: useCases, LegalService: service.NewLegalService(store), StreamsService: useCases, ProfilesService: useCases, AnalyticsService: useCases, SystemService: useCases, MonetizationService: useCases, PaymentService: service.NewPaymentService(store, in.Logger)})
+	roomStreams := newRoomStreams(useCases, gateway, in.Logger)
+	handler := NewHandler(HandlerConfig{Sessions: sessions, MFAChallenges: mfaChallenges, AllowSelfSignup: in.AllowSelfSignup, ChatGateway: gateway, Setup: in.SetupManager, DefaultRenditions: ladderProfileNames(in.IngestConfig.LadderProfiles), SRSHookToken: in.IngestConfig.SRSToken, TrustForwardedHeaders: in.UploadsTrustForwarded, UploadMediaBaseURL: in.UploadMediaBaseURL, UploadMaxBytes: in.UploadMaxBytes, UploadSourceStorage: objectCfg, ChatQueue: chatQueuePinger, AuthUsersService: useCases, ChannelsService: useCases, UploadsService: useCases, RecordingsService: useCases, ChatModerationService: useCases, LegalService: service.NewLegalService(store), StreamsService: roomStreams, ProfilesService: useCases, AnalyticsService: useCases, SystemService: useCases, MonetizationService: useCases, PaymentService: service.NewPaymentService(store, in.Logger)})
 
 	rateCfg := server.RateLimitConfig{GlobalRPS: in.GlobalRPS, GlobalBurst: in.GlobalBurst, LoginLimit: in.LoginLimit, LoginWindow: in.LoginWindow, RequireLoginProtection: in.RequireLoginProtection, TrustForwardedHeaders: in.TrustForwardedHeaders, TrustedProxies: in.TrustedProxies, RedisAddr: in.RateRedisAddr, RedisAddrs: in.RateRedisAddrs, RedisUsername: in.RateRedisUsername, RedisPassword: in.RateRedisPassword, RedisMasterName: in.RateRedisMasterName, RedisTimeout: in.RateRedisTimeout, RedisPoolSize: in.RateRedisPoolSize, RedisTLS: in.RateRedisTLS}
 	handler.TrustedProxies = rateCfg.TrustedProxies
@@ -316,12 +317,22 @@ func NewServerRuntime(in ServerRuntimeInput) (*ServerRuntime, error) {
 	}
 	workerCtx, workerCancel := context.WithCancel(context.Background())
 	sessionPurgeStop := startSessionPurgeWorker(workerCtx, logging.WithComponent(in.Logger, "session-purger"), sessions, 15*time.Minute)
+	go roomStreams.Run(workerCtx)
 	go storage.NewChatWorker(store, queue, logging.WithComponent(in.Logger, "chat-worker")).Run(workerCtx)
 
 	storeCleanupEnabled = false
 	sessionCleanupEnabled = false
 	mfaCleanupEnabled = false
 	return &ServerRuntime{server: srv, errs: make(chan error, 1), restartChan: restartChan, logger: in.Logger, listenAddr: in.ListenAddr, mode: in.Mode, tlsCfg: in.TLS, uploadProcessor: uploadProcessor, store: store, sessionStore: sessionStore, mfaStore: mfaStore, sessionCloser: sessionCloser, mfaCloser: mfaCloser, workerCancel: workerCancel, sessionPurgeStop: sessionPurgeStop}, nil
+}
+
+func newRoomStreams(streams service.StreamsUseCase, gateway *chat.Gateway, log *slog.Logger) *service.RoomStreams {
+	return service.NewRoomStreams(streams, func(notice service.StreamNotice) error {
+		_, err := gateway.BroadcastSystemEvent(chat.SystemEvent{
+			ChannelID: notice.ChannelID, Kind: notice.Kind, Message: notice.Message, CreatedAt: notice.OccurredAt,
+		})
+		return err
+	}, log)
 }
 
 func ladderProfileNames(profiles []ingest.Rendition) []string {

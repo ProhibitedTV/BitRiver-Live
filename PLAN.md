@@ -1,5 +1,14 @@
 # PLAN
 
+## Broadcast notices (#1384)
+
+Wrap the existing stream use case where the runtime injects it. Emit only
+accepted transitions with session timestamps, deduplicate per channel and
+use a bounded background queue to isolate gateway outages. Keep private
+media and session data out of the event. Verify real room delivery, failure
+isolation, ordering and accessible viewer presentation on the same branch
+as the moderation audience changes.
+
 ## Room moderation audiences (#1383)
 
 Keep persistence and audit payloads intact. At WebSocket delivery, send only

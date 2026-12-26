@@ -157,33 +157,24 @@ Backend services can broadcast room notices with `system` events:
     "id": "notice_123",
     "channelId": "channel_123",
     "kind": "stream_live",
-    "message": "Stream went live.",
-    "actorId": "user_owner",
-    "targetId": "user_viewer",
-    "actor": {
-      "id": "user_owner",
-      "displayName": "Creator",
-      "role": "owner",
-      "badges": [
-        { "id": "owner", "label": "Owner" },
-        { "id": "broadcaster", "label": "Broadcaster" }
-      ]
-    },
-    "target": {
-      "id": "user_viewer",
-      "displayName": "Viewer",
-      "role": "viewer"
-    },
-    "metadata": { "state": "live" },
+    "message": "The stream is live.",
     "createdAt": "2026-07-09T17:30:00Z"
   }
 }
 ```
 
-System events are for live room notices such as stream state changes, pinned
-announcements, room mode changes, and moderation summaries. They are not
-persisted by the chat worker unless a future storage contract explicitly adds an
-audit destination.
+Stream notices use only the fields above. The server emits `stream_live`
+after a successful start and `stream_offline` after a successful stop.
+Both `occurredAt` and `createdAt` use the stored start or end time in UTC.
+The notice ID is independent of the channel key and session ID. Clients
+order by `occurredAt` and deduplicate by the notice ID.
+
+Delivery is best effort to current subscribers. The single-host worker
+remembers the latest transition per channel in memory and skips repeated
+or older transitions. A full queue or broadcast error is logged and does
+not roll back the stream. Notices are never stored in transcript history.
+Use the channel's live state after reconnecting. Other system notices can
+include actor and target metadata when appropriate.
 
 ### Moderation, reports, and automod
 

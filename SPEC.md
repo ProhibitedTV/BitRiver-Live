@@ -1,5 +1,11 @@
 # SPEC
 
+## Live room state
+
+A subscribed room sees a single live or offline notice for each successful
+transition. These ephemeral notices use server time and cannot interrupt
+publishing or alter stored history.
+
 ## Live chat privacy
 
 Ordinary viewers receive a useful moderation summary. The channel owner,

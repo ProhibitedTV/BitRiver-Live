@@ -3,9 +3,12 @@ package app
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -17,6 +20,7 @@ import (
 	"bitriver-live/internal/ingest"
 	"bitriver-live/internal/observability/tracing"
 	"bitriver-live/internal/server"
+	"bitriver-live/internal/service"
 	"bitriver-live/internal/storage"
 )
 
@@ -342,5 +346,81 @@ func TestServerRuntimeShutdownLogsCloseWarningsAndContinues(t *testing.T) {
 	}
 	if !strings.Contains(logs, "failed to close mfa store") || !strings.Contains(logs, "component=mfa_store") || !strings.Contains(logs, mfaErr.Error()) {
 		t.Fatalf("expected mfa warning log, got %q", logs)
+	}
+}
+
+func TestRoomStreamsLifecycleDelivery(t *testing.T) {
+	store, err := storage.NewStorage(t.TempDir()+"/store.json", storage.WithIngestController(ingest.NoopController{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	user, err := store.CreateUser(storage.CreateUserParams{DisplayName: "Creator", Email: "creator@example.com", Roles: []string{"creator"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	channel, err := store.CreateChannel(user.ID, "Main", "gaming", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gateway := chat.NewGateway(chat.GatewayConfig{Store: store})
+	streams := newRoomStreams(service.NewStoreUseCases(store), gateway, slog.Default())
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	go streams.Run(ctx)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gateway.HandleConnection(w, r, user)
+	}))
+	defer server.Close()
+	conn, err := chat.Dial(ctx, strings.Replace(server.URL, "http", "ws", 1), http.Header{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	join, err := json.Marshal(map[string]string{"type": "join", "channelId": channel.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = conn.WriteText(join); err != nil {
+		t.Fatal(err)
+	}
+	read := func() chat.Event {
+		t.Helper()
+		data, err := conn.ReadMessage(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var envelope struct{ Event chat.Event }
+		if err := json.Unmarshal(data, &envelope); err != nil {
+			t.Fatal(err)
+		}
+		return envelope.Event
+	}
+	read() // join ack
+	if read().Type != chat.EventTypePresenceSnapshot {
+		t.Fatal("expected room snapshot")
+	}
+	live, err := streams.StartStream(channel.ID, []string{"720p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = streams.StartStream(channel.ID, nil); err == nil {
+		t.Fatal("duplicate start accepted")
+	}
+	offline, err := streams.StopStream(channel.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = streams.StopStream(channel.ID, 0); err == nil {
+		t.Fatal("duplicate stop accepted")
+	}
+	for i, kind := range []string{"stream_live", "stream_offline"} {
+		event := read()
+		if event.Type != chat.EventTypeSystem || event.System == nil || event.System.Kind != kind || event.System.ChannelID != channel.ID || event.System.ID == "" || event.System.Metadata != nil || !event.OccurredAt.Equal([]time.Time{live.StartedAt, *offline.EndedAt}[i]) {
+			t.Fatalf("unexpected notice %s", kind)
+		}
+	}
+	history, err := store.ListChatMessages(channel.ID, 20)
+	if err != nil || len(history) != 0 {
+		t.Fatalf("unexpected chat history: %v, %v", history, err)
 	}
 }

@@ -7,7 +7,14 @@
   moderator and ordinary delivery, role removal, receipts and persistence.
 - [x] 2. Public summary rows and staff notices passed 28 chat panel tests,
   static admin tests and the Next.js production build.
-- [ ] 3. Run repository verification on the integrated base and check the
+- [x] 3. Service, application and gateway tests passed three times. A
+  subscribed socket received both transitions through the runtime adapter
+  with file storage and a no-op encoder. Replays, stale timestamps, delivery
+  errors and a blocked broadcaster were covered separately.
+- [x] 4. Documented ephemeral lifecycle notices. All 29 chat panel tests
+  and the production build passed, including ordering, duplicate suppression
+  and polite non-atomic live-log semantics.
+- [ ] 5. Run repository verification on the integrated base and check the
   release scorecard before requesting protected squash integration.
 
 ## Single-host integration
