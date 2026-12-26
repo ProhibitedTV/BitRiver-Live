@@ -7,8 +7,11 @@
   PING. Go contract tests, doc regeneration, snapshot and the production
   digest check with eight resolved registry digests passed. The unpinned
   example alone correctly failed the production check.
-- [ ] 2. Integrate compatible dependency changes and verify the release action
-  pin. Run portable installs, application checks and workflow checks.
+- [x] 2. Combined #1479, #1480 and #1481 on a clean Alpine lock. Clean
+  Windows and Alpine installs, lint, 269 Jest tests, build, audit and Go
+  workflow/runtime checks passed. Verified the #1483 action commit against
+  upstream v3.1.0. Deferred #1482 because ts-jest requires TypeScript below
+  7 and eslint-config-next below 6.1. Browser checks follow in step 4.
 - [ ] 3. Surface the next operator action in the console and quickstart.
   Cover setup, readiness and recovery with automated tests.
 - [ ] 4. Run full verification and a local broadcast. Check the proposed diff
