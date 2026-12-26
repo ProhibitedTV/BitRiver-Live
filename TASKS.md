@@ -16,8 +16,13 @@
   filtering and working Compose log commands. All 18 static tests and Go
   status tests passed. A Chromium walkthrough with synthetic data covered
   setup, OBS, live, failed status and recovery at desktop and mobile widths.
-- [ ] 4. Run full verification and a local broadcast. Check the proposed diff
-  and submit the qualified changes for protected squash integration.
+- [x] 4a. Converted SQL bytes to text in the migration ConfigMap template.
+  Helm 3.17.3 lint and Redis rendering passed without cluster access.
+- [x] 4b. The verifier with --viewer passed including migrations and Docker
+  smoke. The browser suite passed 74 tests with three touch-only skips on
+  desktop. All eight Docker broadcast stages and the evidence scan passed.
+  The Linux installer remains host-specific. Production digest enforcement
+  ran separately. Helm asset drift passed. No release artifacts promoted.
 
 ## Local security remediation
 

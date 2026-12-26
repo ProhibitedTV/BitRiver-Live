@@ -9,5 +9,5 @@ data:
 {{ .Files.Get "files/postgres-migrate.sh" | indent 4 }}
 {{- range $path, $bytes := .Files.Glob "migrations/*.sql" }}
   {{ base $path }}: |-
-{{ $bytes | indent 4 }}
+{{ $bytes | toString | indent 4 }}
 {{- end }}

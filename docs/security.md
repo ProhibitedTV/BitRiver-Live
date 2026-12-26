@@ -19,7 +19,7 @@ Keep SRS callbacks on the private network. Configure upstream proxies and
 log collectors to omit query strings for hooks and original media requests.
 The Go HTTP logger and request traces record the path. Check the proxy and
 SRS logs separately. Keep transcoder metrics and health on a trusted network.
-Health responses report component status without raw error messages.
+Transcoder health responses report status without raw job errors.
 
 ## Channel authorization regression matrix
 

@@ -11,7 +11,9 @@
 3. Make the first operator session actionable from the console and quickstart.
    Tie recovery steps to actual readiness checks. Test both healthy and degraded
    states without exposing private diagnostic details.
-4. Run the repository gate and local broadcast walkthrough on the combination.
+4. Verify the optional Helm rendering alongside the single-host work. Convert
+   migration file bytes to text for Helm indentation without modifying SQL.
+   Run the repository gate and local broadcast walkthrough on the combination.
    Submit only reviewed product files. Use the protected squash path on green
    checks. Keep unrelated checkout data and local evidence outside the PR.
 
