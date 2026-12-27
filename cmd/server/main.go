@@ -274,7 +274,7 @@ func main() {
 
 	donations, err := loadDonationStores("/var/lib/bitriver-live/btcpay-stores.json")
 	if err != nil {
-		logger.Warn("invoice donations disabled", "error", err)
+		logger.Warn("BTCPay configuration incomplete", "error", err)
 	}
 	runtime, err := app.NewServerRuntime(app.ServerRuntimeInput{
 		Donations:                     donations,

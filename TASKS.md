@@ -1,5 +1,36 @@
 # TASKS
 
+## Creator BTCPay connections
+
+- [x] 1. Validate approvals, probe Lightning, seal and recover creator
+  bindings, and protect operator settings. Exercise the service with TLS.
+  Passed `go test -p 4 ./internal/service -run "CreatorStore|BTCPay|Lightning" -count=1 -timeout=120s` including concurrent callbacks, key scope, cancellation on error,
+  encrypted restart and operator priority.
+- [x] 2. Wire configuration, owner access, callback and step-up checks.
+  Verify browser binding, CSRF, retry limits and safe responses.
+  Passed `go test -p 4 ./internal/auth ./internal/api ./internal/server ./cmd/server -run "BTCPay|Donation|FreshTOTP|CSRF|CORS" -count=1 -timeout=120s` including the assembled middleware, anonymous and unrelated accounts,
+  MFA throttling, one-use codes, browser proof and invalid grant responses.
+- [x] 3. Add dashboard controls and test authorization, channel selection,
+  activation, payment guidance, errors and disconnect.
+  Production viewer build passed, along with 43 focused Jest cases and
+  all four creator dashboard Playwright tests. Checked the 375px layout.
+- [x] 4a. Address the observed opaque BTCPay form origin. Exercise actual
+  Chromium return, browser proof, replay and permission verification.
+  Passed focused server/service tests and a BTCPay 2.5.1 approval with
+  browser navigation metadata relayed by the isolated test proxy. Forms
+  lacking proof, subframes and ordinary opaque requests were rejected.
+- [x] 4b. Document operation, run integrated Lightning and product checks,
+  review the scorecard and verify protected integration.
+  A private BTCPay 2.5.1 / Core Lightning regtest payment of 1,250 sats
+  reached guest confirmation, one creator alert and persisted history.
+  The test adapter used regtest prefixes and relayed browser navigation
+  metadata. No mainnet funds or deployment. Production build, strict PR
+  scorecard and `./scripts/verify.sh --viewer` passed including PostgreSQL,
+  eight Docker broadcast stages and 290 Jest cases. Playwright passed
+  77 with three desktop skips. Windows skipped Linux installer semantics
+  and production-mode digest enforcement did not apply. Hosted checks
+  and protected integration are tracked in GitHub.
+
 ## Lightning checkout and creator receipts
 
 - [x] 1. Exercise restricted invoice creation, exact sats and settlement

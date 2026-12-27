@@ -12,6 +12,10 @@ import (
 // Invoice status uses POST so the private receipt stays out of URLs and access logs.
 func (h *Handler) handleDonationInvoices(channel domain.Channel, rest []string, w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "private, no-store")
+	if len(rest) == 1 && rest[0] == "store" {
+		h.handleDonationStore(channel, w, r)
+		return
+	}
 	status := len(rest) == 1 && rest[0] == "status"
 	if (len(rest) != 0 && !status) || h.Donations == nil || len(h.Donations.Methods(channel)) == 0 {
 		WriteError(w, http.StatusNotFound, service.ErrDonationDisabled)

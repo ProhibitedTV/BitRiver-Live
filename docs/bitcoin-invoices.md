@@ -5,7 +5,80 @@ BitRiver creates invoices and checks settlement over HTTPS. Your wallet or
 Lightning node handles funds. No wallet seed, spending key, webhook or public
 callback is needed. Keep the store API key private.
 
-## Connect a channel
+## Connect from Creator
+
+After the operator enables your server, open **Creator → Lightning payments**.
+Choose the channel you own, then the BTCPay server if several are available.
+
+1. Choose **Connect BTCPay**. In the new BTCPay tab, sign in, select one
+   store and authorize only **Create an invoice** and **View invoices** for
+   that store. Use a dedicated store because invoice access covers its
+   other invoices too. You never need to paste an API key or wallet secret.
+2. Return to the original Creator tab in the same browser within ten minutes.
+   BitRiver checks the key with the approved server, creates an unpaid
+   **1,000 sat** Lightning invoice and reads it back. Leave it unpaid. The
+   probe is excluded from donation history. This checks invoicing only.
+3. Match the exact server and store ID against your BTCPay dashboard.
+   Enter a fresh six-digit **BitRiver** authenticator code and choose
+   **Activate Lightning**. If you just signed in, wait for a new code.
+   Recovery codes cannot authorize a recipient change.
+4. Select **View receipts** for the Live feed. **Open channel** opens a
+   separate tab for checkout. For an unpaid check, stop before approving
+   any wallet payment. For an actual donation, compare the amount and
+   recipient in the wallet and check the settled invoice in BTCPay against
+   the confirmation in both tabs. A fee may apply. Real payments move funds.
+
+Only the owner can manage this connection. A store managed by the operator
+cannot be replaced in Creator. To change your own store, choose **Disconnect
+store**, use a fresh code and confirm. This removes the local binding.
+**Revoke the key in BTCPay** as well, including after abandoning an approval
+or a failed check. Monitor open invoices in the old store until they expire
+or settle. Reconnect to renew an expired or revoked grant.
+
+## Enable dashboard connections once per host
+
+Use the existing private API data mount. On the host, create
+`deploy/data/btcpay-connect.json` with the public HTTPS origin of the
+BitRiver **API** and a short list of BTCPay servers you administer or trust.
+
+```json
+{
+  "apiOrigin": "https://live.example.org",
+  "servers": ["https://pay.example.org"]
+}
+```
+
+- Use exact HTTPS origins without paths, trailing slashes or credentials.
+  Keep the API and BTCPay on separate origins. Expose the API and viewer
+  on the same site so the secure browser cookie survives the return trip.
+  Route `POST /api/btcpay/authorize` to the API unchanged. Preserve the
+  query, form, Origin and Fetch Metadata headers. Do not log request bodies,
+  cookies, query strings, or authorization headers. No wildcard CORS rule
+  or public payment webhook is needed.
+- Enable mainnet Lightning in the store with no invoice surcharge or
+  tolerance. Use a BTCPay version supporting [interactive authorization](https://docs.btcpayserver.org/Developers/api/authentication/),
+  `GET /api/v1/api-keys/current` and payment evidence on invoice reads.
+  Restrict API egress to trusted providers where practical. Redirects are
+  refused. Creators select from the configured list only.
+- Let the API UID write to the data directory. Restart with
+  `docker compose --env-file .env -f deploy/docker-compose.yml restart bitriver-live`.
+  Dashboard connections are optional and intended for one API instance.
+  In-progress approvals expire on restart. An unavailable or invalid setup
+  disables dashboard linking. Valid operator-managed bindings remain usable.
+- The API creates `deploy/data/btcpay-links.key` and encrypted records in
+  `deploy/data/btcpay-links/`. Protect the directory and key with host
+  permissions. Keep the key backup separate from the records. Encryption
+  does not protect against a host compromise or someone reading both.
+  Restore matching files together. A missing key or unreadable binding
+  disables dashboard connections. Revoke exposed keys directly in BTCPay.
+- To pause self-service, remove the connection settings and restart.
+  Removing an origin suspends its links. Restoring it can reactivate those
+  links. Revoke old grants before restoring a backup or changing recipients.
+
+## Operator-managed Lightning or on-chain invoices
+
+Use this alternative when an operator handles the binding or needs tracked
+on-chain payments. These entries take priority over dashboard connections.
 
 1. Confirm the intended channel and recipient with its owner. Get the channel
    ID from the channel URL. Open `/api/channels/{id}/playback` on the BitRiver
@@ -45,7 +118,7 @@ Use one entry per channel. The first method is selected by default.
 Omitting `methods` enables only Lightning. With the paired API and viewer
 installed, restart the API from the repository root with
 `docker compose --env-file .env -f deploy/docker-compose.yml restart bitriver-live`.
-A missing file leaves invoicing off. An invalid file disables the entire list
+A missing operator file leaves dashboard connections available. An invalid operator file disables all invoicing
 and produces a startup warning. No environment or Compose edits are needed.
 
 ## Verify without paying
@@ -87,7 +160,7 @@ invoice paid to test this flow.
   cookie requests retain BitRiver's CSRF checks. Creation is limited to 60
   attempts per channel per minute per API instance.
 
-## Disable or rotate
+## Disable or rotate an operator binding
 
 Remove the channel entry, or remove the file for the last channel, and
 restart the API. To rotate a key, replace the key, restart and revoke the old

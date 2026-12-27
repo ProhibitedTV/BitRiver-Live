@@ -49,3 +49,31 @@ export function invoiceUri(invoice: Invoice) {
 export function methodLabel(method: DonationMethod) {
   return method === "lightning" ? "Lightning" : "Bitcoin on-chain";
 }
+
+export type StoreInfo = {
+  phase: "disabled" | "managed" | "available" | "waiting" | "checking" | "ready" | "failed" | "connected";
+  server?: string;
+  servers?: string[];
+  storeId?: string;
+  reference?: string;
+};
+
+export function storeInfo(channelId: string, signal?: AbortSignal) {
+  return viewerRequest<StoreInfo>(`${endpoint(channelId)}/store`, { signal });
+}
+
+export async function beginStoreApproval(channelId: string, server: string) {
+  const { url } = await viewerRequest<{ url: string }>(`${endpoint(channelId)}/store`, {
+    method: "POST", body: JSON.stringify({ action: "begin", server }),
+  });
+  const link = new URL(url);
+  if (link.protocol !== "https:" || link.origin !== server || link.username || link.password ||
+    link.pathname !== "/api-keys/authorize") throw new Error("Invalid approval URL");
+  return url;
+}
+
+export function changeStore(channelId: string, action: "activate" | "cancel" | "disconnect", reference: string, code?: string) {
+  return viewerRequest<StoreInfo>(`${endpoint(channelId)}/store`, {
+    method: "POST", body: JSON.stringify({ action, reference, code }),
+  });
+}

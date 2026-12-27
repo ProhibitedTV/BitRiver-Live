@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button, buttonClassName } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
+import { CreatorPayments } from "../../components/CreatorPayments";
 import { useAuth } from "../../hooks/useAuth";
 import { ManagedChannel, fetchManagedChannels } from "../../lib/viewer-api";
 
@@ -88,6 +89,10 @@ export default function CreatorIndexPage() {
           </Link>
         </div>
       </article>
+
+      {user && !authLoading && (
+        <CreatorPayments key={user.id} channels={channels.filter((channel) => channel.ownerId === user.id)} />
+      )}
 
       <article className="creator-overview-card creator-overview-card--compact">
         <span className="page-eyebrow">Status</span>

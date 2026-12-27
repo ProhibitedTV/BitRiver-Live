@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"bitriver-live/internal/service"
 )
 
 // CORSConfig declares the origins allowed to access the API across domains.
@@ -54,11 +56,17 @@ func normalizeOrigin(origin string) (string, error) {
 	return fmt.Sprintf("%s://%s", strings.ToLower(parsed.Scheme), strings.ToLower(parsed.Host)), nil
 }
 
+// A BTCPay form POST uses its own state, browser proof and bound origin.
+// Never grant it credentialed cross-origin API access or a session context.
+func isBTCPayApproval(r *http.Request) bool {
+	return r.Method == http.MethodPost && r.URL.Path == service.BTCPayCallback
+}
+
 // corsMiddleware performs cors middleware and propagates validation or dependency failures to the caller.
 func corsMiddleware(policy corsPolicy, logger *slog.Logger, resolver *clientIPResolver, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := strings.TrimSpace(r.Header.Get("Origin"))
-		if origin == "" {
+		if origin == "" || isBTCPayApproval(r) {
 			next.ServeHTTP(w, r)
 			return
 		}

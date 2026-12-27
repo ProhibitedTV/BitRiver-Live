@@ -462,6 +462,48 @@
   margin-top: auto;
 }
 
+.creator-payments {
+  min-width: 0;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.creator-payments :is(p, h2) {
+  margin: 0;
+}
+
+.creator-payments :is(select, input) {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  color: var(--text);
+  background: var(--surface-alt);
+  padding: var(--space-sm);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  font: inherit;
+}
+
+.creator-payments > button {
+  justify-self: start;
+}
+
+.creator-payments__panel {
+  padding: var(--space-md);
+  border-inline-start: 3px solid var(--accent);
+  background: var(--surface-alt);
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.creator-payments__confirmation {
+  display: flex;
+  gap: var(--space-sm);
+  flex-wrap: wrap;
+  align-items: end;
+}
+
 .step-grid {
   display: grid;
   gap: var(--space-lg);
