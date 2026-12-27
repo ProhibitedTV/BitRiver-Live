@@ -149,7 +149,7 @@ func TestUpsertProfileCreatesProfile(t *testing.T) {
 
 	// second update clears top friends and replaces donation details
 	topFriends = []string{}
-	donation = []domain.CryptoAddress{{Currency: "btc", Address: "bc1xyz"}}
+	donation = []domain.CryptoAddress{{Currency: "btc", Address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}}
 	updated, err := store.UpsertProfile(owner.ID, ProfileUpdate{
 		TopFriends:        &topFriends,
 		DonationAddresses: &donation,
@@ -190,6 +190,10 @@ func TestUpsertProfileDonationValidation(t *testing.T) {
 		name     string
 		donation []domain.CryptoAddress
 	}{
+		{
+			name:     "invalid Bitcoin checksum",
+			donation: []domain.CryptoAddress{{Currency: "btc", Address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3tz"}},
+		},
 		{
 			name:     "invalid currency",
 			donation: []domain.CryptoAddress{{Currency: "et1", Address: "0xabc123"}},

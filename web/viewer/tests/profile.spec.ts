@@ -51,6 +51,12 @@ test.describe("profile page", () => {
     await expect(page.getByLabel("Banner URL")).toHaveValue(profileResponse.bannerUrl);
     await expect(page.getByLabel("Bio")).toHaveValue(profileResponse.bio);
 
+    const bitcoin = page.getByLabel("Bitcoin receiving address");
+    await bitcoin.fill("bitcoin:bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4?amount=1");
+    await page.getByRole("button", { name: /save profile/i }).click();
+    await expect(page.locator("form").getByRole("alert")).toContainText("Bitcoin mainnet receiving address");
+    expect(lastUpdatePayload).toBeUndefined();
+    await bitcoin.fill("bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4");
     await page.getByLabel("Bio").fill("Building a new stream schedule.");
     await page.getByLabel("Avatar URL").fill("https://cdn.example.com/new-avatar.png");
     await page.getByRole("button", { name: /save profile/i }).click();
@@ -58,5 +64,6 @@ test.describe("profile page", () => {
     await expect(page.getByText(/profile saved/i)).toBeVisible();
     await expect.poll(() => lastUpdatePayload?.avatarUrl).toBe("https://cdn.example.com/new-avatar.png");
     await expect.poll(() => lastUpdatePayload?.bio).toBe("Building a new stream schedule.");
+    expect(lastUpdatePayload.donationAddresses).toEqual([{currency: "BTC", address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}]);
   });
 });

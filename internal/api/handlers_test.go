@@ -3364,6 +3364,37 @@ func TestHandleUpsertProfileDonationValidation(t *testing.T) {
 		return handler, store, owner
 	}
 
+	t.Run("Bitcoin donations use the owner's validated receiving address", func(t *testing.T) {
+		handler, store, owner := setup(t)
+		channel, err := store.CreateChannel(owner.ID, "Test", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		const address = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0"
+		put := func(actor domain.User, dest string, name string, want int) {
+			t.Helper()
+			body, _ := json.Marshal(map[string]any{"displayName": name, "donationAddresses": []map[string]string{{"currency": "btc", "address": dest}}})
+			req := httptest.NewRequest(http.MethodPut, "/api/profiles/"+owner.ID, bytes.NewReader(body))
+			rec := httptest.NewRecorder()
+			handler.ProfileByID(rec, withUser(req, actor))
+			if rec.Code != want {
+				t.Fatalf("profile status %d, want %d", rec.Code, want)
+			}
+		}
+		put(domain.User{ID: "other"}, address, "Other", http.StatusForbidden)
+		put(owner, address, "Creator", http.StatusOK)
+		put(owner, address+"?amount=1", "Bad update", http.StatusBadRequest)
+		if saved, ok := store.GetUser(owner.ID); !ok || saved.DisplayName != "Creator" {
+			t.Fatal("failed update changed the account")
+		}
+		rec := httptest.NewRecorder()
+		handler.ChannelByID(rec, httptest.NewRequest(http.MethodGet, "/api/channels/"+channel.ID+"/playback", nil))
+		var playback channelPlaybackResponse
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &playback) != nil || len(playback.DonationAddresses) != 1 || playback.DonationAddresses[0].Address != address || playback.DonationAddresses[0].Currency != "BTC" {
+			t.Fatalf("unexpected public destinations: %v", playback.DonationAddresses)
+		}
+	})
+
 	t.Run("valid donation payload", func(t *testing.T) {
 		handler, _, owner := setup(t)
 		payload := map[string]interface{}{

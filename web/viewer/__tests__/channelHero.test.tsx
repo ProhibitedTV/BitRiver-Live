@@ -44,7 +44,7 @@ const baseData: ChannelPlaybackResponse = {
   },
   donationAddresses: [
     { currency: "eth", address: "0xabc123", note: "Main wallet" },
-    { currency: "btc", address: "bc1xyz" }
+    { currency: "btc", address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" }
   ],
   playback: undefined,
   chat: { roomId: "room-1" }
@@ -148,12 +148,12 @@ test("disables follow actions for channel owners", () => {
   ).toBeInTheDocument();
 });
 
-test("allows viewers to send a tip and surfaces confirmation", async () => {
+test("allows viewers to record a tip and surfaces confirmation", async () => {
   render(<ChannelHeader data={baseData} />);
 
-  fireEvent.click(screen.getByRole("button", { name: /send a tip/i }));
+  fireEvent.click(screen.getByRole("button", { name: /record a tip/i }));
 
-  const dialog = await screen.findByRole("dialog", { name: /send a tip/i });
+  const dialog = await screen.findByRole("dialog", { name: /record a tip/i });
   const amountInput = within(dialog).getByLabelText(/amount/i);
   fireEvent.change(amountInput, { target: { value: "7.5" } });
 
@@ -163,7 +163,7 @@ test("allows viewers to send a tip and surfaces confirmation", async () => {
   const messageInput = within(dialog).getByLabelText(/message/i);
   fireEvent.change(messageInput, { target: { value: "Keep the beats flowing" } });
 
-  fireEvent.click(within(dialog).getByRole("button", { name: /send tip/i }));
+  fireEvent.click(within(dialog).getByRole("button", { name: /save reference/i }));
 
   await waitFor(() => {
     expect(createTipMock).toHaveBeenCalledWith("chan-1", {
@@ -177,19 +177,19 @@ test("allows viewers to send a tip and surfaces confirmation", async () => {
   });
 
   await waitFor(() => {
-    expect(screen.getByText(/thanks for supporting deep space beats/i)).toBeInTheDocument();
+    expect(screen.getByText(/tip reference saved for deep space beats/i)).toBeInTheDocument();
   });
 
   await waitFor(() => {
-    expect(screen.queryByRole("dialog", { name: /send a tip/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /record a tip/i })).not.toBeInTheDocument();
   });
 });
 
 test("validates tip details before calling the API", async () => {
   render(<ChannelHeader data={baseData} />);
 
-  fireEvent.click(screen.getByRole("button", { name: /send a tip/i }));
-  const dialog = await screen.findByRole("dialog", { name: /send a tip/i });
+  fireEvent.click(screen.getByRole("button", { name: /record a tip/i }));
+  const dialog = await screen.findByRole("dialog", { name: /record a tip/i });
 
   const amountInput = within(dialog).getByLabelText(/amount/i);
   fireEvent.change(amountInput, { target: { value: "0" } });
@@ -214,19 +214,19 @@ test("surfaces tip submission errors", async () => {
 
   render(<ChannelHeader data={baseData} />);
 
-  fireEvent.click(screen.getByRole("button", { name: /send a tip/i }));
-  const dialog = await screen.findByRole("dialog", { name: /send a tip/i });
+  fireEvent.click(screen.getByRole("button", { name: /record a tip/i }));
+  const dialog = await screen.findByRole("dialog", { name: /record a tip/i });
 
   fireEvent.change(within(dialog).getByLabelText(/amount/i), { target: { value: "5" } });
   fireEvent.change(within(dialog).getByLabelText(/wallet reference/i), { target: { value: "abc" } });
 
-  fireEvent.click(within(dialog).getByRole("button", { name: /send tip/i }));
+  fireEvent.click(within(dialog).getByRole("button", { name: /save reference/i }));
 
   expect(
     await within(dialog).findByText(/payment provider unavailable/i)
   ).toBeInTheDocument();
   expect(createTipMock).toHaveBeenCalledTimes(1);
-  expect(screen.getByRole("dialog", { name: /send a tip/i })).toBeInTheDocument();
+  expect(screen.getByRole("dialog", { name: /record a tip/i })).toBeInTheDocument();
 });
 
 test("renders donation addresses and copies to clipboard", async () => {
@@ -247,7 +247,7 @@ test("renders donation addresses and copies to clipboard", async () => {
   expect(within(firstDonation).getByText(/0xabc123/i)).toBeInTheDocument();
   const secondDonation = donationItems[1];
   expect(within(secondDonation).getAllByText(/^BTC$/)).not.toHaveLength(0);
-  expect(within(secondDonation).getByText(/bc1xyz/i)).toBeInTheDocument();
+  expect(within(secondDonation).getByText(/bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4/i)).toBeInTheDocument();
 
   const copyButton = screen.getByRole("button", { name: /copy eth address/i });
   fireEvent.click(copyButton);
@@ -258,18 +258,18 @@ test("renders donation addresses and copies to clipboard", async () => {
 
   expect(await screen.findByText(/ETH address copied to clipboard\./i)).toBeInTheDocument();
 });
-test("returns focus to send a tip trigger when drawer closes", async () => {
+test("returns focus to record a tip trigger when drawer closes", async () => {
   render(<ChannelHeader data={baseData} />);
 
-  const trigger = screen.getByRole("button", { name: /send a tip/i });
+  const trigger = screen.getByRole("button", { name: /record a tip/i });
   trigger.focus();
   fireEvent.click(trigger);
 
-  await screen.findByRole("dialog", { name: /send a tip/i });
+  await screen.findByRole("dialog", { name: /record a tip/i });
   fireEvent.keyDown(window, { key: "Escape" });
 
   await waitFor(() => {
-    expect(screen.queryByRole("dialog", { name: /send a tip/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: /record a tip/i })).not.toBeInTheDocument();
   });
   expect(trigger).toHaveFocus();
 });

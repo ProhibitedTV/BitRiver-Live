@@ -15,6 +15,8 @@ import {
   unsubscribeChannel
 } from "../lib/viewer-api";
 import { TipDrawer } from "./TipDrawer";
+import { BitcoinDonation } from "./BitcoinDonation";
+import { isBitcoin, publicDestinations } from "../lib/bitcoin";
 import { DonationQRCode } from "./DonationQRCode";
 
 export type ChannelHeaderProps = {
@@ -37,7 +39,10 @@ export function ChannelHeader({ data, onFollowChange, onSubscriptionChange }: Ch
   const [tipOpen, setTipOpen] = useState(false);
   const tipTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
-  const donationAddresses = data.donationAddresses ?? [];
+  const donationAddresses = useMemo(() => publicDestinations(data.donationAddresses), [data.donationAddresses]);
+  const bitcoin = donationAddresses.filter(isBitcoin).filter((entry, index, all) =>
+    all.findIndex((item) => item.address === entry.address) === index
+  );
   const isOwner = user?.id === data.owner.id;
 
   useEffect(() => {
@@ -100,7 +105,7 @@ export function ChannelHeader({ data, onFollowChange, onSubscriptionChange }: Ch
 
   const handleOpenTip = () => {
     if (!user) {
-      setStatus("Sign in from the header to send a tip to this channel.");
+      setStatus("Sign in from the header to record a tip to this channel.");
       return;
     }
     setStatus(undefined);
@@ -183,10 +188,17 @@ export function ChannelHeader({ data, onFollowChange, onSubscriptionChange }: Ch
           >
             {subscription.subscribed ? `Subscribed${subscription.tier ? ` - ${subscription.tier}` : ""}` : "Subscribe"}
           </button>
+          {bitcoin.length > 0 && (
+            <BitcoinDonation
+              key={JSON.stringify([data.channel.id, ...bitcoin.map((item) => item.address)])}
+              creator={data.owner.displayName || data.channel.title}
+              destinations={bitcoin}
+            />
+          )}
           <button
-            className="pill-action pill-action--accent"
+            className="pill-action pill-action--ghost"
             onClick={handleOpenTip}
-            aria-label="Send a tip"
+            aria-label="Record a tip"
             ref={tipTriggerRef}
             type="button"
           >
@@ -196,7 +208,7 @@ export function ChannelHeader({ data, onFollowChange, onSubscriptionChange }: Ch
                 d="M10 2.75a2 2 0 0 1 2 2V6h1.25a3 3 0 0 1 3 3v.92a3.5 3.5 0 0 1-.58 1.93l-1.85 2.78a3.5 3.5 0 0 1-2.91 1.57H8a2 2 0 0 1-2-2v-4.07c0-.58.17-1.15.5-1.63L8.8 4.6A2 2 0 0 1 10 2.75ZM4 8.5h1v7H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z"
               />
             </svg>
-            Send a tip
+            Record a tip
           </button>
           <button className="pill-action pill-action--ghost" type="button" onClick={handleShare}>
             <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
@@ -261,7 +273,7 @@ export function ChannelAboutPanel({ data }: { data: ChannelPlaybackResponse }) {
   const [copyStatus, setCopyStatus] = useState<
     { type: "success" | "error"; message: string } | undefined
   >();
-  const donations = data.donationAddresses ?? [];
+  const donations = publicDestinations(data.donationAddresses);
   const socialLinks = data.profile.socialLinks ?? [];
 
   const handleCopy = async (address: string, currency: string) => {
@@ -383,12 +395,14 @@ export function ChannelAboutPanel({ data }: { data: ChannelPlaybackResponse }) {
                       </div>
                       <code>{donation.address}</code>
                     </div>
-                    <div className="donation-item__qr">
-                      <DonationQRCode
-                        value={donation.address}
-                        label={`${currencyLabel} address QR code`}
-                      />
-                    </div>
+                    {isBitcoin(donation) || /^[a-zA-Z0-9_-]+$/.test(donation.address) ? (
+                      <div className="donation-item__qr">
+                        <DonationQRCode
+                          value={isBitcoin(donation) ? `bitcoin:${donation.address}` : donation.address}
+                          label={`${currencyLabel} address QR code`}
+                        />
+                      </div>
+                    ) : null}
                     <button
                       type="button"
                       className="donation-item__copy-button"

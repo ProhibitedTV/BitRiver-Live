@@ -20,9 +20,11 @@
     "test:integration": "npm run lint && npm run test && npm run test:playwright"
   },
   "dependencies": {
+    "bitcoin-address-validation": "4.0.0",
     "hls.js": "1.7.5",
     "next": "16.5.3",
     "ovenplayer": "0.11.1",
+    "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
@@ -43,6 +45,7 @@
     "eslint-config-next": "16.5.3",
     "jest": "30.5.2",
     "jest-environment-jsdom": "30.5.2",
+    "jsqr": "1.4.0",
     "ts-jest": "29.4.15",
     "typescript": "6.0.3"
   },

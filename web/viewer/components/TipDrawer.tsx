@@ -227,10 +227,10 @@ export function TipDrawer({
         walletAddress: walletAddress.trim() ? walletAddress.trim() : undefined,
         message: message.trim() ? message.trim() : undefined
       });
-      onSuccess(`Thanks for supporting ${channelTitle}!`);
+      onSuccess(`Tip reference saved for ${channelTitle}.`);
       returnFocusRef?.current?.focus({ preventScroll: true });
     } catch (err) {
-      const fallback = "Unable to send the tip right now. Try again in a moment.";
+      const fallback = "Unable to save the reference right now. Try again in a moment.";
       setError(err instanceof Error ? err.message || fallback : fallback);
     } finally {
       setSubmitting(false);
@@ -253,12 +253,13 @@ export function TipDrawer({
         <header className="tip-drawer__header">
           <div className="stack" style={{ gap: "0.35rem" }}>
             <p className="muted">Support {channelTitle}</p>
-            <h2 id="tip-drawer-title">Send a tip</h2>
+            <h2 id="tip-drawer-title">Record a tip</h2>
           </div>
           <button type="button" className="tip-drawer__close" onClick={closeDrawer} aria-label="Close tip form">
             ×
           </button>
         </header>
+        <p className="muted">Already paid outside BitRiver? Save a reference for the creator. This form does not send money or verify a payment.</p>
         <form className="tip-drawer__form stack" onSubmit={handleSubmit}>
           <div className="tip-drawer__field-group">
             <label htmlFor="tip-amount">Amount</label>
@@ -363,7 +364,7 @@ export function TipDrawer({
           )}
           <div className="tip-drawer__actions">
             <button type="submit" className="primary-button" disabled={submitting}>
-              {submitting ? "Sending…" : "Send tip"}
+              {submitting ? "Saving…" : "Save reference"}
             </button>
             <button type="button" className="secondary-button" onClick={closeDrawer} disabled={submitting}>
               Cancel

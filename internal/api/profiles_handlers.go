@@ -136,22 +136,6 @@ func (h *Handler) handleUpsertProfile(userID string, w http.ResponseWriter, r *h
 		return
 	}
 
-	userUpdate := domain.UserUpdate{}
-	if req.DisplayName != nil {
-		userUpdate.DisplayName = req.DisplayName
-	}
-	if req.Email != nil {
-		userUpdate.Email = req.Email
-	}
-	if userUpdate.DisplayName != nil || userUpdate.Email != nil {
-		updatedUser, err := h.profilesService().UpdateUser(userID, userUpdate)
-		if err != nil {
-			WriteError(w, http.StatusBadRequest, err)
-			return
-		}
-		user = updatedUser
-	}
-
 	update := domain.ProfileUpdate{}
 	if req.Bio != nil {
 		update.Bio = req.Bio
@@ -194,6 +178,22 @@ func (h *Handler) handleUpsertProfile(userID string, w http.ResponseWriter, r *h
 			addresses = append(addresses, normalized)
 		}
 		update.DonationAddresses = &addresses
+	}
+
+	userUpdate := domain.UserUpdate{}
+	if req.DisplayName != nil {
+		userUpdate.DisplayName = req.DisplayName
+	}
+	if req.Email != nil {
+		userUpdate.Email = req.Email
+	}
+	if userUpdate.DisplayName != nil || userUpdate.Email != nil {
+		updatedUser, err := h.profilesService().UpdateUser(userID, userUpdate)
+		if err != nil {
+			WriteError(w, http.StatusBadRequest, err)
+			return
+		}
+		user = updatedUser
 	}
 
 	profile, err := h.profilesService().UpsertProfile(userID, update)

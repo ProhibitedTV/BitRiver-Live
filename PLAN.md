@@ -1,5 +1,23 @@
 # PLAN
 
+## Direct Bitcoin donations
+
+Use existing public profile addresses and playback data for optional on-chain
+Bitcoin mainnet donations. No signing, balances, external payment services,
+network lookups, transaction records or payment claims. No schema, CI or
+deployment changes. Public addresses reveal transaction history.
+
+1. Check Bitcoin address network, type, length and checksum before profile
+   writes. Keep the same guard for file and Postgres storage. Test vectors,
+   malformed data, ownership, unchanged account on errors and playback.
+2. Provide profile controls with local validation and preservation of existing
+   currencies. Pin browser dependencies without dropping portable lock entries.
+3. Offer a guest-accessible wallet handoff and local QR encoding. Use exact
+   whole satoshis, reject invalid amounts, keep self-reported tips separate,
+   and suppress invalid legacy destinations. Test QR decoding and no tip POST.
+4. Update operator guidance. Run build, browser checks, repository verification
+   and release scorecard. Use public fixtures only, never send funds.
+
 ## Multi-tab connection counts
 
 Send a count-only presence event to existing sockets when an extra tab opens

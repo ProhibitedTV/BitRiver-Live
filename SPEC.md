@@ -1,5 +1,14 @@
 # SPEC
 
+## Bitcoin support
+
+A creator can publish, change or remove a Bitcoin receiving address from
+Profile. Anyone on their channel can open a wallet or scan an equivalent
+payment request with an optional amount. The viewer can inspect the entire
+destination and approves any payment in their wallet. BitRiver never asks for
+private keys or infers payment from a click. Existing tip references remain
+available separately.
+
 ## Multiple tabs
 
 A second tab changes the visible connection total immediately. It does not

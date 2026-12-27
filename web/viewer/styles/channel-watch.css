@@ -167,6 +167,126 @@
   display: none;
 }
 
+.bitcoin-trigger {
+  background: var(--accent-gradient);
+  color: var(--accent-contrast);
+  border-color: transparent;
+}
+
+.bitcoin-trigger span {
+  font-size: 1.15em;
+}
+
+.bitcoin-dialog {
+  margin: auto;
+  width: min(26rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.bitcoin-dialog::backdrop {
+  background: rgb(5 6 10 / 76%);
+}
+
+.bitcoin-dialog__content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.8rem;
+  padding: clamp(1rem, 4vw, 1.25rem);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.bitcoin-dialog__content :is(h2, p) {
+  margin: 0;
+}
+
+.bitcoin-dialog__content :is(input, select) {
+  min-width: 0;
+  width: 100%;
+}
+
+.bitcoin-dialog__content select {
+  min-height: 44px;
+  padding: 0.5rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+}
+
+.bitcoin-dialog__heading,
+.bitcoin-dialog__actions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.bitcoin-dialog__heading button {
+  flex: 0 0 44px;
+  min-height: 44px;
+  font-size: 1.5rem;
+  padding: 0;
+}
+
+.bitcoin-dialog__network {
+  color: var(--accent);
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.bitcoin-dialog__request {
+  display: grid;
+  place-items: center;
+  min-height: 13rem;
+}
+
+.bitcoin-dialog__request svg {
+  max-width: 13rem;
+}
+
+@media (max-height: 760px) {
+  .bitcoin-dialog__content {
+    padding: 1rem;
+    gap: 0.65rem;
+  }
+
+  .bitcoin-dialog__request {
+    min-height: 11rem;
+  }
+
+  .bitcoin-dialog__request svg {
+    max-width: 11rem;
+  }
+}
+
+.bitcoin-dialog code {
+  background: var(--surface-alt);
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  user-select: all;
+  font-size: 0.9rem;
+}
+
+.bitcoin-dialog__actions {
+  flex-wrap: wrap;
+}
+
+.bitcoin-dialog__actions > * {
+  flex: 1 1 8rem;
+  text-align: center;
+  min-height: 44px;
+}
+
 .tip-drawer__backdrop {
   position: fixed;
   inset: 0;
@@ -391,7 +511,7 @@
 
 .donation-item {
   display: grid;
-  grid-template-columns: auto 1fr auto auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 0.75rem;
   align-items: center;
   padding: 0.75rem;
@@ -429,8 +549,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 4rem;
-  height: 4rem;
+  width: 8rem;
+  height: 8rem;
   padding: 0.25rem;
   border-radius: 0.75rem;
   border: 1px solid var(--border);
@@ -441,6 +561,17 @@
 .donation-item__qr-code {
   width: 100%;
   height: auto;
+}
+
+@media (max-width: 640px) {
+  .donation-item {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .donation-item__qr {
+    grid-area: 2 / 1 / 3 / -1;
+    justify-self: center;
+  }
 }
 
 .donation-item__heading {
