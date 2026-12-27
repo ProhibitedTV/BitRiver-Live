@@ -16,11 +16,11 @@ import (
 	"time"
 
 	"bitriver-live/internal/api"
-	"bitriver-live/internal/service"
 	"bitriver-live/internal/auth/oauth"
 	"bitriver-live/internal/observability/logging"
 	"bitriver-live/internal/observability/metrics"
 	"bitriver-live/internal/observability/tracing"
+	"bitriver-live/internal/service"
 	"bitriver-live/web"
 )
 
@@ -476,6 +476,15 @@ func rateLimitMiddleware(rl *rateLimiter, resolver *clientIPResolver, logger *sl
 			writeMiddlewareError(w, http.StatusTooManyRequests, "global rate limit exceeded")
 			return
 		}
+		if op := guestDonationOperation(r); op != noDonation {
+			ip, _ := resolveClientIP(r, resolver)
+			if retry := rl.donations.retryAfter(ip, op, rl.currentTime()); retry > 0 {
+				w.Header().Set("Cache-Control", "private, no-store")
+				w.Header().Set("Retry-After", fmt.Sprint(int((retry+time.Second-1)/time.Second)))
+				writeMiddlewareError(w, http.StatusTooManyRequests, "too many donation requests")
+				return
+			}
+		}
 		if shouldRateLimitAuthRequest(r) {
 			ip, _ := resolveClientIP(r, resolver)
 			key := ip
@@ -716,13 +725,7 @@ func authMiddleware(handler *api.Handler, next http.Handler) http.Handler {
 		}
 		// Auth routes can work without a session (login and challenge
 		// verification), but must honor CSRF and audit when one is present.
-		optionalAuth := strings.HasPrefix(path, "/api/auth/")
-		if r.Method == http.MethodPost {
-			if tail, ok := strings.CutPrefix(path, "/api/channels/"); ok {
-				id, action, _ := strings.Cut(tail, "/")
-				optionalAuth = id != "" && (action == "monetization/donations" || action == "monetization/donations/status")
-			}
-		}
+		optionalAuth := strings.HasPrefix(path, "/api/auth/") || guestDonationOperation(r) != noDonation
 		if path == "/api/viewer/me" && (r.Method == http.MethodGet || r.Method == http.MethodDelete) {
 			optionalAuth = true
 		}

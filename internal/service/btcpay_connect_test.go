@@ -94,7 +94,9 @@ func TestCreatorStoreLifecycle(t *testing.T) {
 		return grant, callback.Query().Get("state")
 	}
 	a, state := begin()
+	p.mu.Lock()
 	p.pending[ch.ID].expires = time.Now().Add(-time.Second)
+	p.mu.Unlock()
 	if p.Approve(t.Context(), state, a.Browser, srv.URL, storeTestKey) == nil {
 		t.Fatal("expired approval")
 	}

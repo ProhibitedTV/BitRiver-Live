@@ -2,8 +2,11 @@
 
 Creators receive payments through their own [BTCPay Server store](https://docs.btcpayserver.org/Developers/api/).
 BitRiver creates invoices and checks settlement over HTTPS. Your wallet or
-Lightning node handles funds. No wallet seed, spending key, webhook or public
-callback is needed. Keep the store API key private.
+Lightning node handles funds. Dashboard linking uses a single browser approval
+callback. Settlement is polled without payment webhooks. Keep the store API
+key private. Never provide a wallet seed or spending key to BitRiver.
+
+Before live use, complete the [mainnet preflight](bitcoin-mainnet-readiness.md).
 
 ## Connect from Creator
 
@@ -66,7 +69,9 @@ BitRiver **API** and a short list of BTCPay servers you administer or trust.
 - Let the API UID write to the data directory. Restart with
   `docker compose --env-file .env -f deploy/docker-compose.yml restart bitriver-live`.
   Dashboard connections are optional and intended for one API instance.
-  In-progress approvals expire on restart. An unavailable or invalid setup
+  Pending approvals are discarded on restart, replacement or after ten
+  minutes, even if nobody revisits the dashboard. Revoke unused keys in
+  BTCPay. An unavailable or invalid setup
   disables dashboard linking. Valid operator-managed bindings remain usable.
 - The API creates `deploy/data/btcpay-links.key` and encrypted records in
   `deploy/data/btcpay-links/`. Protect the directory and key with host
@@ -77,6 +82,25 @@ BitRiver **API** and a short list of BTCPay servers you administer or trust.
 - To pause self-service, remove the connection settings and restart.
   Removing an origin suspends its links. Restoring it can reactivate those
   links. Revoke old grants before restoring a backup or changing recipients.
+
+## Check access before upgrading
+
+- Use regular files. Symlinks for the settings, link key, link directory
+  or records are rejected. On Unix, give the API user exclusive access to
+  `btcpay-stores.json`, `btcpay-links.key` and individual link files (0600).
+  Use 0700 for `btcpay-links/`. The public allowlist `btcpay-connect.json`
+  can be 0644 but must not be group or world writable. Confirm these modes
+  as seen by the API container. On native Windows, restrict access with
+  host ACLs. Protect the parent data directory on every host.
+- Both types of connection require `GET /api/v1/api-keys/current`. BitRiver
+  checks the two invoice permissions against the exact store before first
+  use and again on use after one minute. Failed checks stop requests. The
+  API briefly caches a failure for five seconds. A provider 401 or 403
+  invalidates the previous success. Playback may still list the configured
+  method while the provider is unavailable.
+- Install the API and viewer together. Earlier status receipts cannot be
+  used after this upgrade. Let existing invoices finish or reconcile them
+  in BTCPay. Avoid resending funds when a status check stops working.
 
 ## Operator-managed Lightning or on-chain invoices
 
@@ -151,7 +175,7 @@ invoice paid to test this flow.
   channel and owner. Background tabs may refresh more slowly. Use the store
   for complete history, reconciliation and payments received while offline.
 - The API requires matching store, channel, owner, method, BTC amount,
-  settled invoice and settled payment evidence. It displays fully covered
+  settled invoice and distinct, identified settled payments. It displays fully covered
   overpayments at the amount paid. Archived, manually marked, partial, late
   or invalid payments do not produce a confirmation. Review exceptions in
   BTCPay. Static profile addresses and **Record a tip** cannot generate alerts.
@@ -159,9 +183,17 @@ invoice paid to test this flow.
   `/api/channels/{id}/monetization/donations`, guests can POST JSON
   `{"method":"lightning","sats":500}` to create an invoice and POST
   `{"receipt":"…"}` to the `/status` suffix to read its status. Keep the
-  returned receipt private. GET on the collection is owner-only. Signed-in
-  cookie requests retain BitRiver's CSRF checks. Creation is limited to 60
-  attempts per channel per minute per API instance.
+  returned receipt private. It binds the original invoice and recipient to
+  the amount and method for 24 hours. This does not extend the payment
+  window. Expired status access requires review in BTCPay. GET on the
+  collection is owner-only. Signed-in cookie requests retain CSRF checks.
+- Each API instance limits a client IP across channels to 10 creation
+  requests and 120 status requests per fixed minute. Client limits return
+  HTTP 429 and `Retry-After`. The table holds 8,192 client addresses and
+  temporarily refuses new clients when full. Configure trusted proxies
+  carefully to avoid pooling every viewer under one address. The channel
+  limit of 60 creation attempts per minute and 16 concurrent provider
+  calls per binding still applies.
 
 ## Disable or rotate an operator binding
 

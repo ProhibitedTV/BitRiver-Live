@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -23,13 +24,45 @@ type storeVault struct {
 
 var errVault = errors.New("BTCPay connection storage unavailable")
 
+// OpenBTCPayFile accepts only regular files. On POSIX, keep secrets
+// owner-only and prevent modification of the public server allowlist by
+// group or other accounts. Native Windows installations use host ACLs.
+func OpenBTCPayFile(path string) (*os.File, error) {
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, errVault
+	}
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	after, err := file.Stat()
+	mask := os.FileMode(0077)
+	if filepath.Base(path) == "btcpay-connect.json" {
+		mask = 0022
+	}
+	if err != nil || !os.SameFile(before, after) || !after.Mode().IsRegular() || (runtime.GOOS != "windows" && after.Mode().Perm()&mask != 0) {
+		file.Close()
+		return nil, errVault
+	}
+	return file, nil
+}
+
 func openVault(root string) (*storeVault, error) {
 	dir := filepath.Join(root, "btcpay-links")
 	if os.MkdirAll(dir, 0700) != nil {
 		return nil, errVault
 	}
+	info, err := os.Lstat(dir)
+	if err != nil || !info.IsDir() || (runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0) {
+		return nil, errVault
+	}
 	path := filepath.Join(root, "btcpay-links.key")
-	data, err := os.ReadFile(path)
+	var data []byte
+	key, err := OpenBTCPayFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		files, e := os.ReadDir(dir)
 		if e != nil || len(files) != 0 {
@@ -44,8 +77,15 @@ func openVault(root string) (*storeVault, error) {
 		if writePrivate(f, data) != nil {
 			return nil, errVault
 		}
-	} else if err != nil || len(data) != 32 {
-		return nil, errVault
+	} else {
+		if err != nil {
+			return nil, errVault
+		}
+		data, err = io.ReadAll(io.LimitReader(key, 33))
+		key.Close()
+		if err != nil || len(data) != 32 {
+			return nil, errVault
+		}
 	}
 	block, err := aes.NewCipher(data)
 	if err != nil {
@@ -110,7 +150,7 @@ func (v *storeVault) load(accept func(storeBinding) error) error {
 		if !item.Type().IsRegular() {
 			return errVault
 		}
-		file, err := os.Open(filepath.Join(v.dir, name))
+		file, err := OpenBTCPayFile(filepath.Join(v.dir, name))
 		if err != nil {
 			return errVault
 		}

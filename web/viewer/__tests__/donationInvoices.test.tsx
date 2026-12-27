@@ -1,3 +1,4 @@
+import { ViewerApiError } from "../lib/viewer-api-core";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { DonationFeed } from "../components/DonationFeed";
 import { InvoiceCheckout } from "../components/InvoiceCheckout";
@@ -103,4 +104,30 @@ test("owner feed quietly hydrates, retains history offline and announces new inv
   view.unmount();
   await tick(8000);
   expect(history).toHaveBeenCalledTimes(4);
+});
+
+test.each([400, 404, 410])("stops polling and hides checkout for a retired receipt (%i)", async (status) => {
+  jest.mocked(checkInvoice).mockRejectedValue(new ViewerApiError(status));
+  await checkout();
+  await tick(10000);
+  expect(screen.getByTestId("invoice-status")).toHaveTextContent("review");
+  expect(screen.queryByTestId("invoice-wallet")).toBeNull();
+  expect(checkInvoice).toHaveBeenCalledTimes(1);
+});
+
+test("a delayed pending result never reopens checkout after detection", async () => {
+  jest.mocked(checkInvoice).mockResolvedValueOnce({ status: "processing" }).mockResolvedValue({ status: "pending" });
+  await checkout();
+  await tick(10000);
+  expect(screen.getByTestId("invoice-status")).toHaveTextContent("review");
+  expect(screen.queryByTestId("invoice-wallet")).toBeNull();
+  expect(checkInvoice).toHaveBeenCalledTimes(2);
+});
+
+test("an issuance limit asks the viewer to wait without starting a payment", async () => {
+  jest.mocked(issueInvoice).mockRejectedValueOnce(new ViewerApiError(429));
+  await checkout();
+  expect(screen.getByRole("alert")).toHaveTextContent("Wait a minute");
+  expect(checkInvoice).not.toHaveBeenCalled();
+  expect(screen.queryByTestId("invoice-wallet")).toBeNull();
 });

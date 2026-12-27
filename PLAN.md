@@ -1,5 +1,29 @@
 # PLAN
 
+## BTCPay mainnet readiness
+
+Keep payments opt-in. No real keys, funds, deployment, CI, schema or
+deployment contract changes. Implement defensive controls in this order.
+
+1. Recheck exact Greenfield permissions for configured and restored stores
+   on use. Bound rechecks, expire staged grants and require private local
+   key files. Check cold start, renewal, outages and recovery with TLS
+   fixtures and temporary directories.
+2. Bind status receipts to the origin, store, recipient and exact invoice
+   terms with a bounded lifetime. Count unique settled payment evidence.
+   Exercise both payment methods, expiry, overpayment and reconciliation.
+3. Limit client traffic separately for checkout and polling. Preserve CSRF,
+   trusted proxy resolution and the existing store-wide capacity limits.
+   Exercise the assembled router and normal browser cadence.
+4. Record a readiness checklist covering keys, routing, observability,
+   settlement, incident response, rollout and remaining assurance gaps.
+   Run the complete verification gate, review the release scorecard and
+   use protected integration. The tests cannot certify a production host.
+5. Align the shared donation route classifier with ChannelByID for trailing
+   separators. Check creation, polling, session CSRF and owner-only routes
+   through local middleware and the assembled router. Rerun the full gate.
+
+
 ## First-channel authenticator enrollment
 
 A viewer can gain the creator role in an existing session before enrollment.
