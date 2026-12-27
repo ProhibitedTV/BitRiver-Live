@@ -122,6 +122,8 @@ count in the header measures the stream audience separately.
 - `presence_snapshot` replaces the current roster after a successful join.
 - `presence_join` adds or refreshes one visible user.
 - `presence_leave` removes one visible user.
+- `presence_counts` refreshes the totals when an existing chatter opens or
+  closes another tab. It leaves roster entries and the video audience alone.
 - One authenticated user with multiple active connections appears once in the
   user list and chatter count.
 - `viewerCount` is the room connection count; `chatterCount` is the de-duplicated

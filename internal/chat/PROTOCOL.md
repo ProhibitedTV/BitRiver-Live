@@ -155,7 +155,10 @@ remaining room clients receive `presence_leave`:
 
 `viewerCount` is the active WebSocket connection count for the chat room.
 `chatterCount` is the de-duplicated authenticated user count. A user with
-multiple tabs counts once in `users` and `chatterCount`.
+multiple tabs counts once in `users` and `chatterCount`. When an additional
+tab opens or closes while the user remains connected, other sockets receive
+`presence_counts` with only `channelId`, `viewerCount` and `chatterCount` in
+the presence payload. Keep the roster intact and update only the totals.
 
 Presence is live transport state only. It is not persisted as transcript
 history and should not be used as an audit record.

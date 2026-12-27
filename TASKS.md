@@ -1,5 +1,15 @@
 # TASKS
 
+## Multiple tabs
+
+- [x] 11. Count-only updates passed 12 repeated live socket tests and 38
+  focused viewer tests, including multi-tab totals, one roster entry per
+  user and independent video viewer counts.
+- [x] 12. Full verification passed again with 277 Jest tests, eight Docker
+  stages and the evidence scan. Six Linux race runs and the production build
+  passed. Playwright passed 74 cases with three desktop skips. The strict
+  scorecard passed. Protected CI remains required on the submitted commit.
+
 ## Actions and message removal
 
 - [x] 8. Documented /me and saved message deletion. API, storage and

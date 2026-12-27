@@ -1,5 +1,12 @@
 # PLAN
 
+## Multi-tab connection counts
+
+Send a count-only presence event to existing sockets when an extra tab opens
+or closes. Keep roster membership changes limited to first and final sockets.
+Verify both directions with multiple sockets and the viewer, including a
+separate video audience number. Repeat the integrated checks before merge.
+
 ## Actions and message removal (#1291)
 
 Use the existing authenticated message path for /me, with an additive action

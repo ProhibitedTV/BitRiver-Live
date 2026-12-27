@@ -1,5 +1,10 @@
 # SPEC
 
+## Multiple tabs
+
+A second tab changes the visible connection total immediately. It does not
+add a duplicate person or affect the video audience.
+
 ## Transcript consistency
 
 A viewer can send a text action and recognize it after refresh. When an owner

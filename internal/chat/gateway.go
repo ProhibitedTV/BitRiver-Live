@@ -761,6 +761,8 @@ func (g *Gateway) joinRoom(c *client, channelID string) (Event, *Event) {
 			presence := g.presenceDeltaLocked(channelID, user)
 			evt := Event{Type: EventTypePresenceJoin, Presence: &presence, OccurredAt: now}
 			joinEvent = &evt
+		} else {
+			joinEvent = g.presenceCountsLocked(channelID, now)
 		}
 	}
 
@@ -797,7 +799,7 @@ func (g *Gateway) leaveRoom(c *client, channelID string) *Event {
 	}
 	state.connections--
 	if state.connections > 0 {
-		return nil
+		return g.presenceCountsLocked(channelID, now)
 	}
 
 	user := state.user
@@ -814,6 +816,17 @@ func (g *Gateway) leaveRoom(c *client, channelID string) *Event {
 	}
 	evt := Event{Type: EventTypePresenceLeave, Presence: &presence, OccurredAt: now}
 	return &evt
+}
+
+func (g *Gateway) presenceCountsLocked(channelID string, now time.Time) *Event {
+	return &Event{
+		Type: EventTypePresenceCounts, OccurredAt: now,
+		Presence: &PresenceEvent{
+			ChannelID:    channelID,
+			ViewerCount:  g.roomConnectionCountLocked(channelID),
+			ChatterCount: len(g.presence[channelID]),
+		},
+	}
 }
 
 func (g *Gateway) presenceSnapshotLocked(channelID string, occurredAt time.Time) Event {

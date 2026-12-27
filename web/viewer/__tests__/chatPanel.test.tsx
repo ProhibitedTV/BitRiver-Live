@@ -183,6 +183,13 @@ test("replaces snapshots, applies room deltas once, and discards online state on
   expect(within(roster).getByText("Owner")).toHaveAttribute("data-badge-id", "owner");
   expect(within(screen.getByRole("log")).getByText("Owner")).toBeVisible();
   expect(screen.queryByText("Private")).not.toBeInTheDocument();
+  for (const viewerCount of [3, 1]) {
+    await act(async () => { emit("presence_counts", { chatterCount: 1, viewerCount }); });
+    expect(within(roster).getByText(viewerCount === 1 ? "1 chatter · 1 connection" : "1 chatter · 3 connections")).toBeVisible();
+    expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(roster).getByText("Studio")).toBeVisible();
+    expect(screen.getByText("87 viewers")).toBeVisible();
+  }
   await act(async () => {
     for (let i = 0; i < 2; i++) emit("presence_join", { user: guest, chatterCount: 2, viewerCount: 3 });
   });

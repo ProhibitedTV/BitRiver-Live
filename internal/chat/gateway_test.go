@@ -406,6 +406,11 @@ func TestGatewayPresenceSnapshotAndConnectionDeduping(t *testing.T) {
 	snapshotTwo := waitForEventType(t, viewerConnTwo, "presence_snapshot")
 	assertPresenceCounts(t, snapshotTwo, 2, 1)
 	assertPresenceUsers(t, snapshotTwo, []string{viewer.ID})
+	extraTab := waitForEventType(t, viewerConnOne, "presence_counts")
+	assertPresenceCounts(t, extraTab, 2, 1)
+	if presence := eventSection(t, extraTab, "presence"); presence["user"] != nil || presence["users"] != nil {
+		t.Fatal("count change must not expose which chatter opened another tab")
+	}
 
 	sendJSON(t, ownerConn, joinPayload)
 	waitForType(t, ownerConn, "ack")
@@ -414,6 +419,8 @@ func TestGatewayPresenceSnapshotAndConnectionDeduping(t *testing.T) {
 	assertPresenceUser(t, ownerJoin, owner.ID, "owner")
 
 	sendJSON(t, viewerConnTwo, map[string]string{"type": "leave", "channelId": channel.ID})
+	assertPresenceCounts(t, waitForEventType(t, ownerConn, "presence_counts"), 2, 2)
+	assertPresenceCounts(t, waitForEventType(t, viewerConnOne, "presence_counts"), 2, 2)
 	sendJSON(t, viewerConnOne, map[string]string{"type": "leave", "channelId": channel.ID})
 	viewerLeave := waitForEventType(t, ownerConn, "presence_leave")
 	assertPresenceCounts(t, viewerLeave, 1, 1)

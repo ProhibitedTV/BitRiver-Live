@@ -52,6 +52,9 @@ function compareMembers(left: ChatUser, right: ChatUser) {
 function updateRoster(previous: Roster | null, kind: string, presence: RoomPresence): Roster | null {
   const snapshot = kind === "presence_snapshot";
   if (!snapshot && !previous) return null;
+  if (kind === "presence_counts" && previous) {
+    return { ...previous, chatters: presence.chatterCount, connections: presence.viewerCount };
+  }
   const members = new Map(snapshot ? [] : previous?.members);
   const add = (user: ChatUser) => {
     if (user?.id && (members.size < MAX_ROSTER || members.has(user.id))) {
@@ -607,7 +610,7 @@ export function ChatPanel({
         }
         return;
       }
-      if (kind === "presence_snapshot" || kind === "presence_join" || kind === "presence_leave") {
+      if (kind === "presence_snapshot" || kind === "presence_counts" || kind === "presence_join" || kind === "presence_leave") {
         const presence = envelope.event?.presence;
         if (envelope.type === "event" && presence?.channelId === channelId) {
           setRoster((previous) => updateRoster(previous, kind, presence));

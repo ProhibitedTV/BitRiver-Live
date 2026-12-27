@@ -25,6 +25,8 @@ const (
 	// EventTypePresenceSnapshot represents the current visible room roster for
 	// a newly joined connection.
 	EventTypePresenceSnapshot EventType = "presence_snapshot"
+	// EventTypePresenceCounts changes totals without a membership delta.
+	EventTypePresenceCounts EventType = "presence_counts"
 	// EventTypePresenceJoin represents the first active connection for a user
 	// in a room.
 	EventTypePresenceJoin EventType = "presence_join"
