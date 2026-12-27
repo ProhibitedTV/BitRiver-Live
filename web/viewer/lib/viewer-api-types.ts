@@ -321,6 +321,7 @@ export type ChannelPlaybackResponse = {
 };
 
 export type UpdateProfilePayload = {
+  donationAddresses?: CryptoAddress[];
   displayName?: string;
   email?: string;
   bio?: string;

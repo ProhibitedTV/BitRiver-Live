@@ -347,6 +347,35 @@ func TestPostgresChatMessageHistoryPaging(t *testing.T) {
 	}
 }
 
+func TestPostgresBitcoinDonationAddress(t *testing.T) {
+	repo, cleanup, err := postgresRepositoryFactory(t)
+	if errors.Is(err, storage.ErrPostgresUnavailable) {
+		t.Skip("postgres repository unavailable in this build")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleanup != nil {
+		defer cleanup()
+	}
+	user, err := repo.CreateUser(storage.CreateUserParams{DisplayName: "Creator", Email: "donations@example.com", Password: "initial"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	addresses := []domain.CryptoAddress{{Currency: "btc", Address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"}}
+	if _, err := repo.UpsertProfile(user.ID, storage.ProfileUpdate{DonationAddresses: &addresses}); err != nil {
+		t.Fatal(err)
+	}
+	invalid := []domain.CryptoAddress{{Currency: "btc", Address: "bitcoin:" + addresses[0].Address}}
+	if _, err := repo.UpsertProfile(user.ID, storage.ProfileUpdate{DonationAddresses: &invalid}); err == nil {
+		t.Fatal("unexpected payment URI")
+	}
+	profile, ok := repo.GetProfile(user.ID)
+	if !ok || len(profile.DonationAddresses) != 1 || profile.DonationAddresses[0].Address != addresses[0].Address || profile.DonationAddresses[0].Currency != "BTC" {
+		t.Fatal("saved receiving address changed")
+	}
+}
+
 func TestPostgresProfileSocialLinksPersistence(t *testing.T) {
 	repo, cleanup, err := postgresRepositoryFactory(t)
 	if errors.Is(err, storage.ErrPostgresUnavailable) {

@@ -737,6 +737,10 @@ func (h *Handler) ChannelByID(w http.ResponseWriter, r *http.Request) {
 			}
 			donations := make([]cryptoAddressResponse, 0, len(profile.DonationAddresses))
 			for _, addr := range profile.DonationAddresses {
+				// Legacy profile rows may predate mainnet address validation.
+				if strings.EqualFold(strings.TrimSpace(addr.Currency), "BTC") && !domain.ValidBitcoinAddress(addr.Address) {
+					continue
+				}
 				donations = append(donations, cryptoAddressResponse{
 					Currency: addr.Currency,
 					Address:  addr.Address,

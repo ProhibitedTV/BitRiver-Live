@@ -41,6 +41,9 @@ func NormalizeDonationAddress(addr CryptoAddress) (CryptoAddress, error) {
 			return CryptoAddress{}, fmt.Errorf("donation address contains invalid characters")
 		}
 	}
+	if currency == "BTC" && !ValidBitcoinAddress(address) {
+		return CryptoAddress{}, fmt.Errorf("enter a valid Bitcoin mainnet receiving address without a payment link or amount")
+	}
 	note := strings.TrimSpace(addr.Note)
 	return CryptoAddress{Currency: currency, Address: address, Note: note}, nil
 }

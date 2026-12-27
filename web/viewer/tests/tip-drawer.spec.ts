@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import jsQR from "jsqr";
 
 const playbackResponse = {
   channel: {
@@ -28,7 +29,7 @@ const playbackResponse = {
   },
   donationAddresses: [
     { currency: "eth", address: "0xabc123", note: "Main" },
-    { currency: "btc", address: "bc1xyz" }
+    { currency: "btc", address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" }
   ],
   subscription: {
     subscribers: 3,
@@ -47,6 +48,70 @@ const chatTranscript = {
 };
 
 test.describe("Tip drawer", () => {
+  test("guests can scan or open an exact Bitcoin request without recording a tip", async ({ page, context }, testInfo) => {
+    const address = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4";
+    const second = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0";
+    let posts = 0;
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.route("**/api/viewer/me", (route) => route.fulfill({ json: { loginUrl: "/login" } }));
+    await page.route("**/api/channels/chan-42/playback", (route) => route.fulfill({ json: {
+      ...playbackResponse,
+      donationAddresses: [
+        { currency: "btc", address, note: "First" },
+        { currency: "BTC", address: second },
+        { currency: "BTC", address: address + "?amount=1" },
+      ],
+    } }));
+    await page.route("**/api/channels/chan-42/vods", (route) => route.fulfill({ json: { items: [] } }));
+    await page.route("**/api/channels/chan-42/chat**", (route) => route.fulfill({ json: [] }));
+    await page.route("**/monetization/tips", (route) => { posts++; return route.abort(); });
+    await page.goto("/channels/chan-42");
+    const trigger = page.getByTestId("donate-bitcoin");
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "Donate to DJ Nova" });
+    const link = dialog.getByTestId("bitcoin-wallet");
+    const input = dialog.getByLabel("Amount in sats (optional)");
+    await expect(link).toHaveAttribute("href", `bitcoin:${address}`);
+    await expect(dialog.getByRole("option")).toHaveCount(2);
+    await dialog.getByRole("combobox").selectOption(second);
+    await expect(dialog.getByTestId("bitcoin-destination")).toHaveText(second);
+    await input.fill("1.5");
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(link).toHaveCount(0);
+    await expect(dialog.getByRole("img")).toHaveCount(0);
+    await input.fill("12345");
+    const uri = `bitcoin:${second}?amount=0.00012345`;
+    await expect(link).toHaveAttribute("href", uri);
+    await page.screenshot({ path: testInfo.outputPath("bitcoin-desktop.png") });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(dialog).toBeInViewport();
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath("bitcoin-mobile.png") });
+    const image = await dialog.getByRole("img", { name: "Bitcoin payment QR code" }).screenshot();
+    const pixels = await page.evaluate(async (png) => {
+      const img = new Image();
+      img.src = "data:image/png;base64," + png;
+      await img.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(img, 0, 0);
+      return { data: Array.from(ctx.getImageData(0, 0, img.width, img.height).data), width: img.width, height: img.height };
+    }, image.toString("base64"));
+    expect(jsQR(new Uint8ClampedArray(pixels.data), pixels.width, pixels.height)?.data).toBe(uri);
+    await dialog.getByRole("button", { name: "Copy address" }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(second);
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(input).toHaveValue("");
+    await expect(link).toHaveAttribute("href", `bitcoin:${address}`);
+    await dialog.getByRole("button", { name: "Close Bitcoin donation" }).click();
+    await expect(dialog).toBeHidden();
+    expect(posts).toBe(0);
+  });
+
   test("keeps focus trapped while open", async ({ page }) => {
     await page.route("**/api/viewer/me", async (route) => {
       await route.fulfill({
@@ -91,8 +156,8 @@ test.describe("Tip drawer", () => {
 
     await page.goto("/channels/chan-42");
 
-    await page.getByRole("button", { name: /send a tip/i }).click();
-    const tipDialog = page.getByRole("dialog", { name: /send a tip/i });
+    await page.getByRole("button", { name: /record a tip/i }).click();
+    const tipDialog = page.getByRole("dialog", { name: /record a tip/i });
     await expect(tipDialog).toBeVisible();
 
     await expect.poll(() => page.evaluate(() => document.activeElement?.id)).toBe("tip-amount");

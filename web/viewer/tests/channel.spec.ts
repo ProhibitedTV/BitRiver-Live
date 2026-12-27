@@ -28,7 +28,7 @@ const basePlayback = {
   },
   donationAddresses: [
     { currency: "eth", address: "0xabc123", note: "Main" },
-    { currency: "btc", address: "bc1xyz" },
+    { currency: "btc", address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" },
   ],
   subscription: {
     subscribers: 3,
@@ -173,8 +173,8 @@ test.describe("channel route", () => {
     await expect.poll(() => lastPostedMessage).toBe("Hello from viewer");
     await expect(page.getByText("Hello from viewer")).toBeVisible();
 
-    await page.getByRole("button", { name: /send a tip/i }).click();
-    const tipDialog = page.getByRole("dialog", { name: /send a tip/i });
+    await page.getByRole("button", { name: /record a tip/i }).click();
+    const tipDialog = page.getByRole("dialog", { name: /record a tip/i });
     const amountInput = tipDialog.getByLabel("Amount");
     await expect(amountInput).toBeVisible();
     await expect(amountInput).toHaveValue("");
@@ -183,7 +183,7 @@ test.describe("channel route", () => {
     await tipDialog.getByLabel("Wallet reference").fill("txn-77");
     await tipDialog.getByLabel("Message (optional)").fill("Great vibes!");
     await expect(tipDialog.getByRole("alert")).toHaveCount(0);
-    await expect(tipDialog.getByRole("button", { name: /send tip/i })).toBeEnabled();
+    await expect(tipDialog.getByRole("button", { name: /save reference/i })).toBeEnabled();
     await tipDialog.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(tipDialog).toBeHidden();
   });
@@ -227,9 +227,9 @@ test.describe("channel route", () => {
     await expect(page.getByRole("textbox", { name: /chat message/i })).toHaveCount(0);
     await expect(page.getByRole("form", { name: "Send a chat message" })).toHaveCount(0);
 
-    const tipButton = page.getByRole("button", { name: /send a tip/i });
+    const tipButton = page.getByRole("button", { name: /record a tip/i });
     await tipButton.click();
-    await expect(page.getByText(/sign in from the header to send a tip/i)).toBeVisible();
+    await expect(page.getByText(/sign in from the header to record a tip/i)).toBeVisible();
 
     const followButton = page.getByRole("button", { name: /follow - 10 followers/i });
     await followButton.click();
@@ -383,11 +383,11 @@ test.describe("channel route", () => {
 
     await page.goto("/channels/chan-42");
 
-    await page.getByRole("button", { name: /send a tip/i }).click();
-    const tipDialog = page.getByRole("dialog", { name: /send a tip/i });
+    await page.getByRole("button", { name: /record a tip/i }).click();
+    const tipDialog = page.getByRole("dialog", { name: /record a tip/i });
     await tipDialog.getByLabel("Amount").fill("0.0005");
     await tipDialog.getByLabel("Wallet reference").fill("bad-ref");
-    await tipDialog.getByRole("button", { name: /send tip/i }).click();
+    await tipDialog.getByRole("button", { name: /save reference/i }).click();
 
     await expect(tipDialog.getByText(/invalid reference/i)).toBeVisible();
     await expect(tipDialog).toBeVisible();

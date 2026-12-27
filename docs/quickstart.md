@@ -128,6 +128,39 @@ The JSON snapshot omits stream keys, ingest endpoints, origin URLs and
 error details. Keep it private because it still includes accounts, chat
 and session data.
 
+### Accept Bitcoin donations
+
+1. In your wallet, create a dedicated Bitcoin mainnet receiving address.
+   A public address exposes transaction history. See the
+   [Bitcoin privacy guide](https://bitcoin.org/en/protect-your-privacy).
+2. Sign in as the channel owner, open **Profile** and find **Bitcoin
+   donations**. Paste just the receiving address and select **Save profile**.
+   Never enter a seed phrase, private key, payment link or exchange password.
+   BitRiver supports mainnet legacy, script hash, native SegWit and Taproot
+   addresses. The address appears on all channels owned by this profile.
+3. Open your channel as a guest. Choose **Donate Bitcoin** and compare the
+   complete address with the receiving address in your wallet. You can
+   inspect this flow without sending money.
+
+A viewer can leave the amount blank to choose it in their wallet, or enter
+a positive whole number of satoshis. **Open wallet** and the QR code carry
+the same [Bitcoin payment request](https://bips.dev/321/). **Copy address**
+copies only the address. Check the destination, amount and fee in the wallet
+before authorizing a transfer. Bitcoin payments are generally
+[irreversible](https://bitcoin.org/en/you-need-to-know).
+
+BitRiver does not hold keys, move funds, check the blockchain or confirm
+payment. This is an on-chain request. Lightning invoices are unsupported.
+**Record a tip** is a separate, optional signed-in form for reporting a
+reference after payment. A reference is self-reported and cannot prove
+receipt. Check your receiving wallet for confirmation.
+
+To stop offering donations, clear the address and save your profile. When
+rotating addresses, keep access to the old wallet because viewers may still
+have a previous request. Existing invalid BTC addresses are omitted from
+channel playback until corrected. The existing profile API accepts bare
+addresses with currency `BTC` in `donationAddresses`.
+
 ## Migration note for older local scripts
 
 BitRiver Live no longer ships `deploy/docker-compose.ome-custom.yml`, and `BITRIVER_OME_CUSTOM_CONFIG` is no longer used. The default quickstart and Compose flow already renders and mounts `deploy/ome/Server.generated.xml` automatically.

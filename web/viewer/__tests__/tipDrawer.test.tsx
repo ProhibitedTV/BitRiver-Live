@@ -65,7 +65,7 @@ describe("TipDrawer", () => {
     await act(async () => {
       await user.type(amountInput, "0.0005");
       await user.type(referenceInput, "txn-123");
-      await user.click(screen.getByRole("button", { name: /send tip/i }));
+      await user.click(screen.getByRole("button", { name: /save reference/i }));
     });
 
     await waitFor(() => {
@@ -84,27 +84,27 @@ describe("TipDrawer", () => {
     const trigger = screen.getByRole("button", { name: /open tip drawer/i });
 
     await user.click(trigger);
-    await screen.findByRole("dialog", { name: /send a tip/i });
+    await screen.findByRole("dialog", { name: /record a tip/i });
     fireEvent.keyDown(window, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /send a tip/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /record a tip/i })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
 
     await user.click(trigger);
-    const dialogForBackdrop = await screen.findByRole("dialog", { name: /send a tip/i });
+    const dialogForBackdrop = await screen.findByRole("dialog", { name: /record a tip/i });
     fireEvent.click(dialogForBackdrop.parentElement as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /send a tip/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /record a tip/i })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
 
     await user.click(trigger);
-    const dialogForClose = await screen.findByRole("dialog", { name: /send a tip/i });
+    const dialogForClose = await screen.findByRole("dialog", { name: /record a tip/i });
     await user.click(within(dialogForClose).getByRole("button", { name: /close tip form/i }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /send a tip/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /record a tip/i })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
 
     await user.click(trigger);
-    const dialogForCancel = await screen.findByRole("dialog", { name: /send a tip/i });
+    const dialogForCancel = await screen.findByRole("dialog", { name: /record a tip/i });
     await user.click(within(dialogForCancel).getByRole("button", { name: /cancel/i }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /send a tip/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /record a tip/i })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
   });
 
@@ -117,12 +117,12 @@ describe("TipDrawer", () => {
     const trigger = screen.getByRole("button", { name: /open tip drawer/i });
     await user.click(trigger);
 
-    const dialog = await screen.findByRole("dialog", { name: /send a tip/i });
+    const dialog = await screen.findByRole("dialog", { name: /record a tip/i });
     await user.type(within(dialog).getByLabelText(/amount/i), "0.5");
     await user.type(within(dialog).getByLabelText(/wallet reference/i), "hash-1");
-    await user.click(within(dialog).getByRole("button", { name: /send tip/i }));
+    await user.click(within(dialog).getByRole("button", { name: /save reference/i }));
 
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /send a tip/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /record a tip/i })).not.toBeInTheDocument());
     expect(trigger).toHaveFocus();
   });
 
@@ -157,7 +157,7 @@ describe("TipDrawer", () => {
     expect(referenceInput).toHaveValue("txn-btc-1");
     expect(messageInput).toHaveValue("Great stream");
 
-    await user.click(screen.getByRole("button", { name: /send tip/i }));
+    await user.click(screen.getByRole("button", { name: /save reference/i }));
 
     await waitFor(() => {
       expect(createTipMock).toHaveBeenCalledWith(

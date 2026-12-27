@@ -7,6 +7,7 @@ import { Card, CardBody, CardHeader } from "../../components/ui/Card";
 import { InlineAlert } from "../../components/ui/InlineAlert";
 import { useAuth } from "../../hooks/useAuth";
 import type { ProfileView, SocialLink } from "../../lib/viewer-api";
+import { bitcoinFields, donationUpdate } from "../../lib/bitcoin";
 import { fetchProfile, updateProfile } from "../../lib/viewer-api";
 
 type FormState = {
@@ -16,6 +17,7 @@ type FormState = {
   avatarUrl: string;
   bannerUrl: string;
   socialLinks: SocialLink[];
+  bitcoin: string[];
 };
 
 const defaultFormState: FormState = {
@@ -25,6 +27,7 @@ const defaultFormState: FormState = {
   avatarUrl: "",
   bannerUrl: "",
   socialLinks: [],
+  bitcoin: [""],
 };
 
 export default function ProfilePage() {
@@ -56,6 +59,7 @@ export default function ProfilePage() {
         avatarUrl: data.avatarUrl ?? "",
         bannerUrl: data.bannerUrl ?? "",
         socialLinks: data.socialLinks ?? [],
+        bitcoin: bitcoinFields(data.donationAddresses),
       });
     } catch (err) {
       setProfile(undefined);
@@ -79,7 +83,11 @@ export default function ProfilePage() {
       setSaving(true);
       setSaveError(undefined);
       setSuccessMessage(undefined);
+      const donationAddresses = profile?.userId === user.id
+        ? donationUpdate(profile.donationAddresses, formState.bitcoin)
+        : undefined;
       const updated = await updateProfile(user.id, {
+        ...(donationAddresses ? { donationAddresses } : {}),
         displayName: formState.displayName,
         email: formState.email,
         bio: formState.bio,
@@ -88,6 +96,9 @@ export default function ProfilePage() {
         socialLinks: formState.socialLinks,
       });
       setProfile(updated);
+      if (donationAddresses) {
+        setFormState((prev) => ({ ...prev, bitcoin: bitcoinFields(updated.donationAddresses) }));
+      }
       setSuccessMessage("Profile saved");
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Unable to save profile");
@@ -122,6 +133,7 @@ export default function ProfilePage() {
       avatarUrl: profile.avatarUrl ?? "",
       bannerUrl: profile.bannerUrl ?? "",
       socialLinks: profile.socialLinks ?? [],
+      bitcoin: bitcoinFields(profile.donationAddresses),
     });
     setSaveError(undefined);
     setSuccessMessage(undefined);
@@ -354,6 +366,45 @@ export default function ProfilePage() {
                       </div>
                     </CardBody>
                   </Card>
+
+                  {profile?.userId === user.id && (
+                    <Card className="workspace-card workspace-grid__full">
+                      <CardHeader className="workspace-card__header">
+                        <h2>Bitcoin donations</h2>
+                        <p className="muted" id="bitcoin-privacy">
+                          Optional. This address will be public on all your channels. Anyone can look up its transaction history.
+                          Use a dedicated Bitcoin mainnet receiving address. Never enter a private key or recovery phrase.
+                        </p>
+                      </CardHeader>
+                      <CardBody className="workspace-card__header">
+                        {formState.bitcoin.map((address, index) => (
+                          <div className="input-stack" key={index}>
+                            <label htmlFor={`bitcoin-address-${index}`}>
+                              Bitcoin receiving address{formState.bitcoin.length > 1 ? ` ${index + 1}` : ""}
+                            </label>
+                            <input
+                              id={`bitcoin-address-${index}`}
+                              data-testid={`bitcoin-address-${index}`}
+                              value={address}
+                              disabled={saving}
+                              autoComplete="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              aria-describedby="bitcoin-privacy bitcoin-clear"
+                              placeholder="bc1..., 1... or 3..."
+                              onChange={(event) => {
+                                const value = event.currentTarget.value;
+                                setFormState((prev) => ({
+                                  ...prev, bitcoin: prev.bitcoin.map((entry, i) => i === index ? value : entry)
+                                }));
+                              }}
+                            />
+                          </div>
+                        ))}
+                        <p className="muted" id="bitcoin-clear">Clear the address and save your profile to remove it.</p>
+                      </CardBody>
+                    </Card>
+                  )}
 
                   <Card className="workspace-card workspace-grid__full">
                     <CardHeader className="workspace-card__header">

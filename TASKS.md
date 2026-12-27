@@ -1,5 +1,23 @@
 # TASKS
 
+## Direct Bitcoin donations
+
+- [x] 1. Mainnet validation passed domain, storage and API tests for public
+  address vectors, ownership and guest playback. The production driver on
+  PostgreSQL 15 preserved the saved address after a rejected edit.
+- [x] 2. All five profile tests passed including add, reset, remove, address
+  validation and other currencies. Clean npm ci, audit (zero findings) and
+  the optional WASM lock check passed. Jest resolves the real ESM decoder.
+- [x] 3. Production build, 41 focused Jest checks and 12 browser checks
+  passed. Reran profile and handoff checks after layout changes. Decoding
+  a mobile QR screenshot recovered the exact URI, including 12,345 sats.
+  Clipboard, invalid input, Escape, no payment POST and manual tips passed.
+- [x] 4. Documented setup and privacy. The production build and verifier
+  with --viewer passed with 281 Jest tests and eight Docker stages.
+  Playwright passed 75 cases with three desktop skips. On the real local
+  stack, creator save, guest one-sat URI and removal passed. Strict scorecard
+  passed. No funds, wallet software or blockchain services were used.
+
 ## Multiple tabs
 
 - [x] 11. Count-only updates passed 12 repeated live socket tests and 38

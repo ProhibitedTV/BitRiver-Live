@@ -1,6 +1,6 @@
 import { mockAnonymousUser, mockAuthenticatedUser, renderWithProviders, viewerApiMocks } from "../test/test-utils";
 import userEvent from "@testing-library/user-event";
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import ProfilePage from "../app/profile/page";
 
 jest.mock("../hooks/useAuth");
@@ -65,6 +65,37 @@ describe("ProfilePage", () => {
     expect(screen.getByDisplayValue(profileFixture.bannerUrl)).toBeInTheDocument();
     expect(screen.getByDisplayValue(/sci-fi strategy games/i)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: /profile avatar/i })).toHaveAttribute("src", profileFixture.avatarUrl);
+  });
+
+  test("validates, publishes and removes Bitcoin without changing other addresses", async () => {
+    mockAuthenticatedUser({ id: "viewer-1", email: "viewer@example.com" });
+    const other = { currency: "ETH", address: "0xabc123", note: "Keep" };
+    const saved = { ...profileFixture, socialLinks: [], donationAddresses: [other] };
+    fetchProfileMock.mockResolvedValue(saved);
+    updateProfileMock.mockImplementation(async (_, payload) => ({
+      ...saved, donationAddresses: payload.donationAddresses ?? saved.donationAddresses
+    }));
+    renderWithProviders(<ProfilePage />);
+    const input = await screen.findByLabelText("Bitcoin receiving address");
+    const user = userEvent.setup();
+    for (const value of ["bitcoin:bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4?amount=1", "mipcBbFg9gMiCh81Kj8tqqdgoZub1ZJRfn", "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3tz"]) {
+      fireEvent.change(input, { target: { value } });
+      await submitProfileForm(user);
+      expect(await screen.findByRole("alert")).toHaveTextContent("mainnet receiving address");
+      expect(updateProfileMock).not.toHaveBeenCalled();
+    }
+    const address = "bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0";
+    fireEvent.change(input, { target: { value: ` ${address} ` } });
+    await submitProfileForm(user);
+    expect(updateProfileMock).toHaveBeenLastCalledWith("viewer-1", expect.objectContaining({
+      donationAddresses: [other, {currency: "BTC", address}]
+    }));
+    await user.clear(input);
+    await user.click(screen.getByRole("button", { name: /reset changes/i }));
+    expect(input).toHaveValue(address);
+    await user.clear(input);
+    await submitProfileForm(user);
+    expect(updateProfileMock).toHaveBeenLastCalledWith("viewer-1", expect.objectContaining({donationAddresses: [other]}));
   });
 
   test("saves profile changes and shows a confirmation", async () => {

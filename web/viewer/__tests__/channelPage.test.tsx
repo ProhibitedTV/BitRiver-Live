@@ -61,7 +61,7 @@ const basePlaybackResponse = {
   },
   donationAddresses: [
     { currency: "eth", address: "0xabc123", note: "Main" },
-    { currency: "btc", address: "bc1xyz" }
+    { currency: "btc", address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4" }
   ],
   subscription: {
     subscribers: 3,
@@ -299,11 +299,11 @@ describe("ChannelPage", () => {
     expect(screen.queryByRole("textbox", { name: /chat message/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("form", { name: "Send a chat message" })).not.toBeInTheDocument();
 
-    const tipButton = screen.getByRole("button", { name: /send a tip/i });
+    const tipButton = screen.getByRole("button", { name: /record a tip/i });
     await act(async () => {
       await user.click(tipButton);
     });
-    expect(await screen.findByText(/sign in from the header to send a tip/i)).toBeInTheDocument();
+    expect(await screen.findByText(/sign in from the header to record a tip/i)).toBeInTheDocument();
     expect(createTipMock).not.toHaveBeenCalled();
   });
 
