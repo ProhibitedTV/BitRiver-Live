@@ -51,6 +51,7 @@ type grant struct {
 	server, state, phase, reference string
 	expires                         time.Time
 	candidate                       *donationStore
+	timer                           *time.Timer
 }
 type CreatorStores struct {
 	*BTCPay
@@ -130,11 +131,23 @@ func validStoreKey(token string) bool {
 	return true
 }
 
+// dropGrant is called with mu held. Do not keep an approved but unclaimed
+// credential in memory until another creator happens to visit the dashboard.
+func (p *CreatorStores) dropGrant(id string) {
+	if g := p.pending[id]; g != nil {
+		if g.timer != nil {
+			g.timer.Stop()
+		}
+		g.candidate = nil
+		delete(p.pending, id)
+	}
+}
+
 func (p *CreatorStores) cleanup() {
 	now := time.Now()
 	for id, g := range p.pending {
 		if !now.Before(g.expires) {
-			delete(p.pending, id)
+			p.dropGrant(id)
 		}
 	}
 }
@@ -174,7 +187,15 @@ func (p *CreatorStores) Begin(ch domain.Channel, session, server string) (StoreA
 	}
 	browser := rand.Text()
 	g := &grant{channel: domain.Channel{ID: ch.ID, OwnerID: ch.OwnerID}, server: server, session: sha256.Sum256([]byte(session)), browser: sha256.Sum256([]byte(browser)), state: rand.Text(), reference: rand.Text(), phase: "waiting", expires: time.Now().Add(10 * time.Minute)}
+	p.dropGrant(ch.ID)
 	p.pending[ch.ID] = g
+	g.timer = time.AfterFunc(time.Until(g.expires), func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		if p.pending[ch.ID] == g {
+			p.dropGrant(ch.ID)
+		}
+	})
 	query := url.Values{
 		"applicationName": {"BitRiver Live"},
 		"permissions":     {createInvoicePermission, viewInvoicesPermission},
@@ -239,11 +260,7 @@ func (p *CreatorStores) verify(ctx context.Context, g *grant, token string) (*do
 	defer cancel()
 	cfg := storeBinding{ServerURL: g.server, ChannelID: g.channel.ID, OwnerID: g.channel.OwnerID, APIKey: token}
 	check := donationStore{storeBinding: cfg, client: btcpayClient(p.transport), slots: make(chan struct{}, 1)}
-	var key struct{ Permissions []string }
-	if check.greenfield(ctx, "/api/v1/api-keys/current", nil, &key) != nil {
-		return nil, ErrStoreCheck
-	}
-	cfg.StoreID = storeScope(key.Permissions)
+	cfg.StoreID = check.invoiceScope(ctx)
 	item, err := p.createStore(cfg)
 	if err != nil {
 		return nil, err
@@ -251,6 +268,8 @@ func (p *CreatorStores) verify(ctx context.Context, g *grant, token string) (*do
 	// Issue and re-read a disposable, unpaid invoice. Never send funds or
 	// expose the probe to a donor. The owner's store stays inactive until confirmed.
 	item.probe = true
+	item.scopeOK = true
+	item.scopeUntil = time.Now().Add(time.Minute)
 	probe := BTCPay{stores: map[string]*donationStore{cfg.ChannelID: item}}
 	invoice, err := probe.Issue(ctx, g.channel, "lightning", 1000)
 	if err != nil {
@@ -279,7 +298,7 @@ func (p *CreatorStores) Update(ch domain.Channel, session, action, ref string) e
 			return err
 		}
 		p.links.Delete(ch.ID)
-		delete(p.pending, ch.ID)
+		p.dropGrant(ch.ID)
 		return nil
 	}
 	g := p.pending[ch.ID]
@@ -299,6 +318,6 @@ func (p *CreatorStores) Update(ch domain.Channel, session, action, ref string) e
 	default:
 		return ErrConnectionInvalid
 	}
-	delete(p.pending, ch.ID)
+	p.dropGrant(ch.ID)
 	return nil
 }

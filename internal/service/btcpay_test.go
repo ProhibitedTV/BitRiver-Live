@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -21,7 +22,13 @@ var donationChannel = domain.Channel{ID: "chan1", OwnerID: "owner1"}
 
 func testStore(t *testing.T, serve http.HandlerFunc) *BTCPay {
 	t.Helper()
-	srv := httptest.NewTLSServer(serve)
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/v1/api-keys/current" {
+			fmt.Fprint(w, invoicePermissions)
+			return
+		}
+		serve(w, r)
+	}))
 	t.Cleanup(srv.Close)
 	cfg := fmt.Sprintf(`[{"channelId":"chan1","ownerId":"owner1","serverUrl":%q,"apiKey":%q,"storeId":"ourStore","methods":["lightning","onchain"]}]`, srv.URL, storeTestKey)
 	p, err := NewBTCPay(strings.NewReader(cfg), srv.Client().Transport)
@@ -32,7 +39,7 @@ func testStore(t *testing.T, serve http.HandlerFunc) *BTCPay {
 }
 
 const invoiceBase = "/api/v1/stores/ourStore/invoices"
-const settledExample = `{"id":"i1","storeId":"ourStore","currency":"BTC","amount":"0.0025","paidAmount":"0.0025","metadata":{"orderId":"bitriver:chan1:owner1","bitriverMethod":"lightning"},"status":"Settled","additionalStatus":"None","paymentMethods":[{"paymentMethodId":"BTC-LN","payments":[{"value":"0.0025","receivedDate":112,"status":"Settled"}]}]}`
+const settledExample = `{"id":"i1","storeId":"ourStore","currency":"BTC","amount":"0.0025","paidAmount":"0.0025","metadata":{"orderId":"bitriver:chan1:owner1","bitriverMethod":"lightning"},"status":"Settled","additionalStatus":"None","paymentMethods":[{"paymentMethodId":"BTC-LN","payments":[{"id":"payment1","value":"0.0025","receivedDate":112,"status":"Settled"}]}]}`
 
 func TestBTCPayInvoiceAndConfirmation(t *testing.T) {
 	for _, tc := range []struct{ method, id, dest string }{
@@ -108,7 +115,7 @@ func TestBTCPaySettlementEvidence(t *testing.T) {
 		p := testStore(t, func(w http.ResponseWriter, r *http.Request) {
 			fmt.Fprint(w, strings.Replace(settledExample, tc.from, tc.to, 1))
 		})
-		got, err := p.Status(t.Context(), donationChannel, p.store(donationChannel).receipt("i1"))
+		got, err := p.Status(t.Context(), donationChannel, p.store(donationChannel).receipt(receiptTerms{id: "i1", method: "lightning", sats: 250000, until: time.Now().Add(time.Minute).Unix()}))
 		if got.Status != tc.want || (err != nil) != (tc.want == "") {
 			t.Errorf("%s -> %s got %+v err %v", tc.from, tc.to, got, err)
 		}
@@ -158,5 +165,64 @@ func TestLightningEnvelope(t *testing.T) {
 		if domain.ValidLightningRequest(bad, 250000) {
 			t.Error("accepted malformed invoice")
 		}
+	}
+}
+
+func TestBTCPayReceiptTermsAndLifetime(t *testing.T) {
+	var requests atomic.Int32
+	p := testStore(t, func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		fmt.Fprint(w, settledExample)
+	})
+	store := p.store(donationChannel)
+	token := func(method string, sats int64, expires int64) string {
+		return store.receipt(receiptTerms{id: "i1", method: method, sats: sats, until: expires})
+	}
+	now := time.Now().Unix()
+	status, err := p.Status(t.Context(), donationChannel, token("lightning", 250000, now-1))
+	if err != nil || status.Status != "review" || requests.Load() != 0 {
+		t.Fatal("expired receipt should stop locally")
+	}
+	for _, receipt := range []string{token("lightning", 1000, now+60), token("onchain", 250000, now+60)} {
+		status, err = p.Status(t.Context(), donationChannel, receipt)
+		if err != nil || status.Status != "review" {
+			t.Fatal("changed invoice terms confirmed")
+		}
+	}
+	receipt := token("lightning", 250000, now+60)
+	other := donationStore{storeBinding: store.storeBinding}
+	other.ServerURL = "https://new.example"
+	if _, ok := other.readReceipt(receipt); ok {
+		t.Fatal("receipt followed provider change")
+	}
+}
+
+func TestBTCPayUniqueSettledEvidence(t *testing.T) {
+	var invoice providerInvoice
+	if err := json.Unmarshal([]byte(settledExample), &invoice); err != nil {
+		t.Fatal(err)
+	}
+	a := invoice.PaymentMethods[0].Payments[0]
+	a.Value = domain.MustParseMoney("0.00125")
+	b := a
+	b.ID = "payment2"
+	b.ReceivedDate = 113
+	invoice.PaymentMethods[0].Payments[0] = a
+	invoice.PaymentMethods[0].Payments = append(invoice.PaymentMethods[0].Payments, b)
+	if r, ok := settled(invoice); !ok || r.Sats != 250000 || r.ReceivedAt != 113 {
+		t.Fatal("distinct partial payments not reconciled")
+	}
+	for _, id := range []string{"", a.ID} {
+		invoice.PaymentMethods[0].Payments[1].ID = id
+		if _, ok := settled(invoice); ok {
+			t.Fatal("missing or duplicate payment identity counted")
+		}
+	}
+	b.Value = domain.MustParseMoney("0.00126")
+	invoice.PaymentMethods[0].Payments[1] = b
+	invoice.PaidAmount = domain.MustParseMoney("0.00251")
+	invoice.AdditionalStatus = "PaidOver"
+	if r, ok := settled(invoice); !ok || r.Sats != 251000 {
+		t.Fatal("overpayment not reconciled")
 	}
 }

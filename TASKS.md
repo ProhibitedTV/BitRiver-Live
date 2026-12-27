@@ -1,5 +1,31 @@
 # TASKS
 
+## BTCPay pre-launch assurance
+
+- [x] 1. Enforce key scope and storage protections, expire pending grants,
+  and exercise lifecycle checks using isolated fixtures.
+  Passed `go test -p 4 ./internal/service ./cmd/server -run "BTCPay|CreatorStore|Donation|Lightning" -count=1 -timeout=120s` and the Linux `go test -race` service subset, including Unix modes
+  and idle grant cleanup. The race run now synchronizes test fixture writes.
+- [x] 2. Bind status to invoice terms, deduplicate settled payments and
+  verify correct accounting and expiry. The focused Go and Linux race
+  checks passed again. Viewer tests passed for donationInvoices,
+  creatorPayments and bitcoin (17 tests).
+- [x] 3. Apply bounded client budgets to payment routes. Verify independent
+  limits, normal checkout polling and proxy-aware behavior. Passed
+  `go test -p 4 ./internal/server ./internal/api -run "Donation|BTCPay|RateLimit|CSRF|AuthMiddleware" -count=1 -timeout=120s`
+  and all 18 focused viewer tests, including the retry message.
+- [x] 4. Publish an operator control review, run local product verification
+  and check the release scorecard before protected integration.
+  Passed `./scripts/verify.sh --viewer` (Go, migrations, Compose, eight
+  local broadcast stages, lint, 296 Jest tests), production viewer build,
+  Playwright (77 passed, three desktop skips), 105-file link check and
+  strict PR scorecard. Windows skipped the Linux installer lifecycle.
+  Production digest enforcement was inactive in the local environment.
+  Isolated BTCPay 2.5.1 regtest verified store approval, an unpaid probe,
+  a 1,250 test-sat settlement on two nodes, both UIs, reload and encrypted
+  link recovery. The local harness adapted the network prefix, test MFA and
+  browser relay. No live funds, production host or on-chain end-to-end run.
+
 ## First-channel authenticator enrollment
 
 - [x] Check enrollment before authorization, offer sign-in setup and verify

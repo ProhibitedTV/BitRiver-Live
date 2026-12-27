@@ -27,6 +27,7 @@ type RateLimitConfig struct {
 }
 
 type rateLimiter struct {
+	donations        donationBudgets
 	global           *tokenBucket
 	loginLimit       int
 	loginWindow      time.Duration

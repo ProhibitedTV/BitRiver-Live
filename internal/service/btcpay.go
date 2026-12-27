@@ -15,6 +15,7 @@ import (
 	"regexp"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -75,6 +76,10 @@ type donationStore struct {
 	mu     sync.Mutex
 	window time.Time
 	issued int
+	// These fields share mu with the invoice budget. No lock spans network I/O.
+	scopeUntil time.Time
+	scopeOK    bool
+	refreshing chan struct{}
 }
 
 type BTCPay struct {
@@ -102,7 +107,7 @@ func NewBTCPay(config io.Reader, transport http.RoundTripper) (*BTCPay, error) {
 			return nil, bad
 		}
 		cfg.ServerURL = "https://" + origin.Host
-		if !invoiceIDPattern.MatchString(cfg.ChannelID) || !invoiceIDPattern.MatchString(cfg.OwnerID) || !invoiceIDPattern.MatchString(cfg.StoreID) || len(cfg.APIKey) < 16 || strings.ContainsAny(cfg.APIKey, " \r\n\t") || provider.stores[cfg.ChannelID] != nil {
+		if !invoiceIDPattern.MatchString(cfg.ChannelID) || !invoiceIDPattern.MatchString(cfg.OwnerID) || !invoiceIDPattern.MatchString(cfg.StoreID) || !validStoreKey(cfg.APIKey) || provider.stores[cfg.ChannelID] != nil {
 			return nil, bad
 		}
 		if len(cfg.Methods) == 0 {
@@ -148,6 +153,9 @@ func (p *BTCPay) Methods(channel domain.Channel) []string {
 }
 
 func (s *donationStore) request(ctx context.Context, path string, body any, out any) error {
+	if err := s.requireInvoiceScope(ctx); err != nil {
+		return err
+	}
 	return s.greenfield(ctx, "/api/v1/stores/"+s.StoreID+"/invoices"+path, body, out)
 }
 func (s *donationStore) greenfield(ctx context.Context, path string, body any, out any) error {
@@ -181,6 +189,12 @@ func (s *donationStore) greenfield(ctx context.Context, path string, body any, o
 		return ErrDonationUnavailable
 	}
 	defer res.Body.Close()
+	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+		s.mu.Lock()
+		s.scopeOK = false
+		s.scopeUntil = time.Now().Add(5 * time.Second)
+		s.mu.Unlock()
+	}
 	if res.StatusCode < 200 || res.StatusCode >= 300 {
 		return ErrDonationUnavailable
 	}
@@ -212,6 +226,7 @@ type providerMethod struct {
 	Destination     string
 	Due             domain.Money
 	Payments        []struct {
+		ID           string
 		Status       string
 		Value        domain.Money
 		ReceivedDate int64
@@ -229,12 +244,40 @@ func (s *donationStore) matches(v providerInvoice) bool {
 		v.Metadata.OrderID == s.order() && methodID(v.Metadata.BitriverMethod) != ""
 }
 
-// The public status endpoint can look up only a receipt minted for this
-// channel and invoice, never arbitrary store invoice IDs.
-func (s *donationStore) receipt(id string) string {
+// A status receipt is a short-lived read capability, independent of the
+// provider's payment expiry. Keep it useful during on-chain settlement.
+const receiptLifetime = 24 * time.Hour
+
+type receiptTerms struct {
+	id, method  string
+	sats, until int64
+}
+
+func (s *donationStore) receipt(terms receiptTerms) string {
+	payload := fmt.Sprintf("%s.%s.%d.%d", terms.id, terms.method, terms.sats, terms.until)
 	mac := hmac.New(sha256.New, []byte(s.APIKey))
-	fmt.Fprintf(mac, "bitriver-status-v1:%s:%s:%s", s.StoreID, s.order(), id)
-	return id + "." + hex.EncodeToString(mac.Sum(nil))
+	fmt.Fprintf(mac, "bitriver-status-v2\n%s\n%s\n%s\n%s", s.ServerURL, s.StoreID, s.order(), payload)
+	return payload + "." + hex.EncodeToString(mac.Sum(nil))
+}
+
+func (s *donationStore) readReceipt(value string) (receiptTerms, bool) {
+	if len(value) > 256 {
+		return receiptTerms{}, false
+	}
+	parts := strings.Split(value, ".")
+	if len(parts) != 5 || !invoiceIDPattern.MatchString(parts[0]) || methodID(parts[1]) == "" {
+		return receiptTerms{}, false
+	}
+	sats, err := strconv.ParseInt(parts[2], 10, 64)
+	if err != nil || sats <= 0 || sats > 2100000000000000 {
+		return receiptTerms{}, false
+	}
+	until, err := strconv.ParseInt(parts[3], 10, 64)
+	if err != nil {
+		return receiptTerms{}, false
+	}
+	terms := receiptTerms{id: parts[0], method: parts[1], sats: sats, until: until}
+	return terms, hmac.Equal([]byte(value), []byte(s.receipt(terms)))
 }
 
 func (s *donationStore) allowIssue() bool {
@@ -295,7 +338,8 @@ func (p *BTCPay) Issue(ctx context.Context, channel domain.Channel, method strin
 	if p.store(channel) != s {
 		return result, ErrDonationDisabled
 	}
-	return DonationInvoice{Receipt: s.receipt(v.ID), Sats: sats, Method: method, Destination: dest, ExpiresAt: v.ExpirationTime}, nil
+	terms := receiptTerms{id: v.ID, method: method, sats: sats, until: time.Now().Add(receiptLifetime).Unix()}
+	return DonationInvoice{Receipt: s.receipt(terms), Sats: sats, Method: method, Destination: dest, ExpiresAt: v.ExpirationTime}, nil
 }
 
 // Accept a receipt only when the provider reports both a fully settled
@@ -306,6 +350,7 @@ func settled(v providerInvoice) (DonationReceipt, bool) {
 		return empty, false
 	}
 	var received, paid int64
+	seen := make(map[string]bool)
 	for _, pm := range v.PaymentMethods {
 		if pm.PaymentMethodID != methodID(v.Metadata.BitriverMethod) {
 			continue
@@ -314,9 +359,12 @@ func settled(v providerInvoice) (DonationReceipt, bool) {
 			if payment.Status != "Settled" || payment.Value.MinorUnits() <= 0 || payment.ReceivedDate <= 0 {
 				continue
 			}
-			if payment.Value.MinorUnits() > 2100000000000000-paid {
+			// A payment ID identifies one provider ledger entry even if
+			// the response repeats the entry in another payment method row.
+			if strings.TrimSpace(payment.ID) == "" || seen[payment.ID] || payment.Value.MinorUnits() > 2100000000000000-paid {
 				return empty, false
 			}
+			seen[payment.ID] = true
 			paid += payment.Value.MinorUnits()
 			received = max(received, payment.ReceivedDate)
 		}
@@ -333,16 +381,26 @@ func (p *BTCPay) Status(ctx context.Context, channel domain.Channel, receipt str
 	if s == nil {
 		return result, ErrDonationDisabled
 	}
-	id, _, ok := strings.Cut(receipt, ".")
-	if !ok || !invoiceIDPattern.MatchString(id) || !hmac.Equal([]byte(receipt), []byte(s.receipt(id))) {
+	terms, ok := s.readReceipt(receipt)
+	if !ok {
 		return result, ErrDonationInvalid
 	}
+	if time.Now().Unix() >= terms.until {
+		return DonationStatus{Status: "review"}, nil
+	}
+	id := terms.id
 	var v providerInvoice
 	if err := s.request(ctx, "/"+id+"?includePaymentMethods=true", nil, &v); err != nil {
 		return result, err
 	}
+	if p.store(channel) != s {
+		return result, ErrDonationDisabled
+	}
 	if v.ID != id || !s.matches(v) {
 		return result, ErrDonationUnavailable
+	}
+	if v.Amount.MinorUnits() != terms.sats || v.Metadata.BitriverMethod != terms.method {
+		return DonationStatus{Status: "review"}, nil
 	}
 	result.Status = "pending"
 	if _, ok := settled(v); ok {
@@ -375,6 +433,9 @@ func (p *BTCPay) Recent(ctx context.Context, channel domain.Channel) ([]Donation
 	path := "?status=Settled&take=50&includePaymentMethods=true&orderId=" + url.QueryEscape(s.order())
 	if err := s.request(ctx, path, nil, &rows); err != nil {
 		return nil, err
+	}
+	if p.store(channel) != s {
+		return nil, ErrDonationDisabled
 	}
 	if rows == nil {
 		return nil, ErrDonationUnavailable

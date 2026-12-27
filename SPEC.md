@@ -1,5 +1,13 @@
 # SPEC
 
+## BTCPay pre-launch assurance
+
+Only a least-privileged grant for the intended recipient may serve checkout.
+Keep store secrets private and short-lived grants bounded. Confirmations must
+match issued terms and distinct settled payments. Share provider capacity
+fairly without interfering with authentication or playback. Operators need
+a documented go/no-go decision with evidence before live use.
+
 ## Creator BTCPay connections
 
 Channel owners can approve one store in BTCPay, verify Lightning readiness

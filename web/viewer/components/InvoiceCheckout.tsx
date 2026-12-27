@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { DonationMethod } from "../lib/viewer-api-types";
+import { ViewerApiError } from "../lib/viewer-api-core";
 import { satsToBTC } from "../lib/bitcoin";
 import { checkInvoice, invoiceUri, issueInvoice, methodLabel, type Invoice, type InvoiceStatus } from "../lib/viewer-api-donations";
 import { DonationQRCode } from "./DonationQRCode";
@@ -23,7 +24,7 @@ type Props = {
 export function InvoiceCheckout({ channelId, method, lockMethod }: Props) {
   const [sats, setSats] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState("");
   const [invoice, setInvoice] = useState<Invoice>();
   const active = useRef<AbortController | null>(null);
   const btc = satsToBTC(sats);
@@ -37,7 +38,7 @@ export function InvoiceCheckout({ channelId, method, lockMethod }: Props) {
     active.current = controller;
     setBusy(true);
     lockMethod(true);
-    setError(false);
+    setError("");
     try {
       const next = await issueInvoice(channelId, method, Number(sats), controller.signal);
       if (controller.signal.aborted) return;
@@ -46,12 +47,14 @@ export function InvoiceCheckout({ channelId, method, lockMethod }: Props) {
         throw new Error("Invalid invoice");
       }
       setInvoice(next);
-    } catch {
+    } catch (err) {
       if (controller.signal.aborted) return;
       active.current = null;
       lockMethod(false);
       setBusy(false);
-      setError(true);
+      setError(err instanceof ViewerApiError && err.status === 429
+        ? "Too many requests. Wait a minute before trying again."
+        : "Couldn’t create an invoice. Try again in a moment.");
     }
   }
 
@@ -71,7 +74,7 @@ export function InvoiceCheckout({ channelId, method, lockMethod }: Props) {
       <button type="submit" className="primary-button" disabled={!btc || busy} data-testid="invoice-create">
         {busy ? "Creating invoice…" : "Create invoice"}
       </button>
-      {error && <p className="error" role="alert">Couldn’t create an invoice. Try again in a moment.</p>}
+      {error && <p className="error" role="alert">{error}</p>}
     </form>
   );
 }
@@ -89,15 +92,27 @@ function InvoicePayment({ channelId, invoice }: { channelId: string; invoice: In
     const { signal } = controller;
     let timer: ReturnType<typeof setTimeout>;
     const expiry = setTimeout(() => setTimedOut(true), Math.max(0, invoice.expiresAt * 1000 - Date.now()));
+    let detected = false;
     async function refresh() {
       try {
         const result = await checkInvoice(channelId, invoice.receipt, signal);
         if (signal.aborted) return;
+        if (result.status === "processing") detected = true;
+        if (detected && result.status === "pending") {
+          setStatus("review");
+          setOffline(false);
+          return;
+        }
         setStatus(result.status);
         setOffline(false);
         if (result.status !== "pending" && result.status !== "processing") return;
-      } catch {
+      } catch (err) {
         if (signal.aborted) return;
+        if (err instanceof ViewerApiError && [400, 404, 410].includes(err.status)) {
+          setStatus("review");
+          setOffline(false);
+          return;
+        }
         setOffline(true);
       }
       timer = setTimeout(refresh, 5000);
