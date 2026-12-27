@@ -39,6 +39,7 @@ type Handler struct {
 	AnalyticsService      service.AnalyticsUseCase
 	SystemService         service.SystemHealthUseCase
 	MonetizationService   service.MonetizationUseCase
+	Donations             service.DonationInvoices
 	PaymentService        *service.PaymentService
 	WebhookSecrets        map[string]string
 	Setup                     SetupManager
@@ -90,6 +91,7 @@ type Dependencies struct {
 	AnalyticsService      service.AnalyticsUseCase
 	SystemService         service.SystemHealthUseCase
 	MonetizationService   service.MonetizationUseCase
+	Donations             service.DonationInvoices
 	PaymentService        *service.PaymentService
 }
 
@@ -118,6 +120,7 @@ func NewHandler(deps Dependencies) *Handler {
 		SystemService:         deps.SystemService,
 		MonetizationService:   deps.MonetizationService,
 		PaymentService:            deps.PaymentService,
+		Donations:                 deps.Donations,
 		WebhookSecrets:            map[string]string{},
 		InstallerPreflightService: newHostInstallerPreflightChecker(),
 		Logger:                    slog.Default(),

@@ -188,9 +188,11 @@ export function ChannelHeader({ data, onFollowChange, onSubscriptionChange }: Ch
           >
             {subscription.subscribed ? `Subscribed${subscription.tier ? ` - ${subscription.tier}` : ""}` : "Subscribe"}
           </button>
-          {bitcoin.length > 0 && (
+          {(bitcoin.length > 0 || Boolean(data.donationMethods?.length)) && (
             <BitcoinDonation
-              key={JSON.stringify([data.channel.id, ...bitcoin.map((item) => item.address)])}
+              channelId={data.channel.id}
+              methods={data.donationMethods}
+              key={JSON.stringify([data.channel.id, data.donationMethods, ...bitcoin.map((item) => item.address)])}
               creator={data.owner.displayName || data.channel.title}
               destinations={bitcoin}
             />
@@ -371,7 +373,7 @@ export function ChannelAboutPanel({ data }: { data: ChannelPlaybackResponse }) {
         <h4>Support</h4>
         {donations.length > 0 ? (
           <>
-            <p className="muted">Donation addresses.</p>
+            <p className="muted">Direct address payments are untracked.</p>
             <ul className="donation-list" role="list">
               {donations.map((donation, index) => {
                 const currencyLabel = donation.currency
@@ -423,7 +425,7 @@ export function ChannelAboutPanel({ data }: { data: ChannelPlaybackResponse }) {
             </ul>
           </>
         ) : (
-          <p className="muted">No donation addresses yet.</p>
+          <p className="muted">{data.donationMethods?.length ? "Use Donate Bitcoin for a payment invoice." : "No donation addresses yet."}</p>
         )}
         {copyStatus && (
           <p

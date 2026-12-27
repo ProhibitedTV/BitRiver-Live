@@ -25,6 +25,7 @@ __pycache__/
 
 # App data
 /data/
+/deploy/data/
 .env
 /artifacts/
 /.artifacts/

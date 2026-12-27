@@ -123,6 +123,7 @@ type playbackStreamResponse struct {
 }
 
 type channelPlaybackResponse struct {
+	DonationMethods   []string                   `json:"donationMethods,omitempty"`
 	Channel           channelPublicResponse      `json:"channel"`
 	Owner             channelOwnerResponse       `json:"owner"`
 	Profile           profileSummaryResponse     `json:"profile"`
@@ -755,6 +756,9 @@ func (h *Handler) ChannelByID(w http.ResponseWriter, r *http.Request) {
 				DonationAddresses: donations,
 				Live:              channel.LiveState == "live" || channel.LiveState == "starting",
 				Follow:            follow,
+			}
+			if h.Donations != nil {
+				response.DonationMethods = h.Donations.Methods(channel)
 			}
 			if state, err := h.subscriptionState(channel.ID, viewer); err == nil {
 				response.Subscription = &state

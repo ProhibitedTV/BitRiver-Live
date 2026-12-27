@@ -1,5 +1,32 @@
 # PLAN
 
+## Lightning and automatic confirmations
+
+Use BTCPay Server's Greenfield API as the invoice ledger. A private, optional
+operator file inside the existing API data mount binds each channel and owner
+to a scoped store. No new env keys, Compose, OME, schema or CI changes.
+Only the trusted backend calls the configured HTTPS origin. Disallow redirects,
+bound requests and keep keys out of playback, browser output and errors.
+
+1. Issue fixed-sat invoices restricted to Lightning or on-chain. Validate
+   store, order, method, amount and actual settled payments before reporting
+   receipt. Test fixtures through a TLS server, including partial, expired,
+   manual, duplicated and wrong-channel results.
+2. Wire the optional integration through the server. Allow only invoice
+   creation and scoped status for guests. Keep creator history private.
+   Exercise the real HTTP middleware including cookie CSRF.
+3. Show invoice QR, wallet actions and automatic status to guests. Retain
+   untracked address payments. Add a Live workspace feed that recovers recent
+   results on load, announces new settlements once and handles outages.
+4. Document store setup, scope and limitations. Run the local product suite,
+   browser checks and protected integration. No production keys, real payments
+   or external wallet launches.
+
+Risks include confusing self-reports with payment, stale invoices, exposing store
+secrets, repeated requests and delayed on-chain settlement. Treat the store as
+authoritative and poll while open. No provider configured means no new payment
+button or external request.
+
 ## Direct Bitcoin donations
 
 Use existing public profile addresses and playback data for optional on-chain

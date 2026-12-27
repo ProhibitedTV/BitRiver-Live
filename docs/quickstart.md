@@ -130,6 +130,14 @@ and session data.
 
 ### Accept Bitcoin donations
 
+For **Lightning** or on-chain invoices with automatic confirmations, have
+your operator [connect your BTCPay store](bitcoin-invoices.md). Guests can
+then select **Donate Bitcoin**, choose a method, enter whole sats and
+select **Create invoice**. Open **Live** to see settled donations arrive.
+You can use invoices without saving a public address.
+
+#### Direct on-chain donations without tracking
+
 1. In your wallet, create a dedicated Bitcoin mainnet receiving address.
    A public address exposes transaction history. See the
    [Bitcoin privacy guide](https://bitcoin.org/en/protect-your-privacy).
@@ -149,13 +157,13 @@ copies only the address. Check the destination, amount and fee in the wallet
 before authorizing a transfer. Bitcoin payments are generally
 [irreversible](https://bitcoin.org/en/you-need-to-know).
 
-BitRiver does not hold keys, move funds, check the blockchain or confirm
-payment. This is an on-chain request. Lightning invoices are unsupported.
+Direct profile addresses are untracked. Payments to these addresses
+do not appear in the creator's invoice history.
 **Record a tip** is a separate, optional signed-in form for reporting a
 reference after payment. A reference is self-reported and cannot prove
 receipt. Check your receiving wallet for confirmation.
 
-To stop offering donations, clear the address and save your profile. When
+To remove direct donations, clear the address and save your profile. When
 rotating addresses, keep access to the old wallet because viewers may still
 have a previous request. Existing invalid BTC addresses are omitted from
 channel playback until corrected. The existing profile API accepts bare

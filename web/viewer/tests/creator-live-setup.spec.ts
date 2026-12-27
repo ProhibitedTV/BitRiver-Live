@@ -69,6 +69,7 @@ test.describe("creator live setup", () => {
           live: isLive,
           follow: { followers: 0, following: false },
           donationAddresses: [],
+          donationMethods: ["lightning"],
           subscription: { subscribers: 0, subscribed: false },
           playback: isLive
             ? {
@@ -146,7 +147,16 @@ test.describe("creator live setup", () => {
       });
     });
 
+    let donationChecks = 0;
+    await page.route(`**/api/channels/${channelId}/monetization/donations`, (route) => {
+      const row = { id: "unique", sats: 750, method: "lightning", receivedAt: 1710000000 };
+      return route.fulfill({ json: { receipts: donationChecks++ ? [row] : [] } });
+    });
     await page.goto(`/creator/live/${channelId}`);
+    const donations = page.getByTestId("creator-donations");
+    await expect(donations).toContainText("No confirmed donations yet.");
+    await expect(donations.getByTestId("donation-notice")).toHaveText("750 sats received via Lightning.", { timeout: 15000 });
+    await expect(donations.getByRole("listitem")).toHaveCount(1);
 
     await expect(page.getByRole("heading", { level: 2, name: /creator live setup studio/i })).toBeVisible();
     const studioNav = page.getByRole("navigation", { name: /creator live setup channel tools/i });
