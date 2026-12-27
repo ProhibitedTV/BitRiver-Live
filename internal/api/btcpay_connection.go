@@ -29,6 +29,15 @@ func (h *Handler) handleDonationStore(ch domain.Channel, w http.ResponseWriter, 
 		info := service.ConnectionInfo{Phase: "disabled"}
 		if enabled {
 			info = stores.Info(ch, session)
+			if info.Phase != "managed" {
+				enrolled, valid := h.storeMFAStatus(w, actor.ID)
+				if !valid {
+					return
+				}
+				if !enrolled {
+					info = service.ConnectionInfo{Phase: "enrollment"}
+				}
+			}
 		} else if h.Donations != nil && len(h.Donations.Methods(ch)) > 0 {
 			info.Phase = "managed"
 		}
@@ -60,6 +69,14 @@ func (h *Handler) handleDonationStore(ch domain.Channel, w http.ResponseWriter, 
 	}
 	switch req.Action {
 	case "begin":
+		enrolled, valid := h.storeMFAStatus(w, actor.ID)
+		if !valid {
+			return
+		}
+		if !enrolled {
+			WriteError(w, http.StatusForbidden, errors.New("set up your authenticator at sign-in first"))
+			return
+		}
 		if !h.allowMFAAttempt(w, r, "store-start:"+actor.ID) {
 			return
 		}
@@ -85,6 +102,15 @@ func (h *Handler) handleDonationStore(ch domain.Channel, w http.ResponseWriter, 
 		return
 	}
 	WriteJSON(w, http.StatusOK, stores.Info(ch, session))
+}
+
+func (h *Handler) storeMFAStatus(w http.ResponseWriter, userID string) (bool, bool) {
+	settings, exists, err := h.authUsersService().GetMFASettings(userID)
+	if err != nil {
+		WriteError(w, http.StatusServiceUnavailable, errors.New("authenticator unavailable"))
+		return false, false
+	}
+	return exists && settings.Enabled, true
 }
 
 func storeError(w http.ResponseWriter, err error) {

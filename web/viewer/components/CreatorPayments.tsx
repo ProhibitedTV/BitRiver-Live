@@ -9,7 +9,7 @@ import { Button, buttonClassName } from "./ui/Button";
 
 type Channel = Pick<ManagedChannel, "id" | "title">;
 
-export function CreatorPayments({ channels }: { channels: Channel[] }) {
+export function CreatorPayments({ channels, signOut }: { channels: Channel[]; signOut: () => Promise<void> }) {
   const [selected, setSelected] = useState("");
   const channel = channels.find(({ id }) => id === selected) ?? channels[0];
   if (!channel) return null;
@@ -26,12 +26,12 @@ export function CreatorPayments({ channels }: { channels: Channel[] }) {
           </select>
         </label>
       ) : <strong>{channel.title}</strong>}
-      <StoreSettings key={channel.id} channelId={channel.id} />
+      <StoreSettings key={channel.id} channelId={channel.id} signOut={signOut} />
     </article>
   );
 }
 
-function StoreSettings({ channelId }: { channelId: string }) {
+function StoreSettings({ channelId, signOut }: { channelId: string; signOut: () => Promise<void> }) {
   const [info, setInfo] = useState<StoreInfo>();
   const [selected, setSelected] = useState("");
   const [approval, setApproval] = useState("");
@@ -112,6 +112,13 @@ function StoreSettings({ channelId }: { channelId: string }) {
   return (
     <>
       {!info && !error && <p role="status">Checking connection…</p>}
+      {phase === "enrollment" && (
+        <>
+          <strong>Set up your BitRiver authenticator</strong>
+          <p>Sign out, then sign back in to finish authenticator setup. Return to Creator to connect your store.</p>
+          <Button variant="secondary" onClick={() => void signOut()} data-testid="store-enroll">Sign out for setup</Button>
+        </>
+      )}
       {phase === "disabled" && (
         <p>Ask your operator to enable your BTCPay server. You can still add an untracked Bitcoin address in <Link href="/profile">Profile</Link>.</p>
       )}

@@ -1,5 +1,13 @@
 # PLAN
 
+## First-channel authenticator enrollment
+
+A viewer can gain the creator role in an existing session before enrollment.
+Check MFA before offering or starting store approval. Guide that owner through
+the established sign-in enrollment path. Preserve activation and disconnect
+checks. Exercise unenrolled and enrolled HTTP and dashboard cases, then
+repeat verification and review the updated head.
+
 ## Creator BTCPay connection and Lightning verification
 
 Keep the existing deployment, CI and schema. Use the private API data mount

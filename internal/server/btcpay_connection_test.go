@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"bitriver-live/internal/auth"
+	"bitriver-live/internal/domain"
 	"bitriver-live/internal/service"
 	"bitriver-live/internal/storage"
 )
@@ -78,6 +80,20 @@ func TestBTCPayCreatorControls(t *testing.T) {
 	initial := send("GET", "", session, "", 200)
 	csrf := findCSRFCookie(t, initial.Result().Cookies()).Value
 	send("POST", begin, unrelated, csrf, 403)
+	if !strings.Contains(initial.Body.String(), `"phase":"enrollment"`) {
+		t.Fatal("missing enrollment guidance for new creator")
+	}
+	send("POST", begin, session, csrf, 403)
+	secret, err := auth.GenerateMFASecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.UpsertMFASettings(domain.MFASettings{UserID: owner.ID, Enabled: true, Secret: secret}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(send("GET", "", session, "", 200).Body.String(), `"phase":"available"`) {
+		t.Fatal("expected approval after enrollment")
+	}
 	send("POST", `{"action":"begin","server":"https://unknown.example"}`, session, csrf, 409)
 	rec := send("POST", begin, session, csrf, 200)
 	var proof *http.Cookie

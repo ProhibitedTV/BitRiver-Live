@@ -1,5 +1,16 @@
 # TASKS
 
+## First-channel authenticator enrollment
+
+- [x] Check enrollment before authorization, offer sign-in setup and verify
+  both states with the server and dashboard tests.
+  The HTTP suite passed including the disabled-to-enrolled transition.
+  All 44 focused viewer tests passed including the setup action.
+- [x] Rerun the integrated checks and review the updated branch.
+  Production build, `./scripts/verify.sh --viewer` with 291 Jest tests and
+  the full Playwright matrix (77 passed, three desktop skips) passed.
+  The pull request tracks required hosted checks on the new revision.
+
 ## Creator BTCPay connections
 
 - [x] 1. Validate approvals, probe Lightning, seal and recover creator

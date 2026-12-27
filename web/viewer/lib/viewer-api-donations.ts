@@ -51,7 +51,7 @@ export function methodLabel(method: DonationMethod) {
 }
 
 export type StoreInfo = {
-  phase: "disabled" | "managed" | "available" | "waiting" | "checking" | "ready" | "failed" | "connected";
+  phase: "enrollment" | "disabled" | "managed" | "available" | "waiting" | "checking" | "ready" | "failed" | "connected";
   server?: string;
   servers?: string[];
   storeId?: string;

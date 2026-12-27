@@ -9,6 +9,9 @@ callback is needed. Keep the store API key private.
 
 After the operator enables your server, open **Creator → Lightning payments**.
 Choose the channel you own, then the BTCPay server if several are available.
+If you just created your first channel and have no authenticator, select
+**Sign out for setup**, sign back in and complete BitRiver enrollment.
+Return to Creator before requesting store access.
 
 1. Choose **Connect BTCPay**. In the new BTCPay tab, sign in, select one
    store and authorize only **Create an invoice** and **View invoices** for

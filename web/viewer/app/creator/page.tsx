@@ -9,7 +9,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { ManagedChannel, fetchManagedChannels } from "../../lib/viewer-api";
 
 export default function CreatorIndexPage() {
-  const { user, loading: authLoading, signIn, signUp } = useAuth();
+  const { user, loading: authLoading, signIn, signUp, signOut } = useAuth();
   const [channels, setChannels] = useState<ManagedChannel[]>([]);
   const [channelsLoading, setChannelsLoading] = useState(false);
   const [channelsError, setChannelsError] = useState<string | undefined>();
@@ -91,7 +91,7 @@ export default function CreatorIndexPage() {
       </article>
 
       {user && !authLoading && (
-        <CreatorPayments key={user.id} channels={channels.filter((channel) => channel.ownerId === user.id)} />
+        <CreatorPayments key={user.id} signOut={signOut} channels={channels.filter((channel) => channel.ownerId === user.id)} />
       )}
 
       <article className="creator-overview-card creator-overview-card--compact">
