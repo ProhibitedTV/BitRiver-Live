@@ -1,5 +1,57 @@
 # TASKS
 
+## Multiple tabs
+
+- [x] 11. Count-only updates passed 12 repeated live socket tests and 38
+  focused viewer tests, including multi-tab totals, one roster entry per
+  user and independent video viewer counts.
+- [x] 12. Full verification passed again with 277 Jest tests, eight Docker
+  stages and the evidence scan. Six Linux race runs and the production build
+  passed. Playwright passed 74 cases with three desktop skips. The strict
+  scorecard passed. Protected CI remains required on the submitted commit.
+
+## Actions and message removal
+
+- [x] 8. Documented /me and saved message deletion. API, storage and
+  gateway tests passed three times, including role checks and socket delivery.
+  All five PostgreSQL 15 chat tests passed. Only a committed removal emits
+  a notice, preserving file-store no-ops and PostgreSQL missing-row errors.
+- [x] 9. All 38 focused chat and viewer API tests and the production build
+  passed. Verified literal markup, empty action handling, cross-room and
+  repeated removal, and history arriving after the removal.
+- [x] 10. Combined verification with --viewer passed (277 Jest tests, all
+  eight Docker broadcast stages and the evidence scan). Playwright passed
+  74 cases with three touch-only skips. Six Linux race runs and the strict
+  release scorecard passed on the integrated changes.
+
+## Room moderation audiences
+
+- [x] 1. Documented public, staff and audit fields. Chat, API and storage
+  tests passed. Eight repeated direct socket runs checked owner, admin,
+  moderator and ordinary delivery, role removal, receipts and persistence.
+- [x] 2. Public summary rows and staff notices passed 28 chat panel tests,
+  static admin tests and the Next.js production build.
+- [x] 3. Service, application and gateway tests passed three times. A
+  subscribed socket received both transitions through the runtime adapter
+  with file storage and a no-op encoder. Replays, stale timestamps, delivery
+  errors and a blocked broadcaster were covered separately.
+- [x] 4. Documented ephemeral lifecycle notices. All 29 chat panel tests
+  and the production build passed, including ordering, duplicate suppression
+  and polite non-atomic live-log semantics.
+- [x] 5. Both history stores now resolve public author metadata in the
+  existing read. API, chat and storage tests and five PostgreSQL 15 tests
+  passed including paging, retention, history and moderation lifecycle.
+- [x] 6. Viewer consumes presence and renders server badges. The 37 panel
+  and API tests and the production build passed, covering repeated deltas,
+  snapshot replacement, reconnection, the roster limit and history fallback.
+- [x] 7a. Race detector caught concurrent socket state reads and a queue
+  close during fan-out. After fixing those and isolating membership cleanup,
+  all six Linux race runs and three local disconnect runs passed.
+- [x] 7b. Full verification with --viewer passed including 276 Jest tests,
+  all eight Docker broadcast stages and the evidence scan. Playwright
+  passed 74 cases with three desktop skips. The simulated Linux installer
+  lifecycle passed separately in Debian. Release scorecard passed.
+
 ## Single-host integration
 
 - [x] 1. Compose rendered six viewer settings. Redis ran as UID 999 with a

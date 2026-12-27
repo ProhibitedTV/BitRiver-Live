@@ -210,9 +210,15 @@ func TestPostgresChatMessageLifecycle(t *testing.T) {
 	if len(history) != 1 || history[0].ID != message.ID {
 		t.Fatalf("expected stored message in history, got %+v", history)
 	}
+	if author := history[0].Author; author == nil || author.DisplayName != owner.DisplayName || !reflect.DeepEqual(author.Roles, owner.Roles) {
+		t.Fatal("chat history missing author metadata")
+	}
 
-	if err := repo.DeleteChatMessage(channel.ID, message.ID); err != nil {
+	if removed, err := repo.DeleteChatMessage(channel.ID, message.ID); err != nil || !removed {
 		t.Fatalf("delete chat message: %v", err)
+	}
+	if removed, err := repo.DeleteChatMessage(channel.ID, message.ID); err == nil || removed {
+		t.Fatal("missing message must not cause a second removal")
 	}
 	history, err = repo.ListChatMessages(channel.ID, 0)
 	if err != nil {

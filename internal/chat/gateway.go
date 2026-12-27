@@ -131,7 +131,7 @@ func (g *Gateway) HandleConnection(w http.ResponseWriter, r *http.Request, user 
 		cancel:  cancel,
 	}
 
-	go c.writeLoop()
+	go c.writeLoop(ctx)
 	if g.heartbeatInterval > 0 {
 		go c.heartbeatLoop(ctx, g.heartbeatInterval)
 	}
@@ -146,6 +146,9 @@ func (g *Gateway) CreateMessage(ctx context.Context, author domain.User, channel
 	trimmed := strings.TrimSpace(content)
 	if trimmed == "" {
 		return MessageEvent{}, fmt.Errorf("message cannot be empty")
+	}
+	if trimmed == "/me" {
+		return MessageEvent{}, fmt.Errorf("action text is required")
 	}
 	if utf8.RuneCountInString(trimmed) > 500 {
 		return MessageEvent{}, fmt.Errorf("message exceeds 500 characters")
@@ -167,6 +170,7 @@ func (g *Gateway) CreateMessage(ctx context.Context, author domain.User, channel
 	now := time.Now().UTC()
 	user := g.userMetadata(channelID, author)
 	message := MessageEvent{
+		Action:    IsAction(trimmed),
 		ID:        id,
 		ChannelID: channelID,
 		UserID:    author.ID,
@@ -179,6 +183,16 @@ func (g *Gateway) CreateMessage(ctx context.Context, author domain.User, channel
 	g.publish(ctx, event)
 	metrics.Default().ObserveChatEvent("message")
 	return message, nil
+}
+
+// BroadcastMessageDeleted notifies the room after the API has committed the
+// deletion. This notification must never enter the persistence queue.
+func (g *Gateway) BroadcastMessageDeleted(channelID, messageID string) {
+	g.broadcast(Event{
+		Type:       EventTypeMessageDeleted,
+		Deleted:    &MessageDeletedEvent{ChannelID: channelID, MessageID: messageID},
+		OccurredAt: time.Now().UTC(),
+	})
 }
 
 // matchChatFilter performs match chat filter and propagates validation or dependency failures to the caller.
@@ -321,8 +335,8 @@ func (g *Gateway) ApplyModeration(ctx context.Context, actor domain.User, event 
 	if event.Action == ModerationActionTimeout && event.ExpiresAt != nil && event.ExpiresAt.Before(now) {
 		return fmt.Errorf("timeout expiry must be in the future")
 	}
+	event.ActorID = actor.ID
 	evt := Event{Type: EventTypeModeration, Moderation: &event, OccurredAt: now}
-	g.applyModeration(event)
 	g.broadcast(evt)
 	g.publish(ctx, evt)
 	metrics.Default().ObserveChatEvent("moderation:" + string(event.Action))
@@ -456,21 +470,31 @@ func (g *Gateway) lookupUser(userID string) (domain.User, bool) {
 }
 
 func (g *Gateway) userMetadata(channelID string, user domain.User) UserMetadata {
+	var ownerID string
+	if g.store != nil {
+		if channel, ok := g.store.GetChannel(channelID); ok {
+			ownerID = channel.OwnerID
+		}
+	}
+	return RoomUserMetadata(user, ownerID)
+}
+
+// RoomUserMetadata is shared by live delivery and restored history. Only
+// display fields go on the wire. Permissions always use the stored account.
+func RoomUserMetadata(user domain.User, ownerID string) UserMetadata {
 	displayName := strings.TrimSpace(user.DisplayName)
 	if displayName == "" {
 		displayName = user.ID
 	}
 	role := "viewer"
 	badges := make([]UserBadge, 0, 2)
-	if g.store != nil {
-		if channel, ok := g.store.GetChannel(channelID); ok && channel.OwnerID == user.ID {
-			role = "owner"
-			badges = append(badges,
-				UserBadge{ID: "owner", Label: "Owner"},
-				UserBadge{ID: "broadcaster", Label: "Broadcaster"},
-			)
-			return UserMetadata{ID: user.ID, DisplayName: displayName, Role: role, Badges: badges}
-		}
+	if ownerID != "" && ownerID == user.ID {
+		role = "owner"
+		badges = append(badges,
+			UserBadge{ID: "owner", Label: "Owner"},
+			UserBadge{ID: "broadcaster", Label: "Broadcaster"},
+		)
+		return UserMetadata{ID: user.ID, DisplayName: displayName, Role: role, Badges: badges}
 	}
 	switch {
 	case user.HasRole("admin"):
@@ -498,7 +522,7 @@ func (g *Gateway) validateModeration(actor domain.User, evt ModerationEvent) err
 	if !exists {
 		return fmt.Errorf("channel %s not found", evt.ChannelID)
 	}
-	if actor.ID != channel.OwnerID && !actor.HasRole("admin") && !actor.HasRole("moderator") {
+	if !g.canModerate(actor.ID, channel.OwnerID) {
 		return fmt.Errorf("forbidden")
 	}
 	if evt.Action == ModerationActionTimeout && evt.ExpiresAt == nil {
@@ -548,7 +572,80 @@ func (g *Gateway) roomRecipients(channelID string, skip *client) []*client {
 	return out
 }
 
+// Socket roles can become stale while a room stays open. Recheck privileged
+// operations and delivery against the current account and channel owner.
+func (g *Gateway) canModerate(userID, ownerID string) bool {
+	user, ok := g.lookupUser(userID)
+	return ok && (userID == ownerID || user.HasRole("admin") || user.HasRole("moderator"))
+}
+
 func (g *Gateway) sendEvent(recipients []*client, event Event) {
+	switch event.Type {
+	case EventTypeModeration, EventTypeReport, EventTypeAutoMod:
+	default:
+		g.deliver(recipients, event)
+		return
+	}
+
+	var ownerID string
+	if g.store != nil {
+		if channel, ok := g.store.GetChannel(event.channelID()); ok {
+			ownerID = channel.OwnerID
+		}
+	}
+	var public, staff []*client
+	verified := make(map[string]bool)
+	for _, c := range recipients {
+		// Only check possible staff. New role grants take effect on reconnect.
+		user := c.user
+		if ownerID != "" && (user.ID == ownerID || user.HasRole("admin") || user.HasRole("moderator")) {
+			allowed, checked := verified[user.ID]
+			if !checked {
+				allowed = g.canModerate(user.ID, ownerID)
+				verified[user.ID] = allowed
+			}
+			if allowed {
+				staff = append(staff, c)
+				continue
+			}
+		}
+		public = append(public, c)
+	}
+
+	// Build separate allowlisted events. The original is also used by the
+	// persistence queue and must never be redacted in place.
+	notice := Event{Type: event.Type, OccurredAt: event.OccurredAt}
+	switch event.Type {
+	case EventTypeModeration:
+		m := event.Moderation
+		if m == nil {
+			return
+		}
+		notice.Moderation = &ModerationEvent{ChannelID: m.ChannelID, Action: m.Action}
+		g.deliver(public, notice)
+		notice.Moderation = m
+	case EventTypeReport:
+		r := event.Report
+		if r == nil {
+			return
+		}
+		notice.Report = &ReportEvent{ID: r.ID, ChannelID: r.ChannelID, Status: r.Status,
+			TargetID: r.TargetID, MessageID: r.MessageID, Reason: r.Reason, CreatedAt: r.CreatedAt}
+	case EventTypeAutoMod:
+		a := event.AutoMod
+		if a == nil {
+			return
+		}
+		notice.AutoMod = &AutoModEvent{ID: a.ID, ChannelID: a.ChannelID, UserID: a.UserID,
+			Action: a.Action, CreatedAt: a.CreatedAt}
+	}
+	g.deliver(staff, notice)
+}
+
+func (g *Gateway) deliver(recipients []*client, event Event) {
+	if len(recipients) == 0 {
+		return
+	}
 	payload, err := json.Marshal(outboundMessage{Type: "event", Event: &event})
 	if err != nil {
 		if g.logger != nil {
@@ -664,6 +761,8 @@ func (g *Gateway) joinRoom(c *client, channelID string) (Event, *Event) {
 			presence := g.presenceDeltaLocked(channelID, user)
 			evt := Event{Type: EventTypePresenceJoin, Presence: &presence, OccurredAt: now}
 			joinEvent = &evt
+		} else {
+			joinEvent = g.presenceCountsLocked(channelID, now)
 		}
 	}
 
@@ -700,7 +799,7 @@ func (g *Gateway) leaveRoom(c *client, channelID string) *Event {
 	}
 	state.connections--
 	if state.connections > 0 {
-		return nil
+		return g.presenceCountsLocked(channelID, now)
 	}
 
 	user := state.user
@@ -717,6 +816,17 @@ func (g *Gateway) leaveRoom(c *client, channelID string) *Event {
 	}
 	evt := Event{Type: EventTypePresenceLeave, Presence: &presence, OccurredAt: now}
 	return &evt
+}
+
+func (g *Gateway) presenceCountsLocked(channelID string, now time.Time) *Event {
+	return &Event{
+		Type: EventTypePresenceCounts, OccurredAt: now,
+		Presence: &PresenceEvent{
+			ChannelID:    channelID,
+			ViewerCount:  g.roomConnectionCountLocked(channelID),
+			ChatterCount: len(g.presence[channelID]),
+		},
+	}
 }
 
 func (g *Gateway) presenceSnapshotLocked(channelID string, occurredAt time.Time) Event {
@@ -791,9 +901,15 @@ type outboundMessage struct {
 }
 
 // writeLoop writes loop to the active response or stream and surfaces encode or I/O failures.
-func (c *client) writeLoop() {
+func (c *client) writeLoop(ctx context.Context) {
 	defer c.close()
-	for msg := range c.send {
+	for {
+		var msg outboundMessage
+		select {
+		case <-ctx.Done():
+			return
+		case msg = <-c.send:
+		}
 		payload := msg.Raw
 		if payload == nil {
 			data, err := json.Marshal(msg)
@@ -827,7 +943,13 @@ func (c *client) heartbeatLoop(ctx context.Context, interval time.Duration) {
 
 // readLoop reads loop from the underlying source and returns decode or I/O errors.
 func (c *client) readLoop(ctx context.Context) {
-	defer c.close()
+	// This goroutine alone owns the room set, including final leave events.
+	defer func() {
+		c.close()
+		for channel := range c.rooms {
+			c.handleLeave(channel)
+		}
+	}()
 	for {
 		payload, err := c.conn.ReadMessage(ctx)
 		if err != nil {
@@ -959,8 +1081,8 @@ func (c *client) handleReport(ctx context.Context, msg inboundMessage) {
 		c.sendError(err.Error())
 		return
 	}
-	evt := Event{Type: EventTypeReport, Report: &report, OccurredAt: report.CreatedAt}
-	c.sendAck(&evt)
+	receipt := ReportEvent{ID: report.ID, ChannelID: report.ChannelID, Status: report.Status, CreatedAt: report.CreatedAt}
+	c.sendAck(&Event{Type: EventTypeReport, Report: &receipt, OccurredAt: receipt.CreatedAt})
 }
 
 func (c *client) sendAck(event *Event) {
@@ -979,12 +1101,9 @@ func (c *client) sendError(message string) {
 	c.queueOutbound(outboundMessage{Raw: payload})
 }
 
-func (c *client) queueOutbound(message outboundMessage) (queued bool) {
-	defer func() {
-		if recover() != nil {
-			queued = false
-		}
-	}()
+// Recipients are snapshotted before delivery. Cancel the writer on
+// disconnect instead of closing a queue that producers can still reference.
+func (c *client) queueOutbound(message outboundMessage) bool {
 	select {
 	case c.send <- message:
 		return true
@@ -999,10 +1118,6 @@ func (c *client) close() {
 		if c.cancel != nil {
 			c.cancel()
 		}
-		for channel := range c.rooms {
-			c.handleLeave(channel)
-		}
-		close(c.send)
 		_ = c.conn.Close()
 	})
 }

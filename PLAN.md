@@ -1,5 +1,57 @@
 # PLAN
 
+## Multi-tab connection counts
+
+Send a count-only presence event to existing sockets when an extra tab opens
+or closes. Keep roster membership changes limited to first and final sockets.
+Verify both directions with multiple sockets and the viewer, including a
+separate video audience number. Repeat the integrated checks before merge.
+
+## Actions and message removal (#1291)
+
+Use the existing authenticated message path for /me, with an additive action
+flag derived from stored text on both live and history reads. Preserve filters,
+length limits and old clients. Emit an ID-only removal after a successful
+owner/admin DELETE. Do not accept a new socket delete command. Test permissions,
+storage, fan-out, plain-text rendering and stale history responses.
+File storage treats a missing row as success. Return a removal flag from the
+existing deletion operation so only committed changes reach subscribers.
+Keep HTTP status behavior and check both stores, including repeat deletion.
+
+## Room shutdown
+
+A Linux race-detector run caught fan-out concurrent with queue closure and
+connection state reads concurrent with a write. Use cancellation to stop the
+writer and let only the reader own room membership. Make socket closure
+concurrent-safe. Repeat race, disconnect and full integration checks.
+
+## Live roster and history (#1382)
+
+Use the gateway's existing presence messages and the current REST history
+route. Join safe author fields in the existing storage reads. Do not persist
+profile copies or introduce extra profile requests. Keep room connections,
+distinct chatters and video viewers separate. Test reconnection, counts,
+badges and fallback, including both file and PostgreSQL history.
+
+## Broadcast notices (#1384)
+
+Wrap the existing stream use case where the runtime injects it. Emit only
+accepted transitions with session timestamps, deduplicate per channel and
+use a bounded background queue to isolate gateway outages. Keep private
+media and session data out of the event. Verify real room delivery, failure
+isolation, ordering and accessible viewer presentation on the same branch
+as the moderation audience changes.
+
+## Room moderation audiences (#1383)
+
+Keep persistence and audit payloads intact. At WebSocket delivery, send only
+the action and room to the public for manual moderation. Restrict reports and
+automod notices to authorized staff. Use current store roles and channel
+ownership, fail closed on lookup failure, and avoid per-viewer database reads
+on normal messages. Minimize report acknowledgements. Check public, staff and
+revoked subscriptions plus direct commands, viewer rows and recovery on the
+protected integration base.
+
 ## Single-host integration
 
 1. Finish the Compose isolation work on the current main base. Keep public

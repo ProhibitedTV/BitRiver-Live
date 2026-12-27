@@ -98,25 +98,32 @@ User content is always rendered as text. It must never be inserted as raw HTML.
 
 Room events are visually and semantically separate from normal messages:
 
-- **System:** live/offline transitions, pinned announcements, and room-mode
-  changes.
+- **System** rows announce accepted live and offline transitions in the
+  existing chat log. They are ephemeral. Reconnects use the channel state
+  and do not replay old notices.
 - **Presence:** joins and leaves only when the operator enables them; high-volume
   rooms may show roster changes without transcript rows.
 - **Moderation:** timeouts, timeout removal, bans, and unbans using a safe public
   summary. Private reasons remain limited to authorized viewers.
-- **Automod:** an authorized moderation notice. Filter internals and rejected
-  message content are not disclosed to ordinary viewers.
+- **Automod and reports** reach the channel owner, administrators and
+  moderators only. Review evidence and blocked text in the moderation tools.
+  Room notices omit evidence links, filter internals and rejected messages.
+  See the [socket audience table](../internal/chat/PROTOCOL.md#moderation-reports-and-automod)
+  for client migration and role refresh behavior.
 - **Error/local status:** send failure, reconnect state, or local transcript
   clearing. Local state must not masquerade as a server event.
 
 ## Presence and roster
 
-The roster is driven by server `presence_*` events, not inferred from recent
-messages.
+The roster uses the current server `presence_*` snapshot and updates.
+It displays up to 100 names alongside the reported chat counts. The viewer
+count in the header measures the stream audience separately.
 
 - `presence_snapshot` replaces the current roster after a successful join.
 - `presence_join` adds or refreshes one visible user.
 - `presence_leave` removes one visible user.
+- `presence_counts` refreshes the totals when an existing chatter opens or
+  closes another tab. It leaves roster entries and the video audience alone.
 - One authenticated user with multiple active connections appears once in the
   user list and chatter count.
 - `viewerCount` is the room connection count; `chatterCount` is the de-duplicated
@@ -125,9 +132,13 @@ messages.
   names sort deterministically within a role.
 - Presence is ephemeral. It is neither transcript history nor an audit record.
 
-If presence is unavailable during fallback polling, the viewer labels the
-roster unavailable or shows known recent chatters as such. It must not label
-recent chatters as currently online.
+On disconnect the viewer clears the online roster and lists up to five
+recent message authors under **Recent chatters**. Polling continues while
+the socket retries. A new snapshot restores the online list.
+
+REST history keeps `userId` and adds an optional `user` with the current
+display name, room role and safe badge IDs. Older rows fall back to the
+author ID. History resolves metadata during the existing message read.
 
 ## Roles and badges
 
@@ -159,13 +170,15 @@ Supported MVP commands map to existing authenticated gateway commands:
 | Ban row action or `/ban` | `ban` | Deliberate destructive action with clear target |
 | Unban row action or `/unban` | `unban` | Confirm success or show structured failure |
 | Report message | REST report endpoint or `report` | Available to signed-in non-authors; preserve message ID |
+| `/me waves` | authenticated message | A text action attributed to the sender, including on refresh |
+| Delete saved message | Admin console, channel owner or admin | Removes the row for connected viewers and from history |
 | `/clear` | local viewer state only | Never claim room history was deleted |
 
 The backend enforces every privileged command. Hiding a button is not an
 authorization boundary. Unknown and unauthorized commands return actionable
 errors without closing the socket.
 
-`/me`, persistent message deletion, server-wide room clearing, slow mode,
+Server-wide room clearing, slow mode,
 followers-only mode, and `/title` are not current gateway capabilities. They
 require explicit protocol, authorization, persistence/audit, and accessibility
 decisions before the viewer exposes them.
@@ -230,7 +243,7 @@ Status meanings:
 | Moderation/automod audience policy | Room event broadcast and viewer room notices | **Partial**: define and enforce public-safe versus moderator-only payloads before exposing filter details or private reasons. |
 | Stream live/offline notices | `SystemEvent` kinds can represent them | **Required**: wire real stream lifecycle transitions with deduplication. |
 | Pinned announcement | `SystemEvent` can carry a notice | **Later**: add an authorized command/storage decision and current-pin snapshot behavior. |
-| `/me`, message removal, room clear | Explicitly unsupported in `internal/chat/PROTOCOL.md` | **Later** after persistence and moderation-audit decisions. |
+| Actions and message removal | Message action flag and saved-message deletion event | Room-wide history clearing is deferred. |
 | Slow/followers-only mode and `/title` | No current gateway contract | **Later** after room-mode domain and authorization design. |
 
 ## Delivery boundary
@@ -249,7 +262,7 @@ The first complete MVP consists of:
 
 ### Later extensions
 
-Pinned announcements, custom badges, `/me`, persistent message removal, room
+Pinned announcements, custom badges, room
 history clearing, slow/followers-only modes, and title changes follow only after
 their domain, authorization, persistence, audit, and accessibility contracts
 are approved.

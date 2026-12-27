@@ -576,6 +576,11 @@ func (s *Storage) ListChatMessages(channelID string, limit int) ([]domain.ChatMe
 	if limit > 0 && len(messages) > limit {
 		messages = messages[:limit]
 	}
+	for i := range messages {
+		if author, ok := s.data.Users[messages[i].UserID]; ok {
+			messages[i].Author = &domain.ChatAuthor{DisplayName: author.DisplayName, Roles: append([]string(nil), author.Roles...)}
+		}
+	}
 	return messages, nil
 }
 
@@ -619,28 +624,25 @@ func (s *Storage) CountChatMessagesSinceByChannelIDs(channelIDs []string, since 
 }
 
 // DeleteChatMessage removes a single chat message from the transcript.
-func (s *Storage) DeleteChatMessage(channelID, messageID string) error {
+func (s *Storage) DeleteChatMessage(channelID, messageID string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	if _, ok := s.data.Channels[channelID]; !ok {
-		return fmt.Errorf("channel %s not found", channelID)
+		return false, fmt.Errorf("channel %s not found", channelID)
 	}
 
 	message, ok := s.data.ChatMessages[messageID]
-	if !ok {
-		return nil
-	}
-	if message.ChannelID != channelID {
-		return nil
+	if !ok || message.ChannelID != channelID {
+		return false, nil
 	}
 
 	delete(s.data.ChatMessages, messageID)
 	if err := s.persist(); err != nil {
 		s.data.ChatMessages[messageID] = message
-		return err
+		return false, err
 	}
-	return nil
+	return true, nil
 }
 
 // pruneExpiredTimeoutsLocked performs prune expired timeouts locked and propagates validation or dependency failures to the caller.

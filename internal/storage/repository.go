@@ -36,7 +36,7 @@ type Repository interface {
 	StopStream(channelID string, peakConcurrent int) (domain.StreamSession, error)
 
 	CreateChatMessage(channelID, userID, content string) (domain.ChatMessage, error)
-	DeleteChatMessage(channelID, messageID string) error
+	DeleteChatMessage(channelID, messageID string) (bool, error)
 	ListChatMessages(channelID string, limit int) ([]domain.ChatMessage, error)
 	ChatRestrictions() chat.RestrictionsSnapshot
 	IsChatBanned(channelID, userID string) bool

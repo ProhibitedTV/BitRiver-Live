@@ -64,7 +64,7 @@ func TestGatewayMessageFlow(t *testing.T) {
 	})
 
 	waitForType(t, viewerAConn, "event")
-	waitForType(t, viewerBConn, "event")
+	waitForEventType(t, viewerBConn, "message")
 
 	testsupport.WaitUntil(t, 2*time.Second, "chat message persisted", func() bool {
 		messages, err := store.ListChatMessages(channel.ID, 0)
@@ -73,6 +73,37 @@ func TestGatewayMessageFlow(t *testing.T) {
 		}
 		return len(messages) == 1 && messages[0].Content == "hello world"
 	})
+
+	if _, err := gateway.CreateMessage(ctx, viewerA, channel.ID, "/me "); err == nil {
+		t.Fatal("accepted empty action")
+	}
+	sendJSON(t, viewerAConn, map[string]string{"type": "message", "channelId": channel.ID, "content": "/me waves"})
+	var id string
+	testsupport.WaitUntil(t, 2*time.Second, "chat action persisted", func() bool {
+		messages, err := store.ListChatMessages(channel.ID, 0)
+		if err != nil {
+			return false
+		}
+		for _, msg := range messages {
+			if msg.Content == "/me waves" {
+				id = msg.ID
+				return true
+			}
+		}
+		return false
+	})
+	message := eventSection(t, waitForEventType(t, viewerBConn, "message"), "message")
+	if message["action"] != true || message["id"] != id || message["content"] != "/me waves" {
+		t.Fatalf("unexpected live action: %v", message)
+	}
+	if removed, err := store.DeleteChatMessage(channel.ID, id); err != nil || !removed {
+		t.Fatal(err)
+	}
+	gateway.BroadcastMessageDeleted(channel.ID, id)
+	deleted := eventSection(t, waitForEventType(t, viewerBConn, "message_deleted"), "deleted")
+	if len(deleted) != 2 || deleted["messageId"] != id || deleted["channelId"] != channel.ID {
+		t.Fatalf("unexpected removal: %v", deleted)
+	}
 }
 
 func TestGatewayModerationFlow(t *testing.T) {
@@ -128,7 +159,10 @@ func TestGatewayModerationFlow(t *testing.T) {
 	if moderation["reason"] != "cool down" {
 		t.Fatalf("expected moderation reason, got %#v", moderation["reason"])
 	}
-	waitForEventType(t, viewerConn, "moderation")
+	public := eventSection(t, waitForEventType(t, viewerConn, "moderation"), "moderation")
+	if len(public) != 2 || public["action"] != "timeout" || public["channelId"] != channel.ID {
+		t.Fatalf("unexpected public notice: %v", public)
+	}
 
 	// Attempt to speak while timed out
 	sendJSON(t, viewerConn, map[string]string{
@@ -141,6 +175,98 @@ func TestGatewayModerationFlow(t *testing.T) {
 	testsupport.WaitUntil(t, time.Second, "chat timeout persisted", func() bool {
 		_, ok := store.ChatTimeout(channel.ID, viewer.ID)
 		return ok
+	})
+}
+
+func TestGatewayRoomAudiences(t *testing.T) {
+	store := newTestStorage(t)
+	account := func(name, role string) domain.User {
+		return mustCreateUser(t, store, storage.CreateUserParams{DisplayName: name, Email: name + "@example.com", Roles: []string{role}})
+	}
+	owner, admin := account("owner", "viewer"), account("admin", "admin")
+	mod, viewer := account("mod", "moderator"), account("viewer", "viewer")
+	channel := mustCreateChannel(t, store, owner.ID, "Main")
+	queue := chat.NewMemoryQueue(32)
+	gateway := chat.NewGateway(chat.GatewayConfig{Store: store, Queue: queue})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	started := make(chan struct{})
+	go storage.NewChatWorker(store, queue, nil).WithStartedChannel(started).Run(ctx)
+	<-started
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		user, ok := store.GetUser(r.URL.Query().Get("user"))
+		if !ok {
+			http.Error(w, "unknown user", http.StatusUnauthorized)
+			return
+		}
+		gateway.HandleConnection(w, r, user)
+	}))
+	defer server.Close()
+	join := func(user domain.User) *chat.Conn {
+		conn := mustDial(t, strings.Replace(server.URL, "http", "ws", 1)+"?user="+user.ID)
+		t.Cleanup(func() { _ = conn.Close() })
+		sendJSON(t, conn, map[string]string{"type": "join", "channelId": channel.ID})
+		waitForEventType(t, conn, "presence_snapshot")
+		return conn
+	}
+	staff := []*chat.Conn{join(owner), join(admin), join(mod)}
+	ordinary := join(viewer)
+	sendJSON(t, ordinary, map[string]string{"type": "report", "channelId": channel.ID, "targetId": admin.ID, "reason": "case reason", "evidenceUrl": "https://example.com/private"})
+	// No room report may precede the private receipt on this connection.
+	ack := readJSON(t, ordinary)
+	if ack["type"] != "ack" {
+		t.Fatalf("unexpected report delivery: %v", ack)
+	}
+	receipt := eventSection(t, sectionMap(t, ack, "event"), "report")
+	if len(receipt) != 4 || receipt["status"] != "open" || receipt["id"] == nil {
+		t.Fatalf("unexpected receipt: %v", receipt)
+	}
+	if _, err := store.CreateChatFilter(channel.ID, domain.ChatFilterCreateParams{Kind: "word", Pattern: "spoiler", Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gateway.CreateMessage(ctx, viewer, channel.ID, "no spoilers"); err == nil {
+		t.Fatal("expected a blocked message")
+	}
+	for _, conn := range staff {
+		report := eventSection(t, waitForEventType(t, conn, "report"), "report")
+		if report["reason"] != "case reason" || report["targetId"] != admin.ID || report["evidenceUrl"] != nil || report["reporterId"] != nil {
+			t.Fatalf("staff report: %v", report)
+		}
+		action := eventSection(t, waitForEventType(t, conn, "automod"), "automod")
+		if len(action) != 5 || action["userId"] != viewer.ID || action["action"] != "blocked" {
+			t.Fatalf("staff automod: %v", action)
+		}
+	}
+	// Demote a connected moderator and use a public action as an ordering
+	// barrier. The viewer must receive neither automod nor a report event.
+	roles := []string{"viewer"}
+	if _, err := store.UpdateUser(mod.ID, storage.UserUpdate{Roles: &roles}); err != nil {
+		t.Fatal(err)
+	}
+	command := map[string]string{"type": "unban", "channelId": channel.ID, "targetId": viewer.ID, "reason": "private review"}
+	sendJSON(t, staff[2], command)
+	if msg := readJSON(t, staff[2]); msg["error"] != "forbidden" {
+		t.Fatalf("demoted command: %v", msg)
+	}
+	sendJSON(t, staff[0], command)
+	for _, conn := range []*chat.Conn{ordinary, staff[2]} {
+		message := readJSON(t, conn)
+		event := sectionMap(t, message, "event")
+		action := eventSection(t, event, "moderation")
+		if len(event) != 3 || len(action) != 2 || action["action"] != "unban" || action["channelId"] != channel.ID {
+			t.Fatalf("unexpected public event: %v", event)
+		}
+	}
+	for _, conn := range staff[:2] {
+		action := eventSection(t, waitForEventType(t, conn, "moderation"), "moderation")
+		if action["reason"] != "private review" || action["actorId"] != owner.ID {
+			t.Fatalf("unexpected staff action: %v", action)
+		}
+	}
+	testsupport.WaitUntil(t, time.Second, "unredacted audit records", func() bool {
+		reports, err := store.ListChatReports(channel.ID, true)
+		actions, actionErr := store.ListChatAutoModActions(channel.ID, 0)
+		return err == nil && actionErr == nil && len(reports) == 1 && reports[0].ReporterID == viewer.ID && reports[0].EvidenceURL == "https://example.com/private" && len(actions) == 1 && actions[0].Message == "no spoilers" && actions[0].FilterPattern == "spoiler"
 	})
 }
 
@@ -280,6 +406,11 @@ func TestGatewayPresenceSnapshotAndConnectionDeduping(t *testing.T) {
 	snapshotTwo := waitForEventType(t, viewerConnTwo, "presence_snapshot")
 	assertPresenceCounts(t, snapshotTwo, 2, 1)
 	assertPresenceUsers(t, snapshotTwo, []string{viewer.ID})
+	extraTab := waitForEventType(t, viewerConnOne, "presence_counts")
+	assertPresenceCounts(t, extraTab, 2, 1)
+	if presence := eventSection(t, extraTab, "presence"); presence["user"] != nil || presence["users"] != nil {
+		t.Fatal("count change must not expose which chatter opened another tab")
+	}
 
 	sendJSON(t, ownerConn, joinPayload)
 	waitForType(t, ownerConn, "ack")
@@ -288,6 +419,8 @@ func TestGatewayPresenceSnapshotAndConnectionDeduping(t *testing.T) {
 	assertPresenceUser(t, ownerJoin, owner.ID, "owner")
 
 	sendJSON(t, viewerConnTwo, map[string]string{"type": "leave", "channelId": channel.ID})
+	assertPresenceCounts(t, waitForEventType(t, ownerConn, "presence_counts"), 2, 2)
+	assertPresenceCounts(t, waitForEventType(t, viewerConnOne, "presence_counts"), 2, 2)
 	sendJSON(t, viewerConnOne, map[string]string{"type": "leave", "channelId": channel.ID})
 	viewerLeave := waitForEventType(t, ownerConn, "presence_leave")
 	assertPresenceCounts(t, viewerLeave, 1, 1)

@@ -153,12 +153,99 @@ test("renders compact live-room identity, counts, and roster", async () => {
   expect(screen.getByText("2 messages")).toBeInTheDocument();
 
   const roster = screen.getByLabelText("Room roster");
-  expect(within(roster).getByText("42 viewers total")).toBeInTheDocument();
-  expect(within(roster).getByText("Viewer")).toBeInTheDocument();
+  expect(within(roster).getByText("Recent chatters")).toBeInTheDocument();
+  expect(within(roster).getByText("Online status unavailable")).toBeInTheDocument();
+  expect(within(roster).queryByText("Viewer")).not.toBeInTheDocument();
   expect(within(roster).getByText("DJ Nova")).toBeInTheDocument();
   expect(within(roster).getByText("host")).toBeInTheDocument();
 });
 
+
+test("replaces snapshots, applies room deltas once, and discards online state on disconnect", async () => {
+  (global as any).WebSocket = MockChatWebSocket;
+  const owner = { id: "host", displayName: "Studio", role: "owner", badges: [{ id: "owner" }, { id: "future", label: "Private" }] };
+  const guest = { id: "guest", displayName: "Guest" };
+  fetchChatMock.mockResolvedValue([{ id: "m", user: owner, message: "Hi", sentAt: "2026-05-07T18:00:00Z" }]);
+  render(<ChatPanel channelId="studio" roomId="1" viewerCount={87} />);
+  await screen.findByText("Hi");
+  const roster = screen.getByLabelText("Room roster");
+  const emit = (type: string, fields: object) => MockChatWebSocket.instances.at(-1)?.receive({
+    type: "event", event: { type, presence: { channelId: "studio", ...fields } },
+  });
+  await act(async () => {
+    MockChatWebSocket.instances[0].open();
+    emit("presence_snapshot", { users: [owner, owner], chatterCount: 1, viewerCount: 2 });
+    emit("presence_leave", { user: owner, channelId: "other", chatterCount: 0, viewerCount: 0 });
+  });
+  expect(screen.getByText("87 viewers")).toBeInTheDocument();
+  expect(within(roster).getByText("1 chatter · 2 connections")).toBeVisible();
+  expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(roster).getByText("Owner")).toHaveAttribute("data-badge-id", "owner");
+  expect(within(screen.getByRole("log")).getByText("Owner")).toBeVisible();
+  expect(screen.queryByText("Private")).not.toBeInTheDocument();
+  for (const viewerCount of [3, 1]) {
+    await act(async () => { emit("presence_counts", { chatterCount: 1, viewerCount }); });
+    expect(within(roster).getByText(viewerCount === 1 ? "1 chatter · 1 connection" : "1 chatter · 3 connections")).toBeVisible();
+    expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
+    expect(within(roster).getByText("Studio")).toBeVisible();
+    expect(screen.getByText("87 viewers")).toBeVisible();
+  }
+  await act(async () => {
+    for (let i = 0; i < 2; i++) emit("presence_join", { user: guest, chatterCount: 2, viewerCount: 3 });
+  });
+  expect(within(roster).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(roster).getAllByRole("listitem")[0]).toHaveTextContent("Studio");
+  await act(async () => {
+    for (let i = 0; i < 2; i++) emit("presence_leave", { user: owner, chatterCount: 1, viewerCount: 1 });
+  });
+  expect(within(roster).queryByText("Studio")).not.toBeInTheDocument();
+  expect(within(roster).getByText("Guest")).toBeVisible();
+  await act(async () => { MockChatWebSocket.instances[0].close(); });
+  expect(within(roster).getByLabelText("Recent chatters")).toBeVisible();
+  expect(within(roster).queryByText("Guest")).not.toBeInTheDocument();
+  await act(async () => { jest.advanceTimersByTime(10000); });
+  await act(async () => {
+    MockChatWebSocket.instances[1].open();
+    emit("presence_snapshot", { users: [guest], chatterCount: 1, viewerCount: 1 });
+  });
+  expect(within(roster).getByLabelText("Online chatters")).toHaveTextContent("Guest");
+  expect(within(roster).queryByText("Studio")).not.toBeInTheDocument();
+  expect(within(screen.getByRole("log")).queryByText(/Presence/)).not.toBeInTheDocument();
+  await act(async () => {
+    const users = Array.from({ length: 150 }, (_, n) => ({ id: String(n), displayName: "User " + n }));
+    emit("presence_snapshot", { users, chatterCount: 150, viewerCount: 160 });
+  });
+  expect(within(roster).getByText("Showing 100 of 150")).toBeVisible();
+  expect(within(roster).getAllByRole("listitem")).toHaveLength(100);
+});
+
+test("orders live and offline notices by service time and announces only additions", async () => {
+  (global as any).WebSocket = MockChatWebSocket;
+  fetchChatMock.mockResolvedValue([]);
+  render(<ChatPanel channelId="chan-live" roomId="room-1" />);
+  await waitFor(() => expect(MockChatWebSocket.instances).toHaveLength(1));
+  const socket = MockChatWebSocket.instances[0];
+  const notice = (kind: string, message: string, occurredAt: string) => ({
+    type: "event",
+    event: { type: "system", occurredAt, system: { id: kind, channelId: "chan-live", kind, message, createdAt: occurredAt } },
+  });
+  const live = notice("stream_live", "The stream is live.", "2026-05-07T18:00:00Z");
+  await act(async () => {
+    socket.open();
+    socket.receive(notice("stream_offline", "The stream has ended.", "2026-05-07T18:30:00Z"));
+    socket.receive(live);
+    socket.receive(live);
+  });
+  const log = await screen.findByRole("log");
+  expect(log).toHaveAttribute("aria-live", "polite");
+  expect(log).toHaveAttribute("aria-atomic", "false");
+  expect(log).toHaveAttribute("aria-relevant", "additions text");
+  const rows = within(log).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(rows[0]).toHaveClass("chat-system-row--system");
+  expect(rows[0]).toHaveTextContent("The stream is live.");
+  expect(rows[1]).toHaveTextContent("The stream has ended.");
+});
 
 test("scopes live announcements to the chat message log only", async () => {
   fetchChatMock.mockResolvedValue([]);
@@ -344,7 +431,31 @@ test("joins live chat over websocket and renders inbound events without waiting 
   expect(screen.getAllByText("A live hello")).toHaveLength(1);
 });
 
-test("renders moderation events as system rows", async () => {
+test.each([
+  ["timeout", "A participant was temporarily muted."],
+  ["remove_timeout", "A participant's timeout was lifted."],
+  ["ban", "A participant was banned from chat."],
+  ["unban", "A participant's chat ban was lifted."],
+])("presents a public %s without private fields", async (action, summary) => {
+  (global as any).WebSocket = MockChatWebSocket;
+  fetchChatMock.mockResolvedValue([]);
+  render(<ChatPanel channelId="chan-mod" roomId="room-1" />);
+  await waitFor(() => expect(MockChatWebSocket.instances).toHaveLength(1));
+  const socket = MockChatWebSocket.instances[0];
+  await act(async () => {
+    socket.open();
+    socket.receive({
+      type: "event",
+      event: { type: "moderation", moderation: { action, channelId: "chan-mod" }, occurredAt: "2026-05-07T18:00:00Z" },
+    });
+  });
+  const log = await screen.findByRole("log");
+  expect(within(log).getByText(summary).closest("li")).toHaveClass("chat-system-row--moderation");
+  expect(log).not.toHaveTextContent(/Target:|Reason:|undefined/);
+});
+
+test("shows staff actions and reports without rendering evidence or filter internals", async () => {
+  mockUseAuth.mockReturnValue(signedInAuthState(buildAuthUser({ roles: ["moderator"] })));
   (global as any).WebSocket = MockChatWebSocket;
   fetchChatMock.mockResolvedValue([]);
 
@@ -360,12 +471,15 @@ test("renders moderation events as system rows", async () => {
       event: {
         type: "automod",
         occurredAt: "2026-05-07T18:00:00Z",
-        targetId: "viewer-2",
-        reason: "link spam",
-        filter: {
-          name: "Blocked links",
-          action: "hold",
-        },
+        automod: { userId: "viewer-2", action: "blocked", filterPattern: "private-pattern", message: "private-text" },
+      },
+    });
+    socket.receive({
+      type: "event",
+      event: {
+        type: "report",
+        occurredAt: "2026-05-07T18:00:01Z",
+        report: { id: "case-1", targetId: "viewer-2", status: "open", reason: "link spam", evidenceUrl: "private-evidence" },
       },
     });
   });
@@ -373,10 +487,11 @@ test("renders moderation events as system rows", async () => {
   const log = await screen.findByRole("log");
   const notice = within(log).getByText("Automod").closest("li");
   expect(notice).toHaveClass("chat-system-row--moderation");
-  expect(notice).toHaveTextContent("Filter: Blocked links");
-  expect(notice).toHaveTextContent("Action: hold");
+  expect(notice).toHaveTextContent("Action: blocked");
+  expect(log).not.toHaveTextContent(/private-pattern|private-text|private-evidence/);
   expect(notice).toHaveTextContent("Target: viewer-2");
-  expect(notice).toHaveTextContent("Reason: link spam");
+  expect(log).toHaveTextContent("Reason: link spam");
+  expect(log).toHaveTextContent("Status: open");
 });
 
 test("preserves scroll position and offers jump to latest for background messages", async () => {
@@ -449,6 +564,50 @@ test("sends messages through the websocket when live chat is connected", async (
   expect(sendChatMock).not.toHaveBeenCalled();
   expect(socket.sent).toContain(JSON.stringify({ type: "message", channelId: "chan-send", content: "Live from socket" }));
   expect(textarea).toHaveValue("");
+});
+
+test("sends /me and removes only the selected room's action despite an older history response", async () => {
+  (global as any).WebSocket = MockChatWebSocket;
+  const action = {
+    id: "a1", action: true, message: "/me waves <img src=x>", sentAt: "2026-05-07T18:00:00Z",
+    user: { id: "u2", displayName: "River" },
+  };
+  let finishHistory!: (rows: typeof action[]) => void;
+  fetchChatMock.mockResolvedValueOnce([]).mockReturnValueOnce(new Promise<ChatMessage[]>((resolve) => { finishHistory = resolve; }));
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  const { container } = render(<ChatPanel channelId="chan-action" roomId="room-1" />);
+  await waitFor(() => expect(MockChatWebSocket.instances).toHaveLength(1));
+  const socket = MockChatWebSocket.instances[0];
+  await act(async () => {
+    socket.open();
+    jest.advanceTimersByTime(10_000);
+    socket.receive({
+      type: "event", event: { type: "message", message: {
+        id: "a1", channelId: "chan-action", userId: "u2", user: action.user,
+        action: true, content: action.message, createdAt: action.sentAt,
+      } },
+    });
+  });
+  expect(await screen.findByText("River waves <img src=x>")).toHaveProperty("tagName", "EM");
+  expect(container.querySelector('img[src="x"]')).toBeNull();
+  const remove = (channelId: string) => socket.receive({
+    type: "event", event: { type: "message_deleted", deleted: { channelId, messageId: "a1" } },
+  });
+  await act(async () => { remove("other"); });
+  expect(screen.getByText("River waves <img src=x>")).toBeInTheDocument();
+  await act(async () => {
+    remove("chan-action");
+    remove("chan-action");
+    finishHistory([action]);
+  });
+  expect(screen.queryByText(/waves/)).not.toBeInTheDocument();
+  const input = screen.getByRole("textbox", { name: /chat message/i });
+  await user.type(input, "/me");
+  await user.click(screen.getByRole("button", { name: /send/i }));
+  expect(await screen.findByText("Usage: /me <action>")).toBeInTheDocument();
+  await user.type(input, " cheers");
+  await user.click(screen.getByRole("button", { name: /send/i }));
+  expect(socket.sent).toContain(JSON.stringify({ type: "message", channelId: "chan-action", content: "/me cheers" }));
 });
 
 test("sends slash moderation commands through the websocket", async () => {

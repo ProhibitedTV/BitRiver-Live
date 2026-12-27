@@ -1,5 +1,35 @@
 # SPEC
 
+## Multiple tabs
+
+A second tab changes the visible connection total immediately. It does not
+add a duplicate person or affect the video audience.
+
+## Transcript consistency
+
+A viewer can send a text action and recognize it after refresh. When an owner
+or administrator deletes a saved message, connected viewers lose the same
+row as viewers fetching history. No client can forge a removal.
+
+## Chat identity
+
+The roster only says online after a current snapshot. History and live chat
+show matching server-provided identity and badges without granting rights.
+Disconnected views use a clearly labeled recent-chatters fallback.
+
+## Live room state
+
+A subscribed room sees a single live or offline notice for each successful
+transition. These ephemeral notices use server time and cannot interrupt
+publishing or alter stored history.
+
+## Live chat privacy
+
+Ordinary viewers receive a useful moderation summary. The channel owner,
+administrators and moderators can act on approved details. Evidence, filter
+patterns and rejected text stay out of live room delivery. Preserve chat
+commands, moderation records and audit history.
+
 ## Single-host operation
 
 A first-time operator can find the next step from sign-in through the first

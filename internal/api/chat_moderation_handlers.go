@@ -176,11 +176,13 @@ type resolveChatReportRequest struct {
 }
 
 type chatMessageResponse struct {
-	ID        string `json:"id"`
-	ChannelID string `json:"channelId"`
-	UserID    string `json:"userId"`
-	Content   string `json:"content"`
-	CreatedAt string `json:"createdAt"`
+	Action    bool               `json:"action,omitempty"`
+	User      *chat.UserMetadata `json:"user,omitempty"`
+	ID        string             `json:"id"`
+	ChannelID string             `json:"channelId"`
+	UserID    string             `json:"userId"`
+	Content   string             `json:"content"`
+	CreatedAt string             `json:"createdAt"`
 }
 
 type moderationPageInfo struct {
@@ -197,6 +199,7 @@ type moderationAutoModPageResponse struct {
 // newChatMessageResponse builds and returns chat message response using the supplied dependencies.
 func newChatMessageResponse(message domain.ChatMessage) chatMessageResponse {
 	return chatMessageResponse{
+		Action:    chat.IsAction(message.Content),
 		ID:        message.ID,
 		ChannelID: message.ChannelID,
 		UserID:    message.UserID,
@@ -343,9 +346,13 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 				WriteError(w, http.StatusForbidden, fmt.Errorf("forbidden"))
 				return
 			}
-			if err := h.chatModerationService().DeleteChatMessage(channelID, messageID); err != nil {
+			removed, err := h.chatModerationService().DeleteChatMessage(channelID, messageID)
+			if err != nil {
 				WriteError(w, http.StatusBadRequest, err)
 				return
+			}
+			if removed && h.ChatGateway != nil {
+				h.ChatGateway.BroadcastMessageDeleted(channelID, messageID)
 			}
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -371,7 +378,12 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 		}
 		response := make([]chatMessageResponse, 0, len(messages))
 		for _, message := range messages {
-			response = append(response, newChatMessageResponse(message))
+			item := newChatMessageResponse(message)
+			if author := message.Author; author != nil {
+				metadata := chat.RoomUserMetadata(domain.User{ID: message.UserID, DisplayName: author.DisplayName, Roles: author.Roles}, channel.OwnerID)
+				item.User = &metadata
+			}
+			response = append(response, item)
 		}
 		WriteJSON(w, http.StatusOK, response)
 	case http.MethodPost:
@@ -381,6 +393,10 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 		}
 		var req createChatRequest
 		if !DecodeAndValidate(w, r, &req) {
+			return
+		}
+		if strings.TrimSpace(req.Content) == "/me" {
+			WriteRequestError(w, ValidationError("action text is required"))
 			return
 		}
 		if req.UserID != actor.ID && !actor.HasRole(roleAdmin) {
@@ -405,7 +421,9 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 				Content:   messageEvt.Content,
 				CreatedAt: messageEvt.CreatedAt,
 			}
-			WriteJSON(w, http.StatusCreated, newChatMessageResponse(chatMessage))
+			response := newChatMessageResponse(chatMessage)
+			response.User = messageEvt.User
+			WriteJSON(w, http.StatusCreated, response)
 			return
 		}
 		message, err := h.chatModerationService().CreateChatMessage(channelID, req.UserID, req.Content)

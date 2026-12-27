@@ -90,10 +90,10 @@ func TestDeleteChatMessage(t *testing.T) {
 		t.Fatalf("CreateChatMessage: %v", err)
 	}
 
-	if err := store.DeleteChatMessage(channel.ID, msg.ID); err != nil {
+	if removed, err := store.DeleteChatMessage(channel.ID, msg.ID); err != nil || !removed {
 		t.Fatalf("DeleteChatMessage: %v", err)
 	}
-	if err := store.DeleteChatMessage(channel.ID, msg.ID); err != nil {
+	if removed, err := store.DeleteChatMessage(channel.ID, msg.ID); err != nil || removed {
 		t.Fatalf("expected deleting missing message to be a no-op, got %v", err)
 	}
 }

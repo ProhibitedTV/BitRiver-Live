@@ -3061,6 +3061,14 @@ func TestChatEndpointsLimit(t *testing.T) {
 	if len(messages) != 2 {
 		t.Fatalf("expected 2 messages, got %d", len(messages))
 	}
+	for _, m := range messages {
+		if m.UserID != user.ID || m.User == nil || m.User.ID != user.ID || m.User.DisplayName != user.DisplayName || m.User.Role != "owner" || len(m.User.Badges) != 2 {
+			t.Fatalf("history identity mismatch: %+v", m.User)
+		}
+	}
+	if strings.Contains(rec.Body.String(), user.Email) || strings.Contains(rec.Body.String(), channel.StreamKey) {
+		t.Fatal("unexpected private history field")
+	}
 }
 
 func TestChatRoutesAuthorization(t *testing.T) {
@@ -3076,7 +3084,7 @@ func TestChatRoutesAuthorization(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateChannel: %v", err)
 	}
-	message, err := store.CreateChatMessage(channel.ID, owner.ID, "hello world")
+	message, err := store.CreateChatMessage(channel.ID, owner.ID, "/me waves")
 	if err != nil {
 		t.Fatalf("CreateChatMessage: %v", err)
 	}
@@ -3112,6 +3120,25 @@ func TestChatRoutesAuthorization(t *testing.T) {
 	handler.ChannelByID(rec, req)
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("expected anonymous chat delete status 401, got %d", rec.Code)
+	}
+	if !messages[0].Action || messages[0].Content != "/me waves" {
+		t.Fatalf("history did not restore the action: %v", messages)
+	}
+	handler.ChatGateway = chat.NewGateway(chat.GatewayConfig{Store: store})
+	remove := func(actor domain.User, want int) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		handler.ChannelByID(rec, withUser(req, actor))
+		if rec.Code != want {
+			t.Fatalf("delete status %d, want %d", rec.Code, want)
+		}
+	}
+	remove(domain.User{ID: "viewer"}, http.StatusForbidden)
+	remove(domain.User{ID: "mod", Roles: []string{"moderator"}}, http.StatusForbidden)
+	remove(owner, http.StatusNoContent)
+	remove(owner, http.StatusNoContent) // Repeated file-store deletion is a no-op.
+	if remaining, err := store.ListChatMessages(channel.ID, 0); err != nil || len(remaining) != 0 {
+		t.Fatalf("history after removal: %v %v", remaining, err)
 	}
 
 	req = httptest.NewRequest(http.MethodGet, "/api/channels/"+channel.ID+"/chat/"+message.ID, nil)

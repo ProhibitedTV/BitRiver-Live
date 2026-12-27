@@ -151,7 +151,7 @@ function handleChatEvent(event) {
     if (event.type === "moderation" && event.moderation) {
         const action = event.moderation.action.replace(/_/g, " ");
         const target = event.moderation.targetId;
-        showToast(`Moderation ${action} for ${target}`, "info");
+        showToast(target ? `Moderation ${action} for ${target}` : `Chat moderation action: ${action}`, "info");
     }
     if (event.type === "automod" && event.automod) {
         const target = event.automod.userId || "unknown user";

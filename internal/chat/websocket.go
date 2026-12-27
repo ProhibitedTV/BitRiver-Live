@@ -16,6 +16,7 @@ import (
 	"bitriver-live/internal/ctxutil"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -30,7 +31,7 @@ type Conn struct {
 	writer *bufio.Writer
 
 	mu     sync.Mutex
-	closed bool
+	closed atomic.Bool
 }
 
 // Accept upgrades the HTTP connection to a WebSocket and returns a Conn.
@@ -190,7 +191,7 @@ func generateKey() string {
 
 // ReadMessage reads the next text frame from the connection.
 func (c *Conn) ReadMessage(ctx context.Context) ([]byte, error) {
-	if c.closed {
+	if c.closed.Load() {
 		return nil, io.EOF
 	}
 	ctx = ctxutil.Normalize(ctx)
@@ -223,17 +224,11 @@ func (c *Conn) ReadMessage(ctx context.Context) ([]byte, error) {
 
 // WriteText sends a text frame.
 func (c *Conn) WriteText(payload []byte) error {
-	if c.closed {
-		return io.ErrClosedPipe
-	}
 	return c.writeFrame(opcodeText, payload)
 }
 
 // Ping sends a ping control frame to the peer.
 func (c *Conn) Ping(payload []byte) error {
-	if c.closed {
-		return io.ErrClosedPipe
-	}
 	return c.writeFrame(opcodePing, payload)
 }
 
@@ -241,7 +236,7 @@ func (c *Conn) Ping(payload []byte) error {
 func (c *Conn) writeFrame(opcode byte, payload []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed {
+	if c.closed.Load() {
 		return io.ErrClosedPipe
 	}
 	header := []byte{0x80 | opcode}
@@ -267,12 +262,11 @@ func (c *Conn) writeFrame(opcode byte, payload []byte) error {
 
 // Close closes the underlying network connection.
 func (c *Conn) Close() error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.closed {
+	// net.Conn.Close interrupts pending reads and writes. Do not wait
+	// for a potentially blocked writer to release the frame lock.
+	if c.closed.Swap(true) {
 		return nil
 	}
-	c.closed = true
 	return c.conn.Close()
 }
 
