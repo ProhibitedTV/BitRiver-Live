@@ -7,6 +7,17 @@ import (
 	"testing"
 )
 
+func TestLoadBTCPayConnect(t *testing.T) {
+	dir := t.TempDir()
+	cfg := `{"apiOrigin":"https://live.example.org","servers":["https://example.org"]}`
+	if err := os.WriteFile(filepath.Join(dir, "btcpay-connect.json"), []byte(cfg), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := loadDonationStores(filepath.Join(dir, "btcpay-stores.json")); err != nil || p == nil {
+		t.Fatal(err)
+	}
+}
+
 func TestLoadDonationStores(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "stores.json")
 	if p, err := loadDonationStores(path); err != nil || p != nil {

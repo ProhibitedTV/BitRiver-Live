@@ -130,9 +130,12 @@ and session data.
 
 ### Accept Bitcoin donations
 
-For **Lightning** or on-chain invoices with automatic confirmations, have
-your operator [connect your BTCPay store](bitcoin-invoices.md). Guests can
-then select **Donate Bitcoin**, choose a method, enter whole sats and
+Open **Creator → Lightning payments** and choose **Connect BTCPay**.
+Approve one store, check the store ID in Creator and activate with a fresh
+BitRiver authenticator code. Your operator needs to [enable the server
+once](bitcoin-invoices.md). Operators can also configure on-chain invoices.
+
+Guests can select **Donate Bitcoin**, choose a method, enter whole sats and
 select **Create invoice**. Open **Live** to see settled donations arrive.
 You can use invoices without saving a public address.
 

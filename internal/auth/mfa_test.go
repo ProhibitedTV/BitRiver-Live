@@ -23,6 +23,21 @@ func TestVerifyTOTP(t *testing.T) {
 	}
 }
 
+func TestFreshTOTP(t *testing.T) {
+	now := time.Date(2026, time.March, 20, 12, 0, 0, 0, time.UTC)
+	secret, err := GenerateMFASecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := totpCode(secret, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !VerifyFreshTOTP(secret, code, now, nil) || VerifyFreshTOTP(secret, code, now.Add(time.Second), &now) || VerifyFreshTOTP(secret, "", now, nil) {
+		t.Fatal("fresh authenticator step required")
+	}
+}
+
 func TestRecoveryCodeMatch(t *testing.T) {
 	code := "ABCD3-456EF"
 	hash, err := HashRecoveryCode(code)

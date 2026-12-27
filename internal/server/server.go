@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"bitriver-live/internal/api"
+	"bitriver-live/internal/service"
 	"bitriver-live/internal/auth/oauth"
 	"bitriver-live/internal/observability/logging"
 	"bitriver-live/internal/observability/metrics"
@@ -235,6 +236,7 @@ func registerRoutes(mux *http.ServeMux, handler *api.Handler, cfg Config, record
 	mux.HandleFunc("/api/directory/live", handler.DirectoryLive)
 	mux.HandleFunc("/api/directory/trending", handler.DirectoryTrending)
 	mux.HandleFunc("/api/directory/categories", handler.DirectoryCategories)
+	mux.HandleFunc(service.BTCPayCallback, handler.BTCPayApproval)
 	mux.HandleFunc("/api/channels", handler.Channels)
 	mux.HandleFunc("/api/channels/", handler.ChannelByID)
 	mux.HandleFunc("/api/profiles", handler.Profiles)
@@ -708,7 +710,7 @@ func clientIP(remoteAddr string) string {
 func authMiddleware(handler *api.Handler, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		if path == "/healthz" || path == "/metrics" || isSRSHookPath(path) || path == "/api/metrics/qoe" || (path == "/api/legal/dmca" && r.Method == http.MethodPost) || !strings.HasPrefix(path, "/api/") {
+		if isBTCPayApproval(r) || path == "/healthz" || path == "/metrics" || isSRSHookPath(path) || path == "/api/metrics/qoe" || (path == "/api/legal/dmca" && r.Method == http.MethodPost) || !strings.HasPrefix(path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}

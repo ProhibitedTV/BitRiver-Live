@@ -67,6 +67,8 @@ type storeBinding struct {
 	Methods   []string `json:"methods"`
 }
 type donationStore struct {
+	reference string
+	probe     bool
 	storeBinding
 	client *http.Client
 	slots  chan struct{}
@@ -75,7 +77,14 @@ type donationStore struct {
 	issued int
 }
 
-type BTCPay struct{ stores map[string]*donationStore }
+type BTCPay struct {
+	stores map[string]*donationStore
+	links  sync.Map // channel ID to immutable dashboard store, operator entries take precedence
+}
+
+func btcpayClient(transport http.RoundTripper) *http.Client {
+	return &http.Client{Timeout: 8 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+}
 
 func NewBTCPay(config io.Reader, transport http.RoundTripper) (*BTCPay, error) {
 	var settings []storeBinding
@@ -84,7 +93,7 @@ func NewBTCPay(config io.Reader, transport http.RoundTripper) (*BTCPay, error) {
 	if dec.Decode(&settings) != nil || dec.Decode(new(any)) != io.EOF || len(settings) == 0 {
 		return nil, errors.New("expected a nonempty BTCPay store list")
 	}
-	client := &http.Client{Timeout: 8 * time.Second, Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	client := btcpayClient(transport)
 	provider := &BTCPay{stores: make(map[string]*donationStore)}
 	for i, cfg := range settings {
 		bad := fmt.Errorf("invalid BTCPay store entry %d", i+1)
@@ -121,6 +130,11 @@ func methodID(method string) string {
 
 func (p *BTCPay) store(channel domain.Channel) *donationStore {
 	s := p.stores[channel.ID]
+	if s == nil {
+		if value, ok := p.links.Load(channel.ID); ok {
+			s = value.(*donationStore)
+		}
+	}
 	if s == nil || s.OwnerID != channel.OwnerID {
 		return nil
 	}
@@ -134,6 +148,9 @@ func (p *BTCPay) Methods(channel domain.Channel) []string {
 }
 
 func (s *donationStore) request(ctx context.Context, path string, body any, out any) error {
+	return s.greenfield(ctx, "/api/v1/stores/"+s.StoreID+"/invoices"+path, body, out)
+}
+func (s *donationStore) greenfield(ctx context.Context, path string, body any, out any) error {
 	select {
 	case s.slots <- struct{}{}:
 		defer func() { <-s.slots }()
@@ -150,7 +167,7 @@ func (s *donationStore) request(ctx context.Context, path string, body any, out 
 		reader = bytes.NewReader(data)
 		method = http.MethodPost
 	}
-	req, err := http.NewRequestWithContext(ctx, method, s.ServerURL+"/api/v1/stores/"+s.StoreID+"/invoices"+path, reader)
+	req, err := http.NewRequestWithContext(ctx, method, s.ServerURL+path, reader)
 	if err != nil {
 		return ErrDonationUnavailable
 	}
@@ -201,7 +218,12 @@ type providerMethod struct {
 	}
 }
 
-func (s *donationStore) order() string { return "bitriver:" + s.ChannelID + ":" + s.OwnerID }
+func (s *donationStore) order() string {
+	if s.probe {
+		return "bitriver-check:" + s.reference
+	}
+	return "bitriver:" + s.ChannelID + ":" + s.OwnerID
+}
 func (s *donationStore) matches(v providerInvoice) bool {
 	return invoiceIDPattern.MatchString(v.ID) && v.StoreID == s.StoreID && v.Currency == "BTC" && v.Amount.MinorUnits() > 0 && v.Amount.MinorUnits() <= 2100000000000000 && !v.Archived &&
 		v.Metadata.OrderID == s.order() && methodID(v.Metadata.BitriverMethod) != ""
@@ -269,6 +291,9 @@ func (p *BTCPay) Issue(ctx context.Context, channel domain.Channel, method strin
 		}
 	} else if !domain.ValidBitcoinAddress(dest) {
 		return result, ErrDonationUnavailable
+	}
+	if p.store(channel) != s {
+		return result, ErrDonationDisabled
 	}
 	return DonationInvoice{Receipt: s.receipt(v.ID), Sats: sats, Method: method, Destination: dest, ExpiresAt: v.ExpirationTime}, nil
 }

@@ -138,6 +138,15 @@ func VerifyTOTP(secret, code string, now time.Time) (bool, error) {
 	return false, nil
 }
 
+// VerifyFreshTOTP accepts only the current time step for recipient changes.
+// The caller must atomically commit the new usage time before changing state.
+func VerifyFreshTOTP(secret, code string, now time.Time, last *time.Time) bool {
+	if last != nil && last.Unix()/defaultTOTPPeriodSeconds >= now.Unix()/defaultTOTPPeriodSeconds {
+		return false
+	}
+	return matchTOTP(secret, NormalizeMFACode(code), now)
+}
+
 func matchTOTP(secret, code string, now time.Time) bool {
 	generated, err := totpCode(secret, now)
 	if err != nil {

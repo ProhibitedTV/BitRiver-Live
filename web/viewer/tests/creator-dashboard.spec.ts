@@ -1,6 +1,64 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("creator channel workspace", () => {
+  test("approves the selected store, confirms with a fresh code and disconnects on mobile", async ({ page, context }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const server = "https://pay.example.org";
+    const reference = "single-action";
+    const storeId = "demo-store-0123456789ABCDEF0123456789ABCDEF";
+    await page.route("**/api/viewer/me", route => route.fulfill({ json: {
+      user: { id: "creator-1", displayName: "Creator", roles: ["creator"] },
+    } }));
+    await page.route("**/api/channels", route => route.fulfill({ json: [
+      { id: "one", ownerId: "creator-1", title: "Studio" },
+      { id: "two", ownerId: "creator-1", title: "Talks" },
+      { id: "other", ownerId: "another", title: "Other owner" },
+    ] }));
+    await page.route("**/channels/one/monetization/donations/store", route => route.fulfill({ json: { phase: "managed" } }));
+    let phase = "available";
+    await context.route(server + "/api-keys/authorize**", route => route.fulfill({ body: "Approve in BTCPay" }));
+    await page.route("**/channels/two/monetization/donations/store", route => {
+      const req = route.request();
+      if (req.method() === "POST") {
+        const body = req.postDataJSON();
+        if (body.action === "begin") {
+          expect(body).toEqual({ action: "begin", server });
+          phase = "waiting";
+          return route.fulfill({ json: { url: server + "/api-keys/authorize?applicationName=BitRiver" } });
+        }
+        expect(body.reference).toBe(reference);
+        expect(body.code).toBe("123456");
+        phase = body.action === "activate" ? "connected" : "available";
+      }
+      return route.fulfill({ json: { phase, servers: [server], storeId, server, reference } });
+    });
+    await page.goto("/creator");
+    const panel = page.getByTestId("creator-payments");
+    await expect(panel).toContainText("Your operator manages");
+    await expect(panel.getByRole("option")).toHaveCount(2);
+    await panel.getByLabel("Payment channel").selectOption("two");
+    const popupPromise = context.waitForEvent("page");
+    await panel.getByTestId("store-connect").click();
+    const popup = await popupPromise;
+    await popup.waitForURL(server + "/api-keys/authorize**");
+    await expect(panel).toContainText("Approve one store");
+    phase = "ready";
+    await popup.close();
+    await expect(panel.getByTestId("store-recipient")).toContainText(storeId, { timeout: 10000 });
+    await panel.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("btcpay-mobile.png") });
+    expect(await panel.evaluate(el => el.scrollWidth <= el.clientWidth)).toBeTruthy();
+    await expect(panel.getByRole("link", { name: "View receipts" })).toHaveCount(0);
+    await panel.getByLabel("BitRiver authenticator code").fill("123456");
+    await panel.getByTestId("store-confirm").click();
+    await expect(panel.getByRole("link", { name: "View receipts" })).toHaveAttribute("href", "/creator/live/two");
+    await panel.getByText("Disconnect store").click();
+    await expect(panel.getByLabel("BitRiver authenticator code")).toHaveValue("");
+    await panel.getByLabel("BitRiver authenticator code").fill("123456");
+    await panel.getByTestId("store-confirm").click();
+    await expect(panel.getByTestId("store-connect")).toBeVisible();
+  });
+
   test("registers uploads through the channel workspace", async ({ page }) => {
     const channelId = "chan-creator";
 

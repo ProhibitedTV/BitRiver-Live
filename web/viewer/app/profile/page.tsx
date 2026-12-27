@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "../../components/ui/Button";
 import { Card, CardBody, CardHeader } from "../../components/ui/Card";
@@ -375,7 +376,7 @@ export default function ProfilePage() {
                           Optional. This address will be public on all your channels. Anyone can look up its transaction history.
                           Use a dedicated Bitcoin mainnet receiving address. Never enter a private key or recovery phrase.
                           Direct address payments are untracked. For Lightning and automatic confirmations in Live,
-                          ask your operator to connect your channel to your BTCPay store.
+                          connect a BTCPay store in <Link href="/creator">Creator</Link>.
                         </p>
                       </CardHeader>
                       <CardBody className="workspace-card__header">

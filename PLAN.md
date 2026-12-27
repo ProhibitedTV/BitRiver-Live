@@ -1,5 +1,37 @@
 # PLAN
 
+## First-channel authenticator enrollment
+
+A viewer can gain the creator role in an existing session before enrollment.
+Check MFA before offering or starting store approval. Guide that owner through
+the established sign-in enrollment path. Preserve activation and disconnect
+checks. Exercise unenrolled and enrolled HTTP and dashboard cases, then
+repeat verification and review the updated head.
+
+## Creator BTCPay connection and Lightning verification
+
+Keep the existing deployment, CI and schema. Use the private API data mount
+for an optional operator list of trusted HTTPS origins. Preserve legacy
+operator bindings. No arbitrary server URLs, wallet secrets or automatic spend.
+
+1. Build a store connection service. Bind short-lived approvals to one owner,
+   channel, session and browser. Verify the Greenfield key against the approved
+   origin, insist on two invoice permissions for one store, then create and
+   read an unpaid Lightning invoice. Persist only confirmed bindings under
+   authenticated encryption. Test failures, concurrency, restart and rotation.
+2. Add owner-only management routes and an isolated form POST callback.
+   Check session, CSRF, reauthentication, state, replay and credential privacy.
+3. Add the creator dashboard flow, explicit activation and removal, and a
+   clear path to check payment through checkout and Live. Test browser states.
+4. Document deployment and recovery. Exercise the integrated flow, including
+   isolated regtest if available. Verify checkout, settlement and deduplication
+   without real funds. Run product, browser and protected integration checks.
+   BTCPay 2.5.1 returns a form POST with opaque Origin in Chromium. Permit
+   that case only for a document navigation matching both browser proof and
+   state. Retain the server binding, key verification and manual activation.
+   Retest missing proof, ordinary requests and live regtest.
+
+
 ## Lightning and automatic confirmations
 
 Use BTCPay Server's Greenfield API as the invoice ledger. A private, optional

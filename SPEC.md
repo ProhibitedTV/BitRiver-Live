@@ -1,5 +1,12 @@
 # SPEC
 
+## Creator BTCPay connections
+
+Channel owners can approve one store in BTCPay, verify Lightning readiness
+and explicitly activate or disconnect it from Creator. No manual credential
+copying. Only verified settlement may show a payment. An unauthorized
+request, bad grant, outdated session or failed write cannot change routing.
+
 ## Lightning checkout and creator receipts
 
 A guest can request a fixed-amount Lightning invoice for an enabled channel.
