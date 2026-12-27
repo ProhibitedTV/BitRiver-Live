@@ -23,8 +23,10 @@
 - [x] 7a. Race detector caught concurrent socket state reads and a queue
   close during fan-out. After fixing those and isolating membership cleanup,
   all six Linux race runs and three local disconnect runs passed.
-- [ ] 7b. Run repository verification on the integrated base and check the
-  release scorecard before requesting protected squash integration.
+- [x] 7b. Full verification with --viewer passed including 276 Jest tests,
+  all eight Docker broadcast stages and the evidence scan. Playwright
+  passed 74 cases with three desktop skips. The simulated Linux installer
+  lifecycle passed separately in Debian. Release scorecard passed.
 
 ## Single-host integration
 
