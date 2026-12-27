@@ -14,7 +14,13 @@
 - [x] 4. Documented ephemeral lifecycle notices. All 29 chat panel tests
   and the production build passed, including ordering, duplicate suppression
   and polite non-atomic live-log semantics.
-- [ ] 5. Run repository verification on the integrated base and check the
+- [x] 5. Both history stores now resolve public author metadata in the
+  existing read. API, chat and storage tests and five PostgreSQL 15 tests
+  passed including paging, retention, history and moderation lifecycle.
+- [x] 6. Viewer consumes presence and renders server badges. The 37 panel
+  and API tests and the production build passed, covering repeated deltas,
+  snapshot replacement, reconnection, the roster limit and history fallback.
+- [ ] 7. Run repository verification on the integrated base and check the
   release scorecard before requesting protected squash integration.
 
 ## Single-host integration

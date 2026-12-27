@@ -456,21 +456,31 @@ func (g *Gateway) lookupUser(userID string) (domain.User, bool) {
 }
 
 func (g *Gateway) userMetadata(channelID string, user domain.User) UserMetadata {
+	var ownerID string
+	if g.store != nil {
+		if channel, ok := g.store.GetChannel(channelID); ok {
+			ownerID = channel.OwnerID
+		}
+	}
+	return RoomUserMetadata(user, ownerID)
+}
+
+// RoomUserMetadata is shared by live delivery and restored history. Only
+// display fields go on the wire. Permissions always use the stored account.
+func RoomUserMetadata(user domain.User, ownerID string) UserMetadata {
 	displayName := strings.TrimSpace(user.DisplayName)
 	if displayName == "" {
 		displayName = user.ID
 	}
 	role := "viewer"
 	badges := make([]UserBadge, 0, 2)
-	if g.store != nil {
-		if channel, ok := g.store.GetChannel(channelID); ok && channel.OwnerID == user.ID {
-			role = "owner"
-			badges = append(badges,
-				UserBadge{ID: "owner", Label: "Owner"},
-				UserBadge{ID: "broadcaster", Label: "Broadcaster"},
-			)
-			return UserMetadata{ID: user.ID, DisplayName: displayName, Role: role, Badges: badges}
-		}
+	if ownerID != "" && ownerID == user.ID {
+		role = "owner"
+		badges = append(badges,
+			UserBadge{ID: "owner", Label: "Owner"},
+			UserBadge{ID: "broadcaster", Label: "Broadcaster"},
+		)
+		return UserMetadata{ID: user.ID, DisplayName: displayName, Role: role, Badges: badges}
 	}
 	switch {
 	case user.HasRole("admin"):

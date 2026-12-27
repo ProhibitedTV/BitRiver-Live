@@ -1,5 +1,11 @@
 # SPEC
 
+## Chat identity
+
+The roster only says online after a current snapshot. History and live chat
+show matching server-provided identity and badges without granting rights.
+Disconnected views use a clearly labeled recent-chatters fallback.
+
 ## Live room state
 
 A subscribed room sees a single live or offline notice for each successful

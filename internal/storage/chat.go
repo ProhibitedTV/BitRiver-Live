@@ -576,6 +576,11 @@ func (s *Storage) ListChatMessages(channelID string, limit int) ([]domain.ChatMe
 	if limit > 0 && len(messages) > limit {
 		messages = messages[:limit]
 	}
+	for i := range messages {
+		if author, ok := s.data.Users[messages[i].UserID]; ok {
+			messages[i].Author = &domain.ChatAuthor{DisplayName: author.DisplayName, Roles: append([]string(nil), author.Roles...)}
+		}
+	}
 	return messages, nil
 }
 

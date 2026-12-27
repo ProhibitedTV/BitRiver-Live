@@ -181,7 +181,9 @@ func (r *postgresRepository) ListChatMessages(channelID string, limit int) ([]do
 		return nil, fmt.Errorf("purge chat messages: %w", err)
 	}
 
-	query := "SELECT id, channel_id, user_id, content, created_at FROM chat_messages WHERE channel_id = $1 ORDER BY created_at DESC, id ASC"
+	query := `SELECT m.id, m.channel_id, m.user_id, m.content, m.created_at, u.display_name, u.roles
+        FROM chat_messages m JOIN users u ON u.id = m.user_id
+        WHERE m.channel_id = $1 ORDER BY m.created_at DESC, m.id ASC`
 	args := []any{channelID}
 	if limit > 0 {
 		query += " LIMIT $2"
@@ -198,7 +200,8 @@ func (r *postgresRepository) ListChatMessages(channelID string, limit int) ([]do
 	for rows.Next() {
 		var msg domain.ChatMessage
 		var createdAt time.Time
-		if err := rows.Scan(&msg.ID, &msg.ChannelID, &msg.UserID, &msg.Content, &createdAt); err != nil {
+		msg.Author = &domain.ChatAuthor{}
+		if err := rows.Scan(&msg.ID, &msg.ChannelID, &msg.UserID, &msg.Content, &createdAt, &msg.Author.DisplayName, &msg.Author.Roles); err != nil {
 			return nil, fmt.Errorf("scan chat message: %w", err)
 		}
 		msg.CreatedAt = createdAt.UTC()

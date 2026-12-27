@@ -176,11 +176,12 @@ type resolveChatReportRequest struct {
 }
 
 type chatMessageResponse struct {
-	ID        string `json:"id"`
-	ChannelID string `json:"channelId"`
-	UserID    string `json:"userId"`
-	Content   string `json:"content"`
-	CreatedAt string `json:"createdAt"`
+	User      *chat.UserMetadata `json:"user,omitempty"`
+	ID        string             `json:"id"`
+	ChannelID string             `json:"channelId"`
+	UserID    string             `json:"userId"`
+	Content   string             `json:"content"`
+	CreatedAt string             `json:"createdAt"`
 }
 
 type moderationPageInfo struct {
@@ -371,7 +372,12 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 		}
 		response := make([]chatMessageResponse, 0, len(messages))
 		for _, message := range messages {
-			response = append(response, newChatMessageResponse(message))
+			item := newChatMessageResponse(message)
+			if author := message.Author; author != nil {
+				metadata := chat.RoomUserMetadata(domain.User{ID: message.UserID, DisplayName: author.DisplayName, Roles: author.Roles}, channel.OwnerID)
+				item.User = &metadata
+			}
+			response = append(response, item)
 		}
 		WriteJSON(w, http.StatusOK, response)
 	case http.MethodPost:
@@ -405,7 +411,9 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 				Content:   messageEvt.Content,
 				CreatedAt: messageEvt.CreatedAt,
 			}
-			WriteJSON(w, http.StatusCreated, newChatMessageResponse(chatMessage))
+			response := newChatMessageResponse(chatMessage)
+			response.User = messageEvt.User
+			WriteJSON(w, http.StatusCreated, response)
 			return
 		}
 		message, err := h.chatModerationService().CreateChatMessage(channelID, req.UserID, req.Content)

@@ -210,6 +210,7 @@ export type ChatMessage = {
 };
 
 export type ChatMessageResponse = {
+  user?: ChatUser;
   id: string;
   channelId: string;
   userId: string;

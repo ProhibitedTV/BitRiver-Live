@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { FormEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../hooks/useAuth";
-import type { ChatMessage } from "../lib/viewer-api";
+import type { ChatMessage, ChatUser } from "../lib/viewer-api";
 import { fetchChannelChat, reportChatMessage, sendChatMessage, viewerWebSocketUrl } from "../lib/viewer-api";
 
 const POLL_INTERVAL_MS = 10_000;
@@ -31,12 +31,70 @@ type ChatTranscriptEntry =
   | { type: "message"; entry: ChatMessageEntry }
   | { type: "notice"; notice: ChatRoomNotice };
 
+type RoomPresence = {
+  channelId: string;
+  users?: ChatUser[];
+  user?: ChatUser;
+  chatterCount: number;
+  viewerCount: number;
+};
+
+type Roster = { members: Map<string, ChatUser>; chatters: number; connections: number };
+const MAX_ROSTER = 100;
+const rolePriority = new Map([["owner", 0], ["broadcaster", 1], ["admin", 2], ["moderator", 3]]);
+
+function compareMembers(left: ChatUser, right: ChatUser) {
+  return (rolePriority.get(left.role ?? "") ?? 4) - (rolePriority.get(right.role ?? "") ?? 4)
+    || left.displayName.localeCompare(right.displayName, "en")
+    || left.id.localeCompare(right.id, "en");
+}
+
+function updateRoster(previous: Roster | null, kind: string, presence: RoomPresence): Roster | null {
+  const snapshot = kind === "presence_snapshot";
+  if (!snapshot && !previous) return null;
+  const members = new Map(snapshot ? [] : previous?.members);
+  const add = (user: ChatUser) => {
+    if (user?.id && (members.size < MAX_ROSTER || members.has(user.id))) {
+      members.set(user.id, { ...user, displayName: user.displayName?.trim() || user.id });
+    }
+  };
+  if (snapshot) {
+    for (const user of presence.users ?? []) {
+      add(user);
+      if (members.size >= MAX_ROSTER) break;
+    }
+  } else if (kind === "presence_join" && presence.user) {
+    add(presence.user);
+  } else if (kind === "presence_leave" && presence.user) {
+    members.delete(presence.user.id);
+  }
+  return { members, chatters: presence.chatterCount, connections: presence.viewerCount };
+}
+
+const badgeNames = new Map([
+  ["owner", "Owner"], ["broadcaster", "Broadcaster"], ["admin", "Admin"], ["moderator", "Moderator"],
+]);
+
+function ChatBadges({ author }: { author?: ChatUser }) {
+  if (!author) return null;
+  const badges = new Set(author.badges?.map((badge) => badge.id).filter((id) => badgeNames.has(id)));
+  return (
+    <>
+      {author.role && !badges.has(author.role) && <span className="chat-panel__role-slot">{author.role}</span>}
+      {Array.from(badges, (id) => (
+        <span className="badge" data-badge-id={id} key={id}>{badgeNames.get(id)}</span>
+      ))}
+    </>
+  );
+}
+
 type ChatGatewayEnvelope = {
   type?: string;
   error?: string;
   event?: {
     type?: string;
     occurredAt?: string;
+    presence?: RoomPresence;
     targetId?: string;
     actorId?: string;
     reason?: string;
@@ -378,6 +436,8 @@ export function ChatPanel({
   const transcriptScrollRef = useRef<HTMLDivElement | null>(null);
   const shouldFollowTranscriptRef = useRef(true);
   const [socketReady, setSocketReady] = useState(false);
+  const [roster, setRoster] = useState<Roster | null>(null);
+  const [reconnect, setReconnect] = useState(0);
   const [newMessagesWaiting, setNewMessagesWaiting] = useState(false);
   const canModerate = canModerateRoom(user, channelOwnerId);
 
@@ -484,6 +544,7 @@ export function ChatPanel({
     }
 
     let cancelled = false;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     let socket: WebSocket;
     try {
       socket = new WebSocket(viewerWebSocketUrl(CHAT_SOCKET_PATH));
@@ -529,6 +590,14 @@ export function ChatPanel({
         );
         return;
       }
+      const kind = envelope.event?.type;
+      if (kind === "presence_snapshot" || kind === "presence_join" || kind === "presence_leave") {
+        const presence = envelope.event?.presence;
+        if (envelope.type === "event" && presence?.channelId === channelId) {
+          setRoster((previous) => updateRoster(previous, kind, presence));
+        }
+        return;
+      }
       const chatMessage = chatMessageFromGatewayEnvelope(envelope, user);
       if (chatMessage) {
         applyMessages(chatMessage);
@@ -547,12 +616,15 @@ export function ChatPanel({
       }
       if (!cancelled) {
         setSocketReady(false);
+        setRoster(null);
+        retry = setTimeout(() => setReconnect((attempt) => attempt + 1), POLL_INTERVAL_MS);
       }
     };
 
     const handleError = () => {
       if (!cancelled) {
         setSocketReady(false);
+        setRoster(null);
       }
     };
 
@@ -563,6 +635,8 @@ export function ChatPanel({
 
     return () => {
       cancelled = true;
+      clearTimeout(retry);
+      setRoster(null);
       socket.removeEventListener("open", handleOpen);
       socket.removeEventListener("message", handleMessage);
       socket.removeEventListener("close", handleClose);
@@ -575,27 +649,24 @@ export function ChatPanel({
         socket.close();
       }
     };
-  }, [channelId, user]);
+  }, [channelId, user, reconnect]);
 
   const participantPreview = useMemo(() => {
-    const participants = new Map<string, NonNullable<ChatMessage["user"]>>();
-    if (user) {
-      participants.set(user.id, { id: user.id, displayName: user.displayName, role: "you" });
+    if (roster) return Array.from(roster.members.values()).sort(compareMembers);
+    const recent = new Map<string, ChatUser>();
+    for (let i = messageEntries.length - 1; i >= 0 && recent.size < 5; i--) {
+      const author = messageEntries[i].message.user;
+      if (author?.id && !recent.has(author.id)) recent.set(author.id, author);
     }
-    messageEntries.forEach(({ message }) => {
-      if (message.user?.id && !participants.has(message.user.id)) {
-        participants.set(message.user.id, message.user);
-      }
-    });
-    return Array.from(participants.values()).slice(0, 5);
-  }, [messageEntries, user]);
+    return Array.from(recent.values());
+  }, [messageEntries, roster]);
 
   const groupedMessages = useMemo(() => {
     const groups: {
       id: string;
       userLabel: string;
       avatar?: string;
-      role?: string;
+      author?: ChatUser;
       messages: { message: ChatMessage; sentAtTs: number }[];
     }[] = [];
     const TIME_DELTA_MS = 2 * 60 * 1000;
@@ -607,7 +678,7 @@ export function ChatPanel({
       const previousDate = previous?.messages.length
         ? previous.messages[previous.messages.length - 1].sentAtTs
         : undefined;
-      const sameUser = previous?.userLabel === displayName;
+      const sameUser = message.user?.id && previous?.author?.id === message.user.id;
       const withinWindow = previousDate
         ? Math.abs(sentAtTs - previousDate) <= TIME_DELTA_MS
         : false;
@@ -619,7 +690,7 @@ export function ChatPanel({
           id: message.id,
           userLabel: displayName,
           avatar: message.user?.avatarUrl,
-          role: message.user?.role,
+          author: message.user,
           messages: [entry]
         });
       }
@@ -1017,7 +1088,7 @@ export function ChatPanel({
 
   const roomTitle = roomName?.trim();
   const roomStatusLabel = live === false ? "Offline room" : "Live room";
-  const syncLabel = socketReady ? "Live sync" : user ? "Reconnecting" : "Sign in required";
+  const syncLabel = socketReady ? "Live sync" : user ? "Polling for messages" : "Sign in required";
 
   return (
     <section className="chat-panel">
@@ -1122,27 +1193,32 @@ export function ChatPanel({
         >
           <aside className="chat-panel__roster" aria-label="Room roster">
             <div>
-              <span className="chat-panel__roster-label">Room</span>
-              <strong>
-                {viewerCount !== undefined
-                  ? `${viewerCount.toLocaleString()} viewers total`
-                  : `${participantPreview.length} present`}
-              </strong>
+              <span className="chat-panel__roster-label">{roster ? "Online in chat" : "Recent chatters"}</span>
+              {roster ? (
+                <strong>
+                  {roster.chatters} {roster.chatters === 1 ? "chatter" : "chatters"} · {roster.connections} {roster.connections === 1 ? "connection" : "connections"}
+                </strong>
+              ) : (
+                <span className="muted">Online status unavailable</span>
+              )}
+              {roster && roster.chatters > participantPreview.length && (
+                <span className="muted"> Showing {participantPreview.length} of {roster.chatters}</span>
+              )}
             </div>
             {participantPreview.length > 0 ? (
-              <ul className="chat-panel__roster-list" aria-label="Recent chatters">
+              <ul className="chat-panel__roster-list" aria-label={roster ? "Online chatters" : "Recent chatters"}>
                 {participantPreview.map((participant) => (
                   <li key={participant.id}>
                     <span className="chat-panel__roster-avatar" aria-hidden>
                       {participant.displayName.slice(0, 1).toUpperCase()}
                     </span>
                     <span>{participant.displayName}</span>
-                    {participant.role ? <span className="chat-panel__role-slot">{participant.role}</span> : null}
+                    <ChatBadges author={participant} />
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="muted">Chatters will appear here as the room wakes up.</p>
+              <p className="muted">{roster ? "No chatters to show." : "No recent messages."}</p>
             )}
           </aside>
           {transcriptEntries.length === 0 ? (
@@ -1213,8 +1289,7 @@ export function ChatPanel({
                       <div className="chat-message__meta">
                         <div className="chat-message__author">
                           <strong>{group.userLabel}</strong>
-                          <span className="chat-panel__badge-slot" aria-hidden />
-                          {group.role && <span className="badge">{group.role}</span>}
+                          <ChatBadges author={group.author} />
                         </div>
                         <span className="muted">
                           {group.messages.length} message

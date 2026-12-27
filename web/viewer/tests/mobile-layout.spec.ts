@@ -203,6 +203,14 @@ async function mockViewerApis(page: Page, { signedIn = true }: { signedIn?: bool
       contentType: "application/json",
       body: JSON.stringify([
         {
+          id: "chat-owner",
+          channelId: "mobile-live",
+          userId: "owner",
+          user: { id: "owner", displayName: "Host", role: "owner", badges: [{ id: "owner" }, { id: "broadcaster" }] },
+          content: "Welcome",
+          createdAt: generatedAt,
+        },
+        {
           id: "chat-1",
           channelId: "mobile-live",
           userId: "viewer-with-an-unbroken-name-longer-than-the-room",

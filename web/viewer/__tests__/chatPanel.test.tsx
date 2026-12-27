@@ -153,12 +153,64 @@ test("renders compact live-room identity, counts, and roster", async () => {
   expect(screen.getByText("2 messages")).toBeInTheDocument();
 
   const roster = screen.getByLabelText("Room roster");
-  expect(within(roster).getByText("42 viewers total")).toBeInTheDocument();
-  expect(within(roster).getByText("Viewer")).toBeInTheDocument();
+  expect(within(roster).getByText("Recent chatters")).toBeInTheDocument();
+  expect(within(roster).getByText("Online status unavailable")).toBeInTheDocument();
+  expect(within(roster).queryByText("Viewer")).not.toBeInTheDocument();
   expect(within(roster).getByText("DJ Nova")).toBeInTheDocument();
   expect(within(roster).getByText("host")).toBeInTheDocument();
 });
 
+
+test("replaces snapshots, applies room deltas once, and discards online state on disconnect", async () => {
+  (global as any).WebSocket = MockChatWebSocket;
+  const owner = { id: "host", displayName: "Studio", role: "owner", badges: [{ id: "owner" }, { id: "future", label: "Private" }] };
+  const guest = { id: "guest", displayName: "Guest" };
+  fetchChatMock.mockResolvedValue([{ id: "m", user: owner, message: "Hi", sentAt: "2026-05-07T18:00:00Z" }]);
+  render(<ChatPanel channelId="studio" roomId="1" viewerCount={87} />);
+  await screen.findByText("Hi");
+  const roster = screen.getByLabelText("Room roster");
+  const emit = (type: string, fields: object) => MockChatWebSocket.instances.at(-1)?.receive({
+    type: "event", event: { type, presence: { channelId: "studio", ...fields } },
+  });
+  await act(async () => {
+    MockChatWebSocket.instances[0].open();
+    emit("presence_snapshot", { users: [owner, owner], chatterCount: 1, viewerCount: 2 });
+    emit("presence_leave", { user: owner, channelId: "other", chatterCount: 0, viewerCount: 0 });
+  });
+  expect(screen.getByText("87 viewers")).toBeInTheDocument();
+  expect(within(roster).getByText("1 chatter · 2 connections")).toBeVisible();
+  expect(within(roster).getAllByRole("listitem")).toHaveLength(1);
+  expect(within(roster).getByText("Owner")).toHaveAttribute("data-badge-id", "owner");
+  expect(within(screen.getByRole("log")).getByText("Owner")).toBeVisible();
+  expect(screen.queryByText("Private")).not.toBeInTheDocument();
+  await act(async () => {
+    for (let i = 0; i < 2; i++) emit("presence_join", { user: guest, chatterCount: 2, viewerCount: 3 });
+  });
+  expect(within(roster).getAllByRole("listitem")).toHaveLength(2);
+  expect(within(roster).getAllByRole("listitem")[0]).toHaveTextContent("Studio");
+  await act(async () => {
+    for (let i = 0; i < 2; i++) emit("presence_leave", { user: owner, chatterCount: 1, viewerCount: 1 });
+  });
+  expect(within(roster).queryByText("Studio")).not.toBeInTheDocument();
+  expect(within(roster).getByText("Guest")).toBeVisible();
+  await act(async () => { MockChatWebSocket.instances[0].close(); });
+  expect(within(roster).getByLabelText("Recent chatters")).toBeVisible();
+  expect(within(roster).queryByText("Guest")).not.toBeInTheDocument();
+  await act(async () => { jest.advanceTimersByTime(10000); });
+  await act(async () => {
+    MockChatWebSocket.instances[1].open();
+    emit("presence_snapshot", { users: [guest], chatterCount: 1, viewerCount: 1 });
+  });
+  expect(within(roster).getByLabelText("Online chatters")).toHaveTextContent("Guest");
+  expect(within(roster).queryByText("Studio")).not.toBeInTheDocument();
+  expect(within(screen.getByRole("log")).queryByText(/Presence/)).not.toBeInTheDocument();
+  await act(async () => {
+    const users = Array.from({ length: 150 }, (_, n) => ({ id: String(n), displayName: "User " + n }));
+    emit("presence_snapshot", { users, chatterCount: 150, viewerCount: 160 });
+  });
+  expect(within(roster).getByText("Showing 100 of 150")).toBeVisible();
+  expect(within(roster).getAllByRole("listitem")).toHaveLength(100);
+});
 
 test("orders live and offline notices by service time and announces only additions", async () => {
   (global as any).WebSocket = MockChatWebSocket;

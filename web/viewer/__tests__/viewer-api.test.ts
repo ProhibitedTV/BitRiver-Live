@@ -1,6 +1,6 @@
 /** @jest-environment node */
 
-import { fetchChannelUploads, fetchDirectory, publishRecording, reportChatMessage, searchDirectory } from "../lib/viewer-api";
+import { fetchChannelChat, fetchChannelUploads, fetchDirectory, publishRecording, reportChatMessage, searchDirectory } from "../lib/viewer-api";
 
 describe("viewer api", () => {
   const originalFetch = global.fetch;
@@ -18,6 +18,22 @@ describe("viewer api", () => {
   afterEach(() => {
     fetchMock.mockReset();
     global.fetch = originalFetch;
+  });
+
+  it("restores chat authors in one history request and supports older rows", async () => {
+    const user = { id: "a", displayName: "Host", role: "owner", badges: [{ id: "owner" }] };
+    fetchMock.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => [
+        { id: "one", userId: "a", user, content: "hello", createdAt: "2026-05-07T18:00:00Z" },
+        { id: "two", userId: "b", content: "hi", createdAt: "2026-05-07T18:00:01Z" },
+      ],
+    });
+    const rows = await fetchChannelChat("test");
+    expect(rows.find((row) => row.id === "one")?.user).toEqual(user);
+    expect(rows.find((row) => row.id === "two")?.user?.displayName).toEqual("b");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("encodes channel IDs in upload requests", async () => {

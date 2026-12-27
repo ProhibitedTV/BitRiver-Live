@@ -3061,6 +3061,14 @@ func TestChatEndpointsLimit(t *testing.T) {
 	if len(messages) != 2 {
 		t.Fatalf("expected 2 messages, got %d", len(messages))
 	}
+	for _, m := range messages {
+		if m.UserID != user.ID || m.User == nil || m.User.ID != user.ID || m.User.DisplayName != user.DisplayName || m.User.Role != "owner" || len(m.User.Badges) != 2 {
+			t.Fatalf("history identity mismatch: %+v", m.User)
+		}
+	}
+	if strings.Contains(rec.Body.String(), user.Email) || strings.Contains(rec.Body.String(), channel.StreamKey) {
+		t.Fatal("unexpected private history field")
+	}
 }
 
 func TestChatRoutesAuthorization(t *testing.T) {

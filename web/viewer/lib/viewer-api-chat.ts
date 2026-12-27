@@ -4,10 +4,13 @@ import type { ChatMessage, ChatMessageResponse, ChatReport, ChatReportPayload } 
 function toChatMessage(response: ChatMessageResponse): ChatMessage {
   const normalizedUserId = response.userId.trim();
   const displayName = normalizedUserId.length > 0 ? normalizedUserId : response.userId || "Anonymous";
+  const author = response.user?.id === response.userId ? response.user : undefined;
   const user = response.userId
     ? {
         id: response.userId,
-        displayName,
+        displayName: author?.displayName?.trim() || displayName,
+        role: author?.role,
+        badges: author?.badges,
       }
     : undefined;
 

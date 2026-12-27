@@ -115,8 +115,9 @@ Room events are visually and semantically separate from normal messages:
 
 ## Presence and roster
 
-The roster is driven by server `presence_*` events, not inferred from recent
-messages.
+The roster uses the current server `presence_*` snapshot and updates.
+It displays up to 100 names alongside the reported chat counts. The viewer
+count in the header measures the stream audience separately.
 
 - `presence_snapshot` replaces the current roster after a successful join.
 - `presence_join` adds or refreshes one visible user.
@@ -129,9 +130,13 @@ messages.
   names sort deterministically within a role.
 - Presence is ephemeral. It is neither transcript history nor an audit record.
 
-If presence is unavailable during fallback polling, the viewer labels the
-roster unavailable or shows known recent chatters as such. It must not label
-recent chatters as currently online.
+On disconnect the viewer clears the online roster and lists up to five
+recent message authors under **Recent chatters**. Polling continues while
+the socket retries. A new snapshot restores the online list.
+
+REST history keeps `userId` and adds an optional `user` with the current
+display name, room role and safe badge IDs. Older rows fall back to the
+author ID. History resolves metadata during the existing message read.
 
 ## Roles and badges
 

@@ -145,6 +145,10 @@ multiple tabs counts once in `users` and `chatterCount`.
 Presence is live transport state only. It is not persisted as transcript
 history and should not be used as an audit record.
 
+The existing channel chat history response retains `userId`. The optional
+`user` object matches live message identity fields. History reflects current
+display names and roles. It does not store a profile snapshot.
+
 ### System Events
 
 Backend services can broadcast room notices with `system` events:

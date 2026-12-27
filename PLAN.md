@@ -1,5 +1,13 @@
 # PLAN
 
+## Live roster and history (#1382)
+
+Use the gateway's existing presence messages and the current REST history
+route. Join safe author fields in the existing storage reads. Do not persist
+profile copies or introduce extra profile requests. Keep room connections,
+distinct chatters and video viewers separate. Test reconnection, counts,
+badges and fallback, including both file and PostgreSQL history.
+
 ## Broadcast notices (#1384)
 
 Wrap the existing stream use case where the runtime injects it. Emit only

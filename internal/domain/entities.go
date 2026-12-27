@@ -354,12 +354,19 @@ type ClipExportSummary struct {
 	Status       string `json:"status"`
 }
 
+type ChatAuthor struct {
+	DisplayName string
+	Roles       []string
+}
+
 type ChatMessage struct {
-	ID        string    `json:"id"`
-	ChannelID string    `json:"channelId"`
-	UserID    string    `json:"userId"`
-	Content   string    `json:"content"`
-	CreatedAt time.Time `json:"createdAt"`
+	// Resolved at read time, never persisted with the transcript.
+	Author    *ChatAuthor `json:"-"`
+	ID        string      `json:"id"`
+	ChannelID string      `json:"channelId"`
+	UserID    string      `json:"userId"`
+	Content   string      `json:"content"`
+	CreatedAt time.Time   `json:"createdAt"`
 }
 
 type ChatReport struct {
