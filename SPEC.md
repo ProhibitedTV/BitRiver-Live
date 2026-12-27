@@ -1,5 +1,14 @@
 # SPEC
 
+## Lightning checkout and creator receipts
+
+A guest can request a fixed-amount Lightning invoice for an enabled channel.
+An on-chain invoice is also possible when the operator enables it. The creator
+can see a payment arrive in the live workspace without reloading. Only matched
+settled payments count. Opening a wallet, submitting a tip reference and
+direct transfers to an untracked static address never count as confirmations.
+The existing Bitcoin flow keeps working without provider setup.
+
 ## Bitcoin support
 
 A creator can publish, change or remove a Bitcoin receiving address from

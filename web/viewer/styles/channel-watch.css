@@ -277,6 +277,18 @@
   font-size: 0.9rem;
 }
 
+.bitcoin-invoice {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.bitcoin-dialog .bitcoin-invoice__destination {
+  max-height: 5rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 0.82rem;
+}
+
 .bitcoin-dialog__actions {
   flex-wrap: wrap;
 }

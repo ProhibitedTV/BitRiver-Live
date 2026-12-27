@@ -1,5 +1,27 @@
 # TASKS
 
+## Lightning checkout and creator receipts
+
+- [x] 1. Exercise restricted invoice creation, exact sats and settlement
+  verification with the Greenfield adapter, including errors and replays.
+  Passed `go test -p 4 ./internal/domain ./internal/service -run "BTCPay|Lightning|Bitcoin" -count=1 -timeout=120s` with a TLS fixture and BOLT 11 vector.
+- [x] 2. Load channel bindings privately and connect playback, checkout,
+  status and creator history. Check guest, owner, unrelated user and CSRF.
+  Passed `go test -p 4 ./internal/api ./internal/server ./internal/app ./cmd/server -run "Donation|CookieMutations|AuthMiddleware" -count=1 -timeout=120s` and verified the local store file is ignored.
+- [x] 3. Add Lightning and tracked on-chain checkout and a creator live feed.
+  Test wallet payloads, status changes, replay, expiry and outage handling.
+  Passed lint, build, 53 focused Jest tests and four Chromium cases. The
+  mobile QR decoded to the expected BOLT 11 fixture. Both pages updated
+  automatically with simulated settlements.
+- [x] 4. Document configuration, verify the integrated stack and browser
+  flows and check the release scorecard before squash integration.
+  Passed `./scripts/verify.sh --viewer` (Go, PostgreSQL, eight Docker stages,
+  lint and 287 Jest tests), production build and strict PR scorecard.
+  Playwright passed 76 with three desktop skips on the full sequential run
+  after an Android playback timeout in the concurrent run. Two local browsers
+  also verified the Go API against a simulated TLS store through reload.
+  Windows skipped Linux installer checks. No live funds or store used.
+
 ## Direct Bitcoin donations
 
 - [x] 1. Mainnet validation passed domain, storage and API tests for public

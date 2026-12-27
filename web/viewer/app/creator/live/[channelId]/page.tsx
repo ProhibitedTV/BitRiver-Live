@@ -16,6 +16,7 @@ import {
   toDateTimeLocalValue,
 } from "../../../../components/channel/ChannelManagementPrimitives";
 import type { ScheduleDraft } from "../../../../components/channel/ChannelManagementPrimitives";
+import { DonationFeed } from "../../../../components/DonationFeed";
 import { ChannelStudioNav } from "../../../../components/ChannelStudioNav";
 import { Button } from "../../../../components/ui/Button";
 import { useAuth } from "../../../../hooks/useAuth";
@@ -410,6 +411,10 @@ export default function CreatorLivePage() {
         activeTool="live"
         description="Copy OBS settings, check preview, update schedule, and share."
       />
+
+      {isChannelOwner && managedChannel?.id === channelId && playback.channel.id === channelId && Boolean(playback.donationMethods?.length) && (
+        <DonationFeed key={channelId} channelId={channelId} />
+      )}
 
       <ChannelSetupCard
         channelId={channelId}

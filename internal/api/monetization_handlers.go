@@ -137,6 +137,8 @@ func (h *Handler) handleMonetizationRoutes(channel domain.Channel, remaining []s
 		return
 	}
 	switch remaining[0] {
+	case "donations":
+		h.handleDonationInvoices(channel, remaining[1:], w, r)
 	case "tips":
 		h.handleTipsRoutes(channel, remaining[1:], w, r)
 	case "subscriptions":

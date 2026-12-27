@@ -715,6 +715,12 @@ func authMiddleware(handler *api.Handler, next http.Handler) http.Handler {
 		// Auth routes can work without a session (login and challenge
 		// verification), but must honor CSRF and audit when one is present.
 		optionalAuth := strings.HasPrefix(path, "/api/auth/")
+		if r.Method == http.MethodPost {
+			if tail, ok := strings.CutPrefix(path, "/api/channels/"); ok {
+				id, action, _ := strings.Cut(tail, "/")
+				optionalAuth = id != "" && (action == "monetization/donations" || action == "monetization/donations/status")
+			}
+		}
 		if path == "/api/viewer/me" && (r.Method == http.MethodGet || r.Method == http.MethodDelete) {
 			optionalAuth = true
 		}

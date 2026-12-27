@@ -56,12 +56,16 @@ export function bitcoinRequest(address: string, sats: string) {
   if (!isBitcoinAddress(address)) return null;
   const uri = `bitcoin:${address}`;
   if (sats === "") return { uri };
+  const btc = satsToBTC(sats);
+  return btc ? { uri: `${uri}?amount=${btc}`, btc } : null;
+}
+
+export function satsToBTC(sats: string) {
   if (!/^[0-9]{1,16}$/.test(sats)) return null;
   const digits = sats.replace(/^0+/, "");
   if (!digits || (digits.length === 16 && digits > "2100000000000000")) return null;
   // BIP 321 expresses amounts as decimal BTC. Keep every digit in text.
   const padded = digits.padStart(9, "0");
   const fraction = padded.slice(-8).replace(/0+$/, "");
-  const btc = padded.slice(0, -8) + (fraction ? `.${fraction}` : "");
-  return { uri: `${uri}?amount=${btc}`, btc };
+  return padded.slice(0, -8) + (fraction ? `.${fraction}` : "");
 }

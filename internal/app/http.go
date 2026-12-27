@@ -40,12 +40,13 @@ type HandlerConfig struct {
 	AnalyticsService      service.AnalyticsUseCase
 	SystemService         service.SystemHealthUseCase
 	MonetizationService   service.MonetizationUseCase
+	Donations             service.DonationInvoices
 	PaymentService        *service.PaymentService
 }
 
 // NewHandler composes API transport with services and infrastructure adapters.
 func NewHandler(cfg HandlerConfig) *api.Handler {
-	handler := api.NewHandler(api.Dependencies{Sessions: cfg.Sessions, MFAChallenges: cfg.MFAChallenges, AuthUsersService: cfg.AuthUsersService, ChannelsService: cfg.ChannelsService, UploadsService: cfg.UploadsService, RecordingsService: cfg.RecordingsService, ChatModerationService: cfg.ChatModerationService, LegalService: cfg.LegalService, StreamsService: cfg.StreamsService, ProfilesService: cfg.ProfilesService, AnalyticsService: cfg.AnalyticsService, SystemService: cfg.SystemService, MonetizationService: cfg.MonetizationService, PaymentService: cfg.PaymentService})
+	handler := api.NewHandler(api.Dependencies{Sessions: cfg.Sessions, MFAChallenges: cfg.MFAChallenges, AuthUsersService: cfg.AuthUsersService, ChannelsService: cfg.ChannelsService, UploadsService: cfg.UploadsService, RecordingsService: cfg.RecordingsService, ChatModerationService: cfg.ChatModerationService, LegalService: cfg.LegalService, StreamsService: cfg.StreamsService, ProfilesService: cfg.ProfilesService, AnalyticsService: cfg.AnalyticsService, SystemService: cfg.SystemService, MonetizationService: cfg.MonetizationService, PaymentService: cfg.PaymentService, Donations: cfg.Donations})
 	handler.AllowSelfSignup = cfg.AllowSelfSignup
 	handler.ChatGateway = cfg.ChatGateway
 	handler.Setup = cfg.Setup

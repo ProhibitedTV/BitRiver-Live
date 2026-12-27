@@ -374,6 +374,8 @@ export default function ProfilePage() {
                         <p className="muted" id="bitcoin-privacy">
                           Optional. This address will be public on all your channels. Anyone can look up its transaction history.
                           Use a dedicated Bitcoin mainnet receiving address. Never enter a private key or recovery phrase.
+                          Direct address payments are untracked. For Lightning and automatic confirmations in Live,
+                          ask your operator to connect your channel to your BTCPay store.
                         </p>
                       </CardHeader>
                       <CardBody className="workspace-card__header">

@@ -305,7 +305,10 @@ export type CreateChannelPayload = {
   tags?: string[];
 };
 
+export type DonationMethod = "lightning" | "onchain";
+
 export type ChannelPlaybackResponse = {
+  donationMethods?: DonationMethod[];
   channel: ChannelPublic;
   owner: ChannelOwner;
   profile: ProfileSummary;
