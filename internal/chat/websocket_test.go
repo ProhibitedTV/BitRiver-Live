@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +14,59 @@ import (
 
 	"bitriver-live/internal/chat"
 )
+
+func TestConcurrentSocketClose(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := chat.Accept(w, r)
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		defer conn.Close()
+		for {
+			if _, err := conn.ReadMessage(r.Context()); err != nil {
+				return
+			}
+		}
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	socket, err := chat.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http"), http.Header{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start := make(chan struct{})
+	done := make(chan struct{}, 3)
+	for _, operation := range []func(){
+		func() { _, _ = socket.ReadMessage(ctx) },
+		func() { _ = socket.WriteText([]byte("hello")) },
+		func() { _ = socket.Ping(nil) },
+	} {
+		go func() {
+			<-start
+			operation()
+			done <- struct{}{}
+		}()
+	}
+	close(start)
+	if err := socket.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		select {
+		case <-done:
+		case <-ctx.Done():
+			t.Fatal("socket did not unblock")
+		}
+	}
+	if !errors.Is(socket.WriteText(nil), io.ErrClosedPipe) || !errors.Is(socket.Ping(nil), io.ErrClosedPipe) {
+		t.Fatal("closed socket accepted a frame")
+	}
+	if err := socket.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
 
 func TestDialWS(t *testing.T) {
 	t.Parallel()

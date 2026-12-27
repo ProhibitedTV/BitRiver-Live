@@ -1,5 +1,12 @@
 # PLAN
 
+## Room shutdown
+
+A Linux race-detector run caught fan-out concurrent with queue closure and
+connection state reads concurrent with a write. Use cancellation to stop the
+writer and let only the reader own room membership. Make socket closure
+concurrent-safe. Repeat race, disconnect and full integration checks.
+
 ## Live roster and history (#1382)
 
 Use the gateway's existing presence messages and the current REST history

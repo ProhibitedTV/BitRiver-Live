@@ -20,7 +20,10 @@
 - [x] 6. Viewer consumes presence and renders server badges. The 37 panel
   and API tests and the production build passed, covering repeated deltas,
   snapshot replacement, reconnection, the roster limit and history fallback.
-- [ ] 7. Run repository verification on the integrated base and check the
+- [x] 7a. Race detector caught concurrent socket state reads and a queue
+  close during fan-out. After fixing those and isolating membership cleanup,
+  all six Linux race runs and three local disconnect runs passed.
+- [ ] 7b. Run repository verification on the integrated base and check the
   release scorecard before requesting protected squash integration.
 
 ## Single-host integration

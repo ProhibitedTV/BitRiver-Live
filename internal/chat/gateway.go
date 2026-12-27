@@ -131,7 +131,7 @@ func (g *Gateway) HandleConnection(w http.ResponseWriter, r *http.Request, user 
 		cancel:  cancel,
 	}
 
-	go c.writeLoop()
+	go c.writeLoop(ctx)
 	if g.heartbeatInterval > 0 {
 		go c.heartbeatLoop(ctx, g.heartbeatInterval)
 	}
@@ -874,9 +874,15 @@ type outboundMessage struct {
 }
 
 // writeLoop writes loop to the active response or stream and surfaces encode or I/O failures.
-func (c *client) writeLoop() {
+func (c *client) writeLoop(ctx context.Context) {
 	defer c.close()
-	for msg := range c.send {
+	for {
+		var msg outboundMessage
+		select {
+		case <-ctx.Done():
+			return
+		case msg = <-c.send:
+		}
 		payload := msg.Raw
 		if payload == nil {
 			data, err := json.Marshal(msg)
@@ -910,7 +916,13 @@ func (c *client) heartbeatLoop(ctx context.Context, interval time.Duration) {
 
 // readLoop reads loop from the underlying source and returns decode or I/O errors.
 func (c *client) readLoop(ctx context.Context) {
-	defer c.close()
+	// This goroutine alone owns the room set, including final leave events.
+	defer func() {
+		c.close()
+		for channel := range c.rooms {
+			c.handleLeave(channel)
+		}
+	}()
 	for {
 		payload, err := c.conn.ReadMessage(ctx)
 		if err != nil {
@@ -1062,12 +1074,9 @@ func (c *client) sendError(message string) {
 	c.queueOutbound(outboundMessage{Raw: payload})
 }
 
-func (c *client) queueOutbound(message outboundMessage) (queued bool) {
-	defer func() {
-		if recover() != nil {
-			queued = false
-		}
-	}()
+// Recipients are snapshotted before delivery. Cancel the writer on
+// disconnect instead of closing a queue that producers can still reference.
+func (c *client) queueOutbound(message outboundMessage) bool {
 	select {
 	case c.send <- message:
 		return true
@@ -1082,10 +1091,6 @@ func (c *client) close() {
 		if c.cancel != nil {
 			c.cancel()
 		}
-		for channel := range c.rooms {
-			c.handleLeave(channel)
-		}
-		close(c.send)
 		_ = c.conn.Close()
 	})
 }
