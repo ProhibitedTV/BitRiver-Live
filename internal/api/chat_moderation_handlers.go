@@ -176,6 +176,7 @@ type resolveChatReportRequest struct {
 }
 
 type chatMessageResponse struct {
+	Action    bool               `json:"action,omitempty"`
 	User      *chat.UserMetadata `json:"user,omitempty"`
 	ID        string             `json:"id"`
 	ChannelID string             `json:"channelId"`
@@ -198,6 +199,7 @@ type moderationAutoModPageResponse struct {
 // newChatMessageResponse builds and returns chat message response using the supplied dependencies.
 func newChatMessageResponse(message domain.ChatMessage) chatMessageResponse {
 	return chatMessageResponse{
+		Action:    chat.IsAction(message.Content),
 		ID:        message.ID,
 		ChannelID: message.ChannelID,
 		UserID:    message.UserID,
@@ -344,9 +346,13 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 				WriteError(w, http.StatusForbidden, fmt.Errorf("forbidden"))
 				return
 			}
-			if err := h.chatModerationService().DeleteChatMessage(channelID, messageID); err != nil {
+			removed, err := h.chatModerationService().DeleteChatMessage(channelID, messageID)
+			if err != nil {
 				WriteError(w, http.StatusBadRequest, err)
 				return
+			}
+			if removed && h.ChatGateway != nil {
+				h.ChatGateway.BroadcastMessageDeleted(channelID, messageID)
 			}
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -387,6 +393,10 @@ func (h *Handler) handleChatRoutes(channelID string, remaining []string, w http.
 		}
 		var req createChatRequest
 		if !DecodeAndValidate(w, r, &req) {
+			return
+		}
+		if strings.TrimSpace(req.Content) == "/me" {
+			WriteRequestError(w, ValidationError("action text is required"))
 			return
 		}
 		if req.UserID != actor.ID && !actor.HasRole(roleAdmin) {

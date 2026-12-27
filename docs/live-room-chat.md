@@ -168,13 +168,15 @@ Supported MVP commands map to existing authenticated gateway commands:
 | Ban row action or `/ban` | `ban` | Deliberate destructive action with clear target |
 | Unban row action or `/unban` | `unban` | Confirm success or show structured failure |
 | Report message | REST report endpoint or `report` | Available to signed-in non-authors; preserve message ID |
+| `/me waves` | authenticated message | A text action attributed to the sender, including on refresh |
+| Delete saved message | Admin console, channel owner or admin | Removes the row for connected viewers and from history |
 | `/clear` | local viewer state only | Never claim room history was deleted |
 
 The backend enforces every privileged command. Hiding a button is not an
 authorization boundary. Unknown and unauthorized commands return actionable
 errors without closing the socket.
 
-`/me`, persistent message deletion, server-wide room clearing, slow mode,
+Server-wide room clearing, slow mode,
 followers-only mode, and `/title` are not current gateway capabilities. They
 require explicit protocol, authorization, persistence/audit, and accessibility
 decisions before the viewer exposes them.
@@ -239,7 +241,7 @@ Status meanings:
 | Moderation/automod audience policy | Room event broadcast and viewer room notices | **Partial**: define and enforce public-safe versus moderator-only payloads before exposing filter details or private reasons. |
 | Stream live/offline notices | `SystemEvent` kinds can represent them | **Required**: wire real stream lifecycle transitions with deduplication. |
 | Pinned announcement | `SystemEvent` can carry a notice | **Later**: add an authorized command/storage decision and current-pin snapshot behavior. |
-| `/me`, message removal, room clear | Explicitly unsupported in `internal/chat/PROTOCOL.md` | **Later** after persistence and moderation-audit decisions. |
+| Actions and message removal | Message action flag and saved-message deletion event | Room-wide history clearing is deferred. |
 | Slow/followers-only mode and `/title` | No current gateway contract | **Later** after room-mode domain and authorization design. |
 
 ## Delivery boundary
@@ -258,7 +260,7 @@ The first complete MVP consists of:
 
 ### Later extensions
 
-Pinned announcements, custom badges, `/me`, persistent message removal, room
+Pinned announcements, custom badges, room
 history clearing, slow/followers-only modes, and title changes follow only after
 their domain, authorization, persistence, audit, and accessibility contracts
 are approved.

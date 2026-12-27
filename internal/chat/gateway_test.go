@@ -64,7 +64,7 @@ func TestGatewayMessageFlow(t *testing.T) {
 	})
 
 	waitForType(t, viewerAConn, "event")
-	waitForType(t, viewerBConn, "event")
+	waitForEventType(t, viewerBConn, "message")
 
 	testsupport.WaitUntil(t, 2*time.Second, "chat message persisted", func() bool {
 		messages, err := store.ListChatMessages(channel.ID, 0)
@@ -73,6 +73,37 @@ func TestGatewayMessageFlow(t *testing.T) {
 		}
 		return len(messages) == 1 && messages[0].Content == "hello world"
 	})
+
+	if _, err := gateway.CreateMessage(ctx, viewerA, channel.ID, "/me "); err == nil {
+		t.Fatal("accepted empty action")
+	}
+	sendJSON(t, viewerAConn, map[string]string{"type": "message", "channelId": channel.ID, "content": "/me waves"})
+	var id string
+	testsupport.WaitUntil(t, 2*time.Second, "chat action persisted", func() bool {
+		messages, err := store.ListChatMessages(channel.ID, 0)
+		if err != nil {
+			return false
+		}
+		for _, msg := range messages {
+			if msg.Content == "/me waves" {
+				id = msg.ID
+				return true
+			}
+		}
+		return false
+	})
+	message := eventSection(t, waitForEventType(t, viewerBConn, "message"), "message")
+	if message["action"] != true || message["id"] != id || message["content"] != "/me waves" {
+		t.Fatalf("unexpected live action: %v", message)
+	}
+	if removed, err := store.DeleteChatMessage(channel.ID, id); err != nil || !removed {
+		t.Fatal(err)
+	}
+	gateway.BroadcastMessageDeleted(channel.ID, id)
+	deleted := eventSection(t, waitForEventType(t, viewerBConn, "message_deleted"), "deleted")
+	if len(deleted) != 2 || deleted["messageId"] != id || deleted["channelId"] != channel.ID {
+		t.Fatalf("unexpected removal: %v", deleted)
+	}
 }
 
 func TestGatewayModerationFlow(t *testing.T) {

@@ -203,6 +203,7 @@ export type ChatUser = {
 };
 
 export type ChatMessage = {
+  action?: boolean;
   id: string;
   message: string;
   sentAt: string;
@@ -210,6 +211,7 @@ export type ChatMessage = {
 };
 
 export type ChatMessageResponse = {
+  action?: boolean;
   user?: ChatUser;
   id: string;
   channelId: string;

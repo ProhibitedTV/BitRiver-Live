@@ -95,6 +95,7 @@ type ChatGatewayEnvelope = {
     type?: string;
     occurredAt?: string;
     presence?: RoomPresence;
+    deleted?: { channelId?: string; messageId?: string };
     targetId?: string;
     actorId?: string;
     reason?: string;
@@ -125,6 +126,7 @@ type ChatGatewayEnvelope = {
       targetId?: string;
     };
     message?: {
+      action?: boolean;
       id?: string;
       channelId?: string;
       userId?: string;
@@ -240,7 +242,10 @@ function parseChatCommand(input: string, messages: ChatMessageEntry[]): ChatComm
     return { kind: "clear" };
   }
   if (command === "me") {
-    return { kind: "error", message: "Action messages are not supported yet." };
+    const action = trimmed.slice(rawCommand.length + 1).trim();
+    return action
+      ? { kind: "message", content: `/me ${action}` }
+      : { kind: "error", message: "Usage: /me <action>" };
   }
   if (command === "timeout") {
     const [target, duration, ...reasonParts] = args;
@@ -293,7 +298,7 @@ function parseChatCommand(input: string, messages: ChatMessageEntry[]): ChatComm
   }
   return {
     kind: "error",
-    message: "Unknown chat command. Try /timeout, /ban, /unban, /remove_timeout, or /clear.",
+    message: "Unknown chat command. Try /me, /timeout, /ban, /unban, /remove_timeout, or /clear.",
   };
 }
 
@@ -319,6 +324,7 @@ function chatMessageFromGatewayEnvelope(envelope: ChatGatewayEnvelope, currentUs
   return {
     id: message.id,
     message: message.content,
+    action: message.action,
     sentAt: message.createdAt ?? event.occurredAt ?? new Date().toISOString(),
     user: userId
       ? {
@@ -410,6 +416,7 @@ export function ChatPanel({
   viewerCount
 }: ChatPanelProps) {
   const { user, loading: authLoading, signIn } = useAuth();
+  const removalRevision = useRef(0);
   const [messageEntries, setMessageEntries] = useState<ChatMessageEntry[]>([]);
   const [noticeEntries, setNoticeEntries] = useState<ChatRoomNotice[]>([]);
   const [loading, setLoading] = useState(true);
@@ -591,6 +598,15 @@ export function ChatPanel({
         return;
       }
       const kind = envelope.event?.type;
+      if (kind === "message_deleted") {
+        const deleted = envelope.event?.deleted;
+        if (envelope.type === "event" && deleted?.channelId === channelId && deleted.messageId) {
+          removalRevision.current++;
+          setMessageEntries((previous) => previous.filter(({ message }) => message.id !== deleted.messageId));
+          setReportingMessageId((id) => id === deleted.messageId ? undefined : id);
+        }
+        return;
+      }
       if (kind === "presence_snapshot" || kind === "presence_join" || kind === "presence_leave") {
         const presence = envelope.event?.presence;
         if (envelope.type === "event" && presence?.channelId === channelId) {
@@ -766,9 +782,13 @@ export function ChatPanel({
           setLoading(true);
         }
         setError(undefined);
+        const revision = removalRevision.current;
         const chatMessages = await fetchChannelChat(channelId);
         if (!cancelled) {
-          applyMessages(chatMessages);
+          // A deletion on the live socket takes precedence over an older history request.
+          if (revision === removalRevision.current) {
+            applyMessages(chatMessages);
+          }
           setAuthRequired(false);
           consecutiveFailures = 0;
           scheduleNextPoll(POLL_INTERVAL_MS);
@@ -1316,7 +1336,9 @@ export function ChatPanel({
                                     })}
                                   </time>
                                 )}
-                                {message.message}
+                                {message.action && message.message.startsWith("/me ") ? (
+                                  <em className="chat-message__action">{targetLabel} {message.message.slice(4)}</em>
+                                ) : message.message}
                               </p>
                               {canReportMessage || canModerateMessage ? (
                                 <div className="chat-message__actions" aria-label={`Actions for ${targetLabel}`}>

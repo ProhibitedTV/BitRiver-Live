@@ -1,5 +1,19 @@
 # TASKS
 
+## Actions and message removal
+
+- [x] 8. Documented /me and saved message deletion. API, storage and
+  gateway tests passed three times, including role checks and socket delivery.
+  All five PostgreSQL 15 chat tests passed. Only a committed removal emits
+  a notice, preserving file-store no-ops and PostgreSQL missing-row errors.
+- [x] 9. All 38 focused chat and viewer API tests and the production build
+  passed. Verified literal markup, empty action handling, cross-room and
+  repeated removal, and history arriving after the removal.
+- [x] 10. Combined verification with --viewer passed (277 Jest tests, all
+  eight Docker broadcast stages and the evidence scan). Playwright passed
+  74 cases with three touch-only skips. Six Linux race runs and the strict
+  release scorecard passed on the integrated changes.
+
 ## Room moderation audiences
 
 - [x] 1. Documented public, staff and audit fields. Chat, API and storage

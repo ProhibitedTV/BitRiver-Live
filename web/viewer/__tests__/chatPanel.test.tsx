@@ -559,6 +559,50 @@ test("sends messages through the websocket when live chat is connected", async (
   expect(textarea).toHaveValue("");
 });
 
+test("sends /me and removes only the selected room's action despite an older history response", async () => {
+  (global as any).WebSocket = MockChatWebSocket;
+  const action = {
+    id: "a1", action: true, message: "/me waves <img src=x>", sentAt: "2026-05-07T18:00:00Z",
+    user: { id: "u2", displayName: "River" },
+  };
+  let finishHistory!: (rows: typeof action[]) => void;
+  fetchChatMock.mockResolvedValueOnce([]).mockReturnValueOnce(new Promise<ChatMessage[]>((resolve) => { finishHistory = resolve; }));
+  const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+  const { container } = render(<ChatPanel channelId="chan-action" roomId="room-1" />);
+  await waitFor(() => expect(MockChatWebSocket.instances).toHaveLength(1));
+  const socket = MockChatWebSocket.instances[0];
+  await act(async () => {
+    socket.open();
+    jest.advanceTimersByTime(10_000);
+    socket.receive({
+      type: "event", event: { type: "message", message: {
+        id: "a1", channelId: "chan-action", userId: "u2", user: action.user,
+        action: true, content: action.message, createdAt: action.sentAt,
+      } },
+    });
+  });
+  expect(await screen.findByText("River waves <img src=x>")).toHaveProperty("tagName", "EM");
+  expect(container.querySelector('img[src="x"]')).toBeNull();
+  const remove = (channelId: string) => socket.receive({
+    type: "event", event: { type: "message_deleted", deleted: { channelId, messageId: "a1" } },
+  });
+  await act(async () => { remove("other"); });
+  expect(screen.getByText("River waves <img src=x>")).toBeInTheDocument();
+  await act(async () => {
+    remove("chan-action");
+    remove("chan-action");
+    finishHistory([action]);
+  });
+  expect(screen.queryByText(/waves/)).not.toBeInTheDocument();
+  const input = screen.getByRole("textbox", { name: /chat message/i });
+  await user.type(input, "/me");
+  await user.click(screen.getByRole("button", { name: /send/i }));
+  expect(await screen.findByText("Usage: /me <action>")).toBeInTheDocument();
+  await user.type(input, " cheers");
+  await user.click(screen.getByRole("button", { name: /send/i }));
+  expect(socket.sent).toContain(JSON.stringify({ type: "message", channelId: "chan-action", content: "/me cheers" }));
+});
+
 test("sends slash moderation commands through the websocket", async () => {
   (global as any).WebSocket = MockChatWebSocket;
   mockUseAuth.mockReturnValue(signedInAuthState(buildAuthUser({ roles: ["admin"] })));

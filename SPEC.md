@@ -1,5 +1,11 @@
 # SPEC
 
+## Transcript consistency
+
+A viewer can send a text action and recognize it after refresh. When an owner
+or administrator deletes a saved message, connected viewers lose the same
+row as viewers fetching history. No client can forge a removal.
+
 ## Chat identity
 
 The roster only says online after a current snapshot. History and live chat

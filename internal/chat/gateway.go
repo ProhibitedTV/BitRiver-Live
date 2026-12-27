@@ -147,6 +147,9 @@ func (g *Gateway) CreateMessage(ctx context.Context, author domain.User, channel
 	if trimmed == "" {
 		return MessageEvent{}, fmt.Errorf("message cannot be empty")
 	}
+	if trimmed == "/me" {
+		return MessageEvent{}, fmt.Errorf("action text is required")
+	}
 	if utf8.RuneCountInString(trimmed) > 500 {
 		return MessageEvent{}, fmt.Errorf("message exceeds 500 characters")
 	}
@@ -167,6 +170,7 @@ func (g *Gateway) CreateMessage(ctx context.Context, author domain.User, channel
 	now := time.Now().UTC()
 	user := g.userMetadata(channelID, author)
 	message := MessageEvent{
+		Action:    IsAction(trimmed),
 		ID:        id,
 		ChannelID: channelID,
 		UserID:    author.ID,
@@ -179,6 +183,16 @@ func (g *Gateway) CreateMessage(ctx context.Context, author domain.User, channel
 	g.publish(ctx, event)
 	metrics.Default().ObserveChatEvent("message")
 	return message, nil
+}
+
+// BroadcastMessageDeleted notifies the room after the API has committed the
+// deletion. This notification must never enter the persistence queue.
+func (g *Gateway) BroadcastMessageDeleted(channelID, messageID string) {
+	g.broadcast(Event{
+		Type:       EventTypeMessageDeleted,
+		Deleted:    &MessageDeletedEvent{ChannelID: channelID, MessageID: messageID},
+		OccurredAt: time.Now().UTC(),
+	})
 }
 
 // matchChatFilter performs match chat filter and propagates validation or dependency failures to the caller.

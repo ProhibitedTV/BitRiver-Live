@@ -17,6 +17,7 @@ function toChatMessage(response: ChatMessageResponse): ChatMessage {
   return {
     id: response.id,
     message: response.content,
+    action: response.action,
     sentAt: response.createdAt,
     user,
   };

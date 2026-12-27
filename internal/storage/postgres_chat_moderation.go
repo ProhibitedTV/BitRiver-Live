@@ -113,9 +113,9 @@ func (r *postgresRepository) CreateChatMessage(channelID, userID, content string
 // Transactions/connections: uses repository-managed PostgreSQL connections/transactions and
 // does not mutate caller arguments or perform automatic retries unless explicitly coded below.
 // Ordering/pagination: not a list method; no ordering or pagination guarantees apply.
-func (r *postgresRepository) DeleteChatMessage(channelID, messageID string) error {
+func (r *postgresRepository) DeleteChatMessage(channelID, messageID string) (bool, error) {
 	if r == nil || r.pool == nil {
-		return ErrPostgresUnavailable
+		return false, ErrPostgresUnavailable
 	}
 
 	deleteErr := r.withConn(func(ctx context.Context, conn *pgxpool.Conn) error {
@@ -129,19 +129,12 @@ func (r *postgresRepository) DeleteChatMessage(channelID, messageID string) erro
 			return err
 		}
 
-		var existingChannel string
-		if err := tx.QueryRow(ctx, "SELECT channel_id FROM chat_messages WHERE id = $1", messageID).Scan(&existingChannel); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return fmt.Errorf("message %s not found for channel %s", messageID, channelID)
-			}
-			return fmt.Errorf("lookup chat message %s: %w", messageID, err)
-		}
-		if existingChannel != channelID {
-			return fmt.Errorf("message %s not found for channel %s", messageID, channelID)
-		}
-
-		if _, err := tx.Exec(ctx, "DELETE FROM chat_messages WHERE id = $1", messageID); err != nil {
+		result, err := tx.Exec(ctx, "DELETE FROM chat_messages WHERE id = $1 AND channel_id = $2", messageID, channelID)
+		if err != nil {
 			return fmt.Errorf("delete chat message %s: %w", messageID, err)
+		}
+		if result.RowsAffected() == 0 {
+			return fmt.Errorf("message %s not found for channel %s", messageID, channelID)
 		}
 
 		if err := tx.Commit(ctx); err != nil {
@@ -150,7 +143,7 @@ func (r *postgresRepository) DeleteChatMessage(channelID, messageID string) erro
 		return nil
 	})
 
-	return deleteErr
+	return deleteErr == nil, deleteErr
 }
 
 // ListChatMessages executes ListChatMessages.

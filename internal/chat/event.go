@@ -1,6 +1,9 @@
 package chat
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // EventType enumerates supported chat events flowing through the gateway. Some
 // event types are also published to the persistence queue.
@@ -10,6 +13,8 @@ const (
 	// EventTypeMessage represents a chat message authored by a viewer or
 	// moderator.
 	EventTypeMessage EventType = "message"
+	// EventTypeMessageDeleted invalidates a persisted message on connected clients.
+	EventTypeMessageDeleted EventType = "message_deleted"
 	// EventTypeModeration represents a moderation action such as a timeout
 	// or ban.
 	EventTypeModeration EventType = "moderation"
@@ -49,14 +54,15 @@ const (
 // Event is the wire representation used for chat gateway fan-out and, for
 // persistent event types, the queue.
 type Event struct {
-	Type       EventType        `json:"type"`
-	Message    *MessageEvent    `json:"message,omitempty"`
-	Moderation *ModerationEvent `json:"moderation,omitempty"`
-	Report     *ReportEvent     `json:"report,omitempty"`
-	AutoMod    *AutoModEvent    `json:"automod,omitempty"`
-	Presence   *PresenceEvent   `json:"presence,omitempty"`
-	System     *SystemEvent     `json:"system,omitempty"`
-	OccurredAt time.Time        `json:"occurredAt"`
+	Type       EventType            `json:"type"`
+	Message    *MessageEvent        `json:"message,omitempty"`
+	Deleted    *MessageDeletedEvent `json:"deleted,omitempty"`
+	Moderation *ModerationEvent     `json:"moderation,omitempty"`
+	Report     *ReportEvent         `json:"report,omitempty"`
+	AutoMod    *AutoModEvent        `json:"automod,omitempty"`
+	Presence   *PresenceEvent       `json:"presence,omitempty"`
+	System     *SystemEvent         `json:"system,omitempty"`
+	OccurredAt time.Time            `json:"occurredAt"`
 }
 
 // channelID returns the room identifier used to route a live event.
@@ -64,6 +70,8 @@ func (e Event) channelID() string {
 	switch {
 	case e.Message != nil:
 		return e.Message.ChannelID
+	case e.Deleted != nil:
+		return e.Deleted.ChannelID
 	case e.Moderation != nil:
 		return e.Moderation.ChannelID
 	case e.Report != nil:
@@ -95,12 +103,24 @@ type UserMetadata struct {
 
 // MessageEvent transports all information required to persist a chat message.
 type MessageEvent struct {
+	Action    bool          `json:"action,omitempty"`
 	ID        string        `json:"id"`
 	ChannelID string        `json:"channelId"`
 	UserID    string        `json:"userId"`
 	User      *UserMetadata `json:"user,omitempty"`
 	Content   string        `json:"content"`
 	CreatedAt time.Time     `json:"createdAt"`
+}
+
+// IsAction uses the same text representation for live events and stored history.
+func IsAction(content string) bool {
+	return strings.HasPrefix(content, "/me ") && strings.TrimSpace(content[4:]) != ""
+}
+
+// MessageDeletedEvent carries no author, actor or deleted text.
+type MessageDeletedEvent struct {
+	ChannelID string `json:"channelId"`
+	MessageID string `json:"messageId"`
 }
 
 // PresenceEvent carries live room roster state. It is intentionally ephemeral

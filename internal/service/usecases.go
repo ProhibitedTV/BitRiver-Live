@@ -30,7 +30,7 @@ type AuthUsersUseCase interface {
 type ChatModerationUseCase interface {
 	GetChannel(id string) (domain.Channel, bool)
 	GetUser(id string) (domain.User, bool)
-	DeleteChatMessage(channelID, messageID string) error
+	DeleteChatMessage(channelID, messageID string) (bool, error)
 	ListChatMessages(channelID string, limit int) ([]domain.ChatMessage, error)
 	CreateChatMessage(channelID, userID, content string) (domain.ChatMessage, error)
 	ListChatRestrictions(channelID string) []domain.ChatRestriction
@@ -199,7 +199,7 @@ type storeUseCases struct {
 		domain.PaymentsRepository
 		domain.LegalRepository
 		SystemHealthUseCase
-		DeleteChatMessage(channelID, messageID string) error
+		DeleteChatMessage(channelID, messageID string) (bool, error)
 		ListChatMessages(channelID string, limit int) ([]domain.ChatMessage, error)
 		CreateChatMessage(channelID, userID, content string) (domain.ChatMessage, error)
 		ListChatRestrictions(channelID string) []domain.ChatRestriction
@@ -243,7 +243,7 @@ func NewStoreUseCases(store interface {
 	domain.PaymentsRepository
 	domain.LegalRepository
 	SystemHealthUseCase
-	DeleteChatMessage(channelID, messageID string) error
+	DeleteChatMessage(channelID, messageID string) (bool, error)
 	ListChatMessages(channelID string, limit int) ([]domain.ChatMessage, error)
 	CreateChatMessage(channelID, userID, content string) (domain.ChatMessage, error)
 	ListChatRestrictions(channelID string) []domain.ChatRestriction
@@ -461,7 +461,7 @@ func (s *storeUseCases) LastIngestHealth() ([]ingest.HealthStatus, time.Time) {
 	return s.store.LastIngestHealth()
 }
 
-func (s *storeUseCases) DeleteChatMessage(channelID, messageID string) error {
+func (s *storeUseCases) DeleteChatMessage(channelID, messageID string) (bool, error) {
 	return s.store.DeleteChatMessage(channelID, messageID)
 }
 func (s *storeUseCases) ListChatMessages(channelID string, limit int) ([]domain.ChatMessage, error) {

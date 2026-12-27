@@ -1,5 +1,16 @@
 # PLAN
 
+## Actions and message removal (#1291)
+
+Use the existing authenticated message path for /me, with an additive action
+flag derived from stored text on both live and history reads. Preserve filters,
+length limits and old clients. Emit an ID-only removal after a successful
+owner/admin DELETE. Do not accept a new socket delete command. Test permissions,
+storage, fan-out, plain-text rendering and stale history responses.
+File storage treats a missing row as success. Return a removal flag from the
+existing deletion operation so only committed changes reach subscribers.
+Keep HTTP status behavior and check both stores, including repeat deletion.
+
 ## Room shutdown
 
 A Linux race-detector run caught fan-out concurrent with queue closure and

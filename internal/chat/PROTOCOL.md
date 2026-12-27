@@ -41,9 +41,24 @@ Slash command targets should use stable user IDs when possible. The viewer may
 resolve visible display names from the current transcript, but ambiguous or
 unknown names are sent as typed and rejected by the backend if invalid.
 
-`/me` action messages and message delete/remove commands are not supported by
-the current gateway contract. They require a future event shape and persistence
-decision before clients should expose them.
+Send `/me waves` as a regular authenticated `message`. The full text, including
+the prefix, counts toward the 500-character limit and passes through the same
+filters and persistence queue. The gateway and REST history add `action: true`
+for a literal `/me ` prefix with nonempty text, including matching older rows.
+Treat it as plain text attributed to the sender. Clients cannot assign this
+flag to another user's message. A bare `/me` is rejected.
+
+### Removing a saved message
+
+A channel owner or administrator can use the existing
+`DELETE /api/channels/{channelId}/chat/{messageId}` from the admin console.
+There is no socket deletion command. Only a successful storage deletion
+produces a room event with `type: "message_deleted"`, `occurredAt` and
+`deleted: { "channelId": "room", "messageId": "id" }`. Remove that ID from
+that room only. Ignore duplicates. The notification contains no message text,
+is never queued for persistence and has no history row. Polling clients see the
+updated transcript on their next read. If the message is still queued, retry
+from the console once it appears in saved history.
 
 ## Server envelopes
 
