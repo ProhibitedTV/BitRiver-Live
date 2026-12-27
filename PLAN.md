@@ -21,6 +21,13 @@ Risks include Redis quoting and privilege changes, client/server routing drift,
 CI status, and gaps between local and clean-host acceptance. No production
 rollout, release promotion or operator data migration is planned.
 
+## Cross-site OAuth review
+
+Honor the configured cross-site session policy on both issuance and deletion
+of the short-lived OAuth state cookie. Keep Lax for ordinary redirects and
+require Secure for None. Test both paths, callback rejection and the full
+verification suite to guard against breaking same-site sign-in.
+
 ## Local security remediation
 
 - Base work on main at 8ab59936. Keep private evidence out of version control,

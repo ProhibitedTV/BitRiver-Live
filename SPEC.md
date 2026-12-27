@@ -13,7 +13,8 @@ and the shipped Linux image. Merging requires the protected repository gate.
 Only a key holder may publish. Uploads must use approved media sources.
 Authenticated mutations must retain the acting user, enforce cookie CSRF
 protection and throttle MFA. External sign-in must prove email ownership
-and browser continuity. Services should receive only necessary secrets.
+and browser continuity, including with the cross-site session option enabled.
+Services should receive only necessary secrets.
 Keep legitimate creator, viewer and operator flows working.
 
 ## Product Goal

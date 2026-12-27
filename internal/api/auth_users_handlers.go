@@ -162,7 +162,16 @@ func (h *Handler) OAuthByProvider(w http.ResponseWriter, r *http.Request) {
 const oauthStateCookie = "bitriver_oauth_state"
 
 func (h *Handler) setOAuthState(w http.ResponseWriter, r *http.Request, value string, maxAge int) {
-	http.SetCookie(w, &http.Cookie{Name: oauthStateCookie, Value: value, Path: "/api/auth/oauth/", MaxAge: maxAge, HttpOnly: true, Secure: h.SecureCookie(r), SameSite: http.SameSiteLaxMode})
+	// The provider redirects back with a top-level GET even for strict sessions.
+	sameSite := http.SameSiteLaxMode
+	if h.sessionCookiePolicy().SameSite == http.SameSiteNoneMode {
+		sameSite = http.SameSiteNoneMode
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: oauthStateCookie, Value: value, Path: "/api/auth/oauth/",
+		MaxAge: maxAge, HttpOnly: true, SameSite: sameSite,
+		Secure: sameSite == http.SameSiteNoneMode || h.SecureCookie(r),
+	})
 }
 
 // oauthStart performs oauth start and propagates validation or dependency failures to the caller.

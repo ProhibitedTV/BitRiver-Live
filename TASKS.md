@@ -24,6 +24,14 @@
   The Linux installer remains host-specific. Production digest enforcement
   ran separately. Helm asset drift passed. No release artifacts promoted.
 
+## Cross-site OAuth review
+
+- [x] 5a. Reproduced the cross-site start failure in the handler test.
+  OAuth and session cookie tests passed after correcting state issuance
+  and deletion. Documented the opt-in and preserved the Lax default.
+- [x] 5b. Verification with --viewer passed again, including Go, migrations,
+  Docker quickstart, viewer lint and 269 Jest tests.
+
 ## Local security remediation
 
 - [x] 1. Publish, forward and unpublish require the private key. Public play
