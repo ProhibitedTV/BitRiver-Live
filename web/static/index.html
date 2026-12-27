@@ -10,7 +10,6 @@
     <header class="hero">
         <div class="hero__text">
             <h1>BitRiver Live</h1>
-            <p>Self-hosted live streaming hub with everything you need to go live at home.</p>
         </div>
         <nav class="hero__nav">
             <button data-view="dashboard">Overview</button>
@@ -29,13 +28,9 @@
                 <span class="theme-toggle__icon theme-toggle__icon--sun" aria-hidden="true">☀</span>
                 <span class="theme-toggle__icon theme-toggle__icon--moon" aria-hidden="true">🌙</span>
             </button>
-            <div class="hero__shortcuts" aria-label="Viewer quick actions">
-                <p class="hero__shortcuts-label" id="hero-shortcuts-label">Viewer quick actions</p>
-                <div class="hero__shortcut-group" aria-describedby="hero-shortcuts-label">
-                    <a class="hero__shortcut" href="/viewer">Launch viewer experience</a>
-                    <a class="hero__shortcut hero__shortcut--secondary" href="/signup">Manage or create account</a>
-                </div>
-                <p class="hero__shortcuts-helper">Keep viewer tabs and account access within reach.</p>
+            <div class="hero__shortcut-group">
+                <a class="hero__shortcut" href="/viewer">Open viewer</a>
+                <a class="hero__shortcut hero__shortcut--secondary" href="/signup">Account</a>
             </div>
             <div class="hero__account" id="account-actions" hidden>
                 <span id="current-user-name" class="hero__account-name"></span>
@@ -50,8 +45,7 @@
                 <button id="refresh-data" class="secondary">Refresh data</button>
                 <button id="download-snapshot" class="secondary">Download JSON snapshot</button>
             </div>
-            <div id="status-board" class="stack"></div>
-            <div id="overview-incidents" class="stack"></div>
+            <div id="status-board" class="stack" aria-live="polite"></div>
             <div id="overview-streams" class="table"></div>
             <div class="grid" id="overview-cards"></div>
         </section>
@@ -70,10 +64,10 @@
             <header class="panel__header">
                 <div>
                     <h2>System Health</h2>
-                    <p>Investigate component failures with ownership, impact, and next action.</p>
+                    <p>Check service health and follow the recovery steps. Refresh after making a change.</p>
                 </div>
             </header>
-            <div id="system-health-board" class="stack"></div>
+            <div id="system-health-board" class="stack" aria-live="polite"></div>
         </section>
 
         <section id="administration" class="panel">

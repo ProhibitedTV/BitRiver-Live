@@ -111,8 +111,7 @@ services:
     read_only: true
     # Node official runtime supports the non-root `node` user.
     user: "node"
-    env_file:
-      - ../.env
+    # Keep the browser-facing service on an explicit allowlist.
     environment:
       NODE_ENV: production
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-""}
@@ -138,18 +137,23 @@ services:
     # Exception: retain image default root user for upstream redis entrypoint compatibility.
     # Exception: upstream entrypoint must chown /data and drop privileges to the redis user.
     cap_add: ["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"]
+    environment:
+      REDISCLI_AUTH: ${BITRIVER_REDIS_PASSWORD:?set via .env}
+    # Escape each byte for Redis config, including quotes and newlines.
+    # Pass config on stdin and retain the image's privilege drop.
     command:
-      - "redis-server"
-      - "--save"
-      - ""
-      - "--appendonly"
-      - "no"
-      - "--requirepass"
-      - "${BITRIVER_REDIS_PASSWORD:?set via .env}"
+      - /bin/sh
+      - -ec
+      - |
+        password=$$(printf '%s' "$$REDISCLI_AUTH" | od -An -tx1 -v | tr -d ' \n' | sed 's/../\\x&/g')
+        test -n "$$password"
+        exec docker-entrypoint.sh redis-server - --save "" --appendonly no <<EOF
+        requirepass "$$password"
+        EOF
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${BITRIVER_REDIS_PASSWORD:?set via .env}", "ping"]
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
       interval: 10s
       timeout: 5s
       retries: 5

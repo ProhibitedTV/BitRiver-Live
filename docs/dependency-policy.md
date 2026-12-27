@@ -89,9 +89,10 @@ Alpine builder and an empty dependency directory, then prove clean installs on
 both Windows and Alpine. The structural WASM lock test catches missing entries;
 it does not replace `npm ci`, version resolution, audit, or image qualification.
 
-The current tooling pins Node types 26.6.6 and ts-jest 29.4.15.
-Playwright 1.65.0 and axe-core 4.14.0 exercise the viewer built with
-React 19.3.1, hls.js 1.7.4 and OvenPlayer 0.10.55.
+The current tooling pins Node types 26.6.12 and ts-jest 29.4.15.
+Playwright 1.66.1 and axe-core 4.14.1 exercise the viewer built with
+React 19.3.1, hls.js 1.7.5 and OvenPlayer 0.11.1. Keep TypeScript 6.0.3
+until both ts-jest and eslint-config-next support the new compiler.
 Node type package versions do not change the supported Node 24 runtime.
 The earlier ts-jest 29.4.14 patch reverted compiler utility changes. Run
 the transformed Jest suite as well as lint, the production build and browser

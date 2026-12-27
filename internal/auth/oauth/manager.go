@@ -2,6 +2,9 @@ package oauth
 
 import (
 	"bytes"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,11 +52,12 @@ type Completion struct {
 
 // UserProfile captures the identity data returned by the provider.
 type UserProfile struct {
-	Provider    string
-	Subject     string
-	Email       string
-	DisplayName string
-	Raw         map[string]any
+	EmailVerified bool
+	Provider      string
+	Subject       string
+	Email         string
+	DisplayName   string
+	Raw           map[string]any
 }
 
 // Manager coordinates OAuth flows for a set of providers.
@@ -153,10 +157,13 @@ func (m *Manager) Begin(name, returnTo string) (BeginResult, error) {
 	if err != nil {
 		return BeginResult{}, err
 	}
-	if err := m.state.Put(state, StateData{Provider: provider.config.Name, ReturnTo: returnTo}, m.stateTTL); err != nil {
+	var random [32]byte
+	rand.Read(random[:])
+	verifier := base64.RawURLEncoding.EncodeToString(random[:])
+	if err := m.state.Put(state, StateData{Verifier: verifier, Provider: provider.config.Name, ReturnTo: returnTo}, m.stateTTL); err != nil {
 		return BeginResult{}, err
 	}
-	authURL, err := buildAuthorizeURL(provider.config, state)
+	authURL, err := buildAuthorizeURL(provider.config, state, verifier)
 	if err != nil {
 		return BeginResult{}, err
 	}
@@ -181,7 +188,7 @@ func (m *Manager) Complete(name, state, code string) (Completion, error) {
 		return Completion{ReturnTo: data.ReturnTo}, ErrStateInvalid
 	}
 	completion := Completion{ReturnTo: data.ReturnTo}
-	token, err := m.exchangeCode(provider.config, code)
+	token, err := m.exchangeCode(provider.config, code, data.Verifier)
 	if err != nil {
 		return completion, err
 	}
@@ -206,7 +213,7 @@ func (m *Manager) Cancel(state string) (string, error) {
 	return data.ReturnTo, nil
 }
 
-func buildAuthorizeURL(cfg ProviderConfig, state string) (string, error) {
+func buildAuthorizeURL(cfg ProviderConfig, state, verifier string) (string, error) {
 	parsed, err := url.Parse(cfg.AuthorizeURL)
 	if err != nil {
 		return "", fmt.Errorf("parse authorize url: %w", err)
@@ -218,10 +225,13 @@ func buildAuthorizeURL(cfg ProviderConfig, state string) (string, error) {
 	if len(cfg.Scopes) > 0 {
 		query.Set("scope", strings.Join(cfg.Scopes, " "))
 	}
-	query.Set("state", state)
 	for key, value := range cfg.AuthParams {
 		query.Set(key, value)
 	}
+	sum := sha256.Sum256([]byte(verifier))
+	query.Set("state", state)
+	query.Set("code_challenge_method", "S256")
+	query.Set("code_challenge", base64.RawURLEncoding.EncodeToString(sum[:]))
 	parsed.RawQuery = query.Encode()
 	return parsed.String(), nil
 }
@@ -233,7 +243,7 @@ type tokenResponse struct {
 	Raw         map[string]any
 }
 
-func (m *Manager) exchangeCode(cfg ProviderConfig, code string) (tokenResponse, error) {
+func (m *Manager) exchangeCode(cfg ProviderConfig, code, verifier string) (tokenResponse, error) {
 	code = strings.TrimSpace(code)
 	if code == "" {
 		return tokenResponse{}, fmt.Errorf("authorization code is required")
@@ -241,6 +251,7 @@ func (m *Manager) exchangeCode(cfg ProviderConfig, code string) (tokenResponse, 
 	payload := url.Values{}
 	payload.Set("grant_type", "authorization_code")
 	payload.Set("code", code)
+	payload.Set("code_verifier", verifier)
 	payload.Set("redirect_uri", cfg.RedirectURL)
 	payload.Set("client_id", cfg.ClientID)
 	payload.Set("client_secret", cfg.ClientSecret)
@@ -345,6 +356,10 @@ func (m *Manager) fetchUserInfo(cfg ProviderConfig, token tokenResponse) (UserPr
 	profile.Subject = subject
 	if email, err := lookupProfileValue(parsed, cfg.Profile.EmailField); err == nil {
 		profile.Email = email
+		// Only the explicit boolean claim for this address authorizes linking.
+		claimed, _ := parsed["email"].(string)
+		verified, _ := parsed["email_verified"].(bool)
+		profile.EmailVerified = verified && claimed != "" && strings.EqualFold(strings.TrimSpace(claimed), strings.TrimSpace(email))
 	}
 	if name, err := lookupProfileValue(parsed, cfg.Profile.NameField); err == nil {
 		profile.DisplayName = name

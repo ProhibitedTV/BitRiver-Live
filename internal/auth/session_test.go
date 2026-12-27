@@ -217,3 +217,22 @@ func TestValidateHonorsAbsoluteTTL(t *testing.T) {
 		t.Fatalf("expected refresh to use absolute expiry %v, got %v", absoluteExpiry, refreshed)
 	}
 }
+
+func TestRevokeOthersDoesNotAllowStaleRefresh(t *testing.T) {
+	store := NewMemorySessionStore()
+	manager := NewSessionManager(time.Hour, WithStore(store))
+	current, _, _ := manager.Create("user")
+	other, _, _ := manager.Create("user")
+	unrelated, _, _ := manager.Create("second")
+	if err := manager.RevokeOthers("user", current); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.Refresh(other, time.Now().Add(time.Hour)); err != nil || ok {
+		t.Fatal("refresh recreated revoked session")
+	}
+	for token, want := range map[string]bool{current: true, other: false, unrelated: true} {
+		if _, _, ok, err := manager.Validate(token); err != nil || ok != want {
+			t.Fatal("wrong session revoked")
+		}
+	}
+}

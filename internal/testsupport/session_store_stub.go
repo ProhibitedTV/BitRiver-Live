@@ -73,3 +73,29 @@ func (s *SessionStoreStub) Record(token string) (auth.SessionRecord, bool) {
 
 // Ping reports success for compatibility with SessionManager health checks.
 func (s *SessionStoreStub) Ping(context.Context) error { return nil }
+
+func (s *SessionStoreStub) DeleteOthers(userID, keep string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for token, record := range s.sessions {
+		if record.UserID == userID && token != keep {
+			delete(s.sessions, token)
+		}
+	}
+	return nil
+}
+
+// Refresh cannot recreate a session revoked since Get.
+func (s *SessionStoreStub) Refresh(token string, expires time.Time) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	record, ok := s.sessions[token]
+	if !ok {
+		return false, nil
+	}
+	if expires.After(record.ExpiresAt) {
+		record.ExpiresAt = expires
+		s.sessions[token] = record
+	}
+	return true, nil
+}

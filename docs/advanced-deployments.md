@@ -162,6 +162,8 @@ continue to create accounts manually regardless of this setting.
 
 For Docker Compose deployments, set `BITRIVER_LIVE_SESSION_TTL` (and optionally `BITRIVER_LIVE_SESSION_IDLE_TIMEOUT`) in `.env` before running `docker compose up -d` so the API container receives the desired session lifetime values.
 
+The short-lived OAuth state cookie defaults to `SameSite=Lax` so the provider can redirect back to the API. With cross-site sessions enabled, the API sets and clears this cookie with `SameSite=None` and `Secure`. The viewer origin must also be allowed by CORS. Browser settings that block third-party cookies can still prevent sign-in.
+
 The default configuration keeps the session cookie in `SameSite=Strict` mode and only marks it as `Secure` when the incoming request arrived over HTTPS, which works for the bundled same-origin viewer. Sessions expire after 7 days by default; set an idle timeout to refresh the expiry on activity while still enforcing the absolute TTL. When proxying the viewer from a different domain, enable the cross-site option so the session can flow to the viewer via `SameSite=None`; doing so requires HTTPS end-to-end because browsers reject `SameSite=None` cookies without `Secure`.
 
 When the admin panel or viewer are hosted on different origins, set the corresponding CORS allowlists so browsers can reach the API. Origins must include the scheme and host (for example, `https://admin.example.com,https://watch.example.com`); any origin not listed receives a `403` by default. The quickstart path stays unchanged because same-origin requests remain allowed when the allowlists are empty.
@@ -657,10 +659,10 @@ The HTTP server now enforces an optional global rate limit along with per-IP thr
 | `BITRIVER_LIVE_RATE_GLOBAL_BURST` | Optional burst size for the global limiter. |
 | `BITRIVER_LIVE_RATE_LOGIN_LIMIT` | Maximum login attempts per IP within the configured window. |
 | `BITRIVER_LIVE_RATE_LOGIN_WINDOW` | Rolling window (e.g. `2m`) for counting login attempts. |
-| `BITRIVER_LIVE_RATE_TRUST_FORWARDED_HEADERS` | Defaults to `false`. When enabled, login throttling can use forwarded client-IP headers (only from `BITRIVER_LIVE_RATE_TRUSTED_PROXIES`). |
+| `BITRIVER_LIVE_RATE_TRUST_FORWARDED_HEADERS` | Defaults to `false`. Enabling without proxy CIDRs trusts the nearest supplied hop from any peer. Pin the proxies and strip incoming forwarded headers at the edge. |
 | `BITRIVER_LIVE_RATE_TRUSTED_PROXIES` | Comma-separated trusted proxy CIDRs/IPs allowed to supply `X-Forwarded-*`/`Forwarded` data for rate-limit IP resolution. |
-| `BITRIVER_LIVE_UPLOADS_TRUST_FORWARDED_HEADERS` | Defaults to `false`. Controls whether upload URL generation trusts forwarded `Host`/`Proto` headers from trusted proxy hops. |
-| `BITRIVER_LIVE_UPLOAD_MEDIA_BASE_URL` | Optional canonical externally reachable base URL (for example `https://media.example.com` or `https://media.example.com/prefix`). When set, upload media `sourceUrl` values are built from this base URL instead of forwarded/request host data. |
+| `BITRIVER_LIVE_UPLOADS_TRUST_FORWARDED_HEADERS` | Retained for compatibility. Request and proxy headers no longer select upload download destinations. |
+| `BITRIVER_LIVE_UPLOAD_MEDIA_BASE_URL` | Optional public HTTPS base on port 443, such as `https://media.example.com/prefix`. Defaults to the Compose API for tokenized source downloads. See [upload limits](vod-upload-current-state.md). |
 | `BITRIVER_LIVE_RATE_REDIS_ADDR` | Redis address used to coordinate login throttling across replicas. |
 | `BITRIVER_LIVE_RATE_REDIS_PASSWORD` | Password for the Redis instance if required. |
 | `BITRIVER_LIVE_RATE_REDIS_TIMEOUT` | Timeout for Redis operations (`2s` by default). |
@@ -677,14 +679,12 @@ Practical examples:
   ```dotenv
   BITRIVER_LIVE_RATE_TRUST_FORWARDED_HEADERS=true
   BITRIVER_LIVE_RATE_TRUSTED_PROXIES=10.0.10.5/32
-  BITRIVER_LIVE_UPLOADS_TRUST_FORWARDED_HEADERS=true
   ```
 
 - **Cloudflare + NPM chained proxies:**
   ```dotenv
   BITRIVER_LIVE_RATE_TRUST_FORWARDED_HEADERS=true
   BITRIVER_LIVE_RATE_TRUSTED_PROXIES=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,10.0.10.5/32
-  BITRIVER_LIVE_UPLOADS_TRUST_FORWARDED_HEADERS=true
   ```
 
 All state-changing API calls emit structured audit logs containing the authenticated user (when available), path, status code, and remote IP so you can feed them into `journalctl` or your preferred log pipeline.

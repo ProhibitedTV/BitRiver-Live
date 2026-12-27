@@ -178,23 +178,41 @@ func TestOAuthCallbackSessionCookiePolicy(t *testing.T) {
 		SameSite:   http.SameSiteNoneMode,
 		SecureMode: SessionCookieSecureAlways,
 	}
-	handler.OAuth = &oauthStub{completeResult: oauth.Completion{
-		ReturnTo: "/dashboard",
-		Profile: oauth.UserProfile{
-			Provider:    "test",
-			Subject:     "sub-1",
-			Email:       "viewer@example.com",
-			DisplayName: "Viewer",
+	handler.OAuth = &oauthStub{
+		beginResult: oauth.BeginResult{URL: "https://auth.example.com", State: "abc"},
+		completeResult: oauth.Completion{
+			ReturnTo: "/dashboard",
+			Profile: oauth.UserProfile{
+				EmailVerified: true,
+				Provider:      "test",
+				Subject:       "sub-1",
+				Email:         "viewer@example.com",
+				DisplayName:   "Viewer",
+			},
 		},
-	}}
+	}
+
+	start := httptest.NewRequest(http.MethodPost, "/api/auth/oauth/test/start", bytes.NewBufferString("{}"))
+	start.Header.Set("Origin", "https://viewer.example.org")
+	startRec := httptest.NewRecorder()
+	handler.OAuthByProvider(startRec, start)
+	state := findCookie(t, startRec.Result().Cookies(), oauthStateCookie)
+	if !state.HttpOnly || !state.Secure || state.SameSite != http.SameSiteNoneMode || state.Path != "/api/auth/oauth/" || state.MaxAge != 600 {
+		t.Fatal("expected a secure, cross-site OAuth state cookie scoped to the OAuth path")
+	}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/oauth/test/callback?state=abc&code=xyz", nil)
+	req.AddCookie(state)
 	rec := httptest.NewRecorder()
 
 	handler.OAuthByProvider(rec, req)
 
 	if rec.Code != http.StatusSeeOther {
 		t.Fatalf("expected redirect, got %d", rec.Code)
+	}
+	cleared := findCookie(t, rec.Result().Cookies(), oauthStateCookie)
+	if !cleared.HttpOnly || !cleared.Secure || cleared.SameSite != state.SameSite || cleared.Path != state.Path || cleared.MaxAge >= 0 || cleared.Value != "" {
+		t.Fatal("callback must clear the cross-site OAuth state cookie with matching attributes")
 	}
 	cookie := findCookie(t, rec.Result().Cookies(), "bitriver_session")
 	if cookie.Value == "" {

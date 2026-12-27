@@ -456,7 +456,6 @@ func (a *httpTranscoderAdapter) StartUpload(ctx context.Context, req uploadJobRe
 	ctx, span := tracing.Default().StartSpan(ctx, "ingest.transcoder.start_upload",
 		tracing.StringAttr("channel.id", req.ChannelID),
 		tracing.StringAttr("upload.id", req.UploadID),
-		tracing.StringAttr("source.url", req.SourceURL),
 		tracing.StringAttr("renditions", renditionsLabel(req.Renditions)),
 	)
 	if span != nil {

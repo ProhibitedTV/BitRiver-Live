@@ -36,8 +36,10 @@ func (s *testSessionStore) Save(string, string, time.Time, time.Time) error { re
 func (s *testSessionStore) Get(string) (auth.SessionRecord, bool, error) {
 	return auth.SessionRecord{}, false, nil
 }
-func (s *testSessionStore) Delete(string) error          { return nil }
-func (s *testSessionStore) PurgeExpired(time.Time) error { return nil }
+func (s *testSessionStore) DeleteOthers(string, string) error       { return nil }
+func (s *testSessionStore) Refresh(string, time.Time) (bool, error) { return true, nil }
+func (s *testSessionStore) Delete(string) error                     { return nil }
+func (s *testSessionStore) PurgeExpired(time.Time) error            { return nil }
 func (s *testSessionStore) Close(context.Context) error {
 	s.closeCalls++
 	return nil

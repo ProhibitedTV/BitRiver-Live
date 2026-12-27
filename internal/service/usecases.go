@@ -22,6 +22,7 @@ type AuthUsersUseCase interface {
 	UpdateUser(id string, update domain.UserUpdate) (domain.User, error)
 	DeleteUser(id string) error
 	UpsertMFASettings(settings domain.MFASettings) (domain.MFASettings, error)
+	CommitMFA(previous domain.MFASettings, next *domain.MFASettings) (bool, error)
 	GetMFASettings(userID string) (domain.MFASettings, bool, error)
 	DeleteMFASettings(userID string) error
 }
@@ -607,3 +608,7 @@ var (
 	_ MonetizationUseCase      = (*storeUseCases)(nil)
 	_ APIStoreUseCase          = (*storeUseCases)(nil)
 )
+
+func (s *storeUseCases) CommitMFA(previous domain.MFASettings, next *domain.MFASettings) (bool, error) {
+	return s.store.CommitMFA(previous, next)
+}

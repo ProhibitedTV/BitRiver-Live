@@ -11,10 +11,11 @@ type UserCreateParams struct {
 }
 
 type OAuthLoginParams struct {
-	Provider    string
-	Subject     string
-	Email       string
-	DisplayName string
+	EmailVerified bool
+	Provider      string
+	Subject       string
+	Email         string
+	DisplayName   string
 }
 
 type UserUpdate struct {

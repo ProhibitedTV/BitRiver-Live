@@ -72,6 +72,27 @@ func TestLoginRequiresMFAForPrivilegedRoles(t *testing.T) {
 	if !exists || !settings.Enabled {
 		t.Fatal("expected MFA settings to be enabled")
 	}
+	current := findCookie(t, verifyRec.Result().Cookies(), "bitriver_session")
+	other, _, err := handler.Sessions.Create(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []int{401, 200} {
+		payload, _ := json.Marshal(mfaDisableRequest{Code: resp.Enrollment.RecoveryCodes[i]})
+		req := httptest.NewRequest("POST", "/api/auth/mfa/disable", bytes.NewReader(payload))
+		req.AddCookie(current)
+		rec := httptest.NewRecorder()
+		handler.MFADisable(rec, req)
+		if rec.Code != want {
+			t.Fatalf("disable returned %d, want %d", rec.Code, want)
+		}
+	}
+	if _, _, ok, err := handler.Sessions.Validate(other); err != nil || ok {
+		t.Fatal("other session survived disable")
+	}
+	if _, _, ok, err := handler.Sessions.Validate(current.Value); err != nil || !ok {
+		t.Fatal("current session lost")
+	}
 }
 
 func TestMFAVerifyUsesChallengeCookieWhenTokenOmitted(t *testing.T) {

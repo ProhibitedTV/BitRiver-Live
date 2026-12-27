@@ -1005,8 +1005,7 @@ func TestUploadPublishesHTTPPlayback(t *testing.T) {
 	if err := os.MkdirAll(workDir, 0o755); err != nil {
 		t.Fatalf("mkdir work: %v", err)
 	}
-	sample := filepath.Join(tempDir, "sample.mp4")
-	writeStubSample(t, sample)
+	sample := "https://media.example/sample.mp4"
 
 	publicDir := filepath.Join(tempDir, "public")
 	t.Setenv("BITRIVER_TRANSCODER_PUBLIC_BASE_URL", "https://cdn.example.com/hls")
@@ -1257,7 +1256,7 @@ func TestHandleUploadsRecordsMetrics(t *testing.T) {
 	body, err := json.Marshal(map[string]any{
 		"channelId":  "channel-1",
 		"uploadId":   "upload-1",
-		"sourceUrl":  "https://cdn/source.mp4",
+		"sourceUrl":  "https://cdn.example/source.mp4",
 		"filename":   "source.mp4",
 		"renditions": []map[string]any{{"name": "720p", "bitrate": 2000}},
 	})
@@ -1305,7 +1304,7 @@ func TestHandleUploadsMetricsOnFailure(t *testing.T) {
 	body, err := json.Marshal(map[string]any{
 		"channelId":  "channel-1",
 		"uploadId":   "upload-1",
-		"sourceUrl":  "https://cdn/source.mp4",
+		"sourceUrl":  "https://cdn.example/source.mp4",
 		"filename":   "source.mp4",
 		"renditions": []map[string]any{{"name": "720p", "bitrate": 2000}},
 	})
@@ -1483,7 +1482,7 @@ func TestHealthDegradedWhenUploadPublishFails(t *testing.T) {
 	}
 	srv.publicRoot = brokenRoot
 
-	submitUpload(t, ts, "file:///tmp/input.mp4")
+	submitUpload(t, ts, "https://media.example/input.mp4")
 	launcher.next(t, "upload publish failure health job").complete(t, nil)
 
 	waitFor(t, 2*time.Second, "expected degraded health when publish root is broken", func() bool {
@@ -1502,7 +1501,7 @@ func TestHealthDegradedWhenUploadPublishFails(t *testing.T) {
 	}
 	srv.publicRoot = fixedRoot
 
-	submitUpload(t, ts, "file:///tmp/input.mp4")
+	submitUpload(t, ts, "https://media.example/input.mp4")
 	launcher.next(t, "upload publish recovery health job").complete(t, nil)
 
 	waitFor(t, 2*time.Second, "expected healthy status after publish root repair", func() bool {

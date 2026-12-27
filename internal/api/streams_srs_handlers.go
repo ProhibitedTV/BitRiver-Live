@@ -22,15 +22,15 @@ func normalizeSRSAction(action string) string {
 	return normalized
 }
 
-// channelForStream performs channel for stream and propagates validation or dependency failures to the caller.
-func (h *Handler) channelForStream(stream string) (domain.Channel, bool) {
+// Only viewer accounting may use a public channel identifier.
+func (h *Handler) channelForStream(stream, action string) (domain.Channel, bool) {
 	trimmed := strings.TrimSpace(stream)
 	if trimmed == "" || h.streamsService() == nil {
 		return domain.Channel{}, false
 	}
 	channels := h.streamsService().ListChannels("", "")
 	for _, channel := range channels {
-		if channel.StreamKey == trimmed || channel.ID == trimmed {
+		if channel.StreamKey == trimmed || ((action == "play" || action == "stop") && channel.ID == trimmed) {
 			return channel, true
 		}
 	}
@@ -145,12 +145,12 @@ func (h *Handler) SRSHook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	channel, ok := h.channelForStream(req.Stream)
+	channel, ok := h.channelForStream(req.Stream, action)
 	if !ok {
 		if logger := h.logger(); logger != nil {
-			logger.Warn("srs hook stream rejected", "stream", strings.TrimSpace(req.Stream), "action", action)
+			logger.Warn("srs hook stream rejected", "action", action)
 		}
-		WriteError(w, http.StatusNotFound, fmt.Errorf("stream %s not recognized", strings.TrimSpace(req.Stream)))
+		WriteError(w, http.StatusNotFound, errors.New("stream not recognized"))
 		return
 	}
 	if span != nil {

@@ -25,6 +25,7 @@ func TestViewerSecurityPatchesAreLocked(t *testing.T) {
 		"handlebars":    "4.7.10",
 		"minimatch":     "11.0.18",
 		"next":          "16.5.3",
+		"parse5":        "8.1.1",
 		"semver":        "7.8.6",
 		"sharp":         "0.35.6",
 		"source-map-js": "1.2.2",

@@ -77,14 +77,16 @@ func TestOAuthMFARedirectOmitsMFATokenFromQuery(t *testing.T) {
 	handler.OAuth = &oauthStub{completeResult: oauth.Completion{
 		ReturnTo: "/dashboard",
 		Profile: oauth.UserProfile{
-			Provider:    "test",
-			Subject:     "sub-1",
-			Email:       "admin@example.com",
-			DisplayName: "Admin",
+			EmailVerified: true,
+			Provider:      "test",
+			Subject:       "sub-1",
+			Email:         "admin@example.com",
+			DisplayName:   "Admin",
 		},
 	}}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/auth/oauth/test/callback?state=abc&code=xyz", nil)
+	req.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: "abc"})
 	rec := httptest.NewRecorder()
 
 	handler.OAuthByProvider(rec, req)
@@ -138,14 +140,16 @@ func TestOAuthMFAChallengeCookieSupportsVerifyFlow(t *testing.T) {
 	handler.OAuth = &oauthStub{completeResult: oauth.Completion{
 		ReturnTo: "/dashboard",
 		Profile: oauth.UserProfile{
-			Provider:    "test",
-			Subject:     "sub-2",
-			Email:       "admin@example.com",
-			DisplayName: "Admin",
+			EmailVerified: true,
+			Provider:      "test",
+			Subject:       "sub-2",
+			Email:         "admin@example.com",
+			DisplayName:   "Admin",
 		},
 	}}
 
 	callbackReq := httptest.NewRequest(http.MethodGet, "/api/auth/oauth/test/callback?state=abc&code=xyz", nil)
+	callbackReq.AddCookie(&http.Cookie{Name: oauthStateCookie, Value: "abc"})
 	callbackRec := httptest.NewRecorder()
 	handler.OAuthByProvider(callbackRec, callbackReq)
 	if callbackRec.Code != http.StatusSeeOther {

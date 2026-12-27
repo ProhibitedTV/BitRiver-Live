@@ -4,6 +4,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -11,7 +12,6 @@ import (
 	"io/fs"
 	"log/slog"
 	"math"
-	"math/rand"
 	"net/http"
 	"os"
 	"os/exec"
@@ -215,6 +215,7 @@ func (s *server) componentSnapshot() map[string]*componentState {
 			continue
 		}
 		clone := *v
+		clone.Message = ""
 		out[k] = &clone
 	}
 	return out
@@ -568,7 +569,7 @@ func (s *server) restoreActiveProcesses() {
 		if strings.TrimSpace(outputDir) == "" {
 			outputDir = filepath.Join(s.outputRoot, "uploads", up.ID)
 		}
-		plan, err := buildTranscodePlan(up.SourceURL, outputDir, up.Renditions)
+		plan, err := buildUploadPlan(up.SourceURL, up.UploadID, outputDir, up.Renditions)
 		if err != nil {
 			if uploadLogger != nil {
 				uploadLogger.Error("resume upload", "error", err)
@@ -576,6 +577,7 @@ func (s *server) restoreActiveProcesses() {
 			s.updateComponent(componentFFmpeg, err)
 			continue
 		}
+		plan.registered = make(chan struct{})
 		proc, err := s.launchProcess(id, plan, s.makeUploadExitHandler(id))
 		if err != nil {
 			if uploadLogger != nil {
@@ -596,6 +598,7 @@ func (s *server) restoreActiveProcesses() {
 				uploadLogger.Error("persist upload", "error", err)
 			}
 		}
+		close(plan.registered)
 	}
 }
 
@@ -911,7 +914,6 @@ func (s *server) handleUploads(w http.ResponseWriter, r *http.Request) {
 		span.AddAttributes(
 			tracing.StringAttr("channel.id", req.ChannelID),
 			tracing.StringAttr("upload.id", req.UploadID),
-			tracing.StringAttr("source.url", req.SourceURL),
 		)
 	}
 	renditions, err := decodeRenditions(req.Renditions)
@@ -927,8 +929,13 @@ func (s *server) handleUploads(w http.ResponseWriter, r *http.Request) {
 		span.AddAttributes(tracing.StringAttr("renditions", renditionsLabel(renditions)))
 	}
 
+	if !allowedSource(req.SourceURL, req.UploadID) {
+		http.Error(w, "unsupported upload source", http.StatusBadRequest)
+		metrics.TranscoderJobFailed("upload")
+		return
+	}
 	jobID := newID("upload")
-	plan, err := buildTranscodePlan(req.SourceURL, filepath.Join(s.outputRoot, "uploads", jobID), renditions)
+	plan, err := buildUploadPlan(req.SourceURL, req.UploadID, filepath.Join(s.outputRoot, "uploads", jobID), renditions)
 	if err != nil {
 		http.Error(w, "unable to prepare transcode", http.StatusInternalServerError)
 		metrics.TranscoderJobFailed("upload")
@@ -951,6 +958,7 @@ func (s *server) handleUploads(w http.ResponseWriter, r *http.Request) {
 	s.uploads[jobID] = meta
 	s.mu.Unlock()
 
+	plan.registered = make(chan struct{})
 	proc, err := s.launchProcess(jobID, plan, s.makeUploadExitHandler(jobID))
 	if err != nil {
 		s.mu.Lock()
@@ -981,6 +989,7 @@ func (s *server) handleUploads(w http.ResponseWriter, r *http.Request) {
 
 	metrics.TranscoderJobStarted("upload")
 	s.updateComponent(componentFFmpeg, nil)
+	close(plan.registered)
 
 	publicRenditions := cloneRenditions(plan.renditions)
 	playback := meta.Playback
@@ -1176,10 +1185,13 @@ func cloneRenditions(src []rendition) []rendition {
 }
 
 type transcodePlan struct {
-	args       []string
-	renditions []rendition
-	outputDir  string
-	master     string
+	registered   chan struct{}
+	uploadSource string
+	uploadID     string
+	args         []string
+	renditions   []rendition
+	outputDir    string
+	master       string
 }
 
 // buildTranscodePlan builds transcode plan from runtime state used by downstream handlers.
@@ -1343,6 +1355,26 @@ func (s *server) startFFmpeg(jobID string, plan *transcodePlan, onExit func(erro
 		return nil, fmt.Errorf("transcode plan is required")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	if plan.uploadSource != "" {
+		proc := &processState{cancel: cancel, done: make(chan struct{})}
+		go func() {
+			defer close(proc.done)
+			defer cancel()
+			// Wait for the initial metadata write before reporting a fast failure.
+			if plan.registered != nil {
+				select {
+				case <-plan.registered:
+				case <-ctx.Done():
+					return
+				}
+			}
+			err := s.runUpload(ctx, plan)
+			if onExit != nil {
+				onExit(err)
+			}
+		}()
+		return proc, nil
+	}
 	cmd := exec.CommandContext(ctx, "ffmpeg", plan.args...)
 	processLogger := s.processLogger(jobID)
 	cmd.Stdout = newLogWriter(jobID, "stdout", processLogger)
@@ -1947,10 +1979,7 @@ func (s *server) writeJSON(w http.ResponseWriter, status int, payload any) {
 
 // newID builds and returns id using the supplied dependencies.
 func newID(prefix string) string {
-	idRandMu.Lock()
-	defer idRandMu.Unlock()
-
-	return fmt.Sprintf("%s-%d", prefix, idRand.Int63())
+	return prefix + "-" + rand.Text()
 }
 
 // parseSampleRatio parses sample ratio and returns an error when the input is malformed.
@@ -1994,8 +2023,3 @@ func renditionsLabel(renditions []rendition) string {
 	}
 	return strings.Join(names, ",")
 }
-
-var (
-	idRand   = rand.New(rand.NewSource(time.Now().UnixNano()))
-	idRandMu sync.Mutex
-)

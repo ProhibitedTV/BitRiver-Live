@@ -1,5 +1,22 @@
 # SPEC
 
+## Single-host operation
+
+A first-time operator can find the next step from sign-in through the first
+1080p broadcast and see how to recover when a required service is unavailable.
+Only viewer settings reach the viewer. Redis starts and reports readiness
+without password arguments. The integrated viewer installs on both Windows
+and the shipped Linux image. Merging requires the protected repository gate.
+
+## Security acceptance
+
+Only a key holder may publish. Uploads must use approved media sources.
+Authenticated mutations must retain the acting user, enforce cookie CSRF
+protection and throttle MFA. External sign-in must prove email ownership
+and browser continuity, including with the cross-site session option enabled.
+Services should receive only necessary secrets.
+Keep legitimate creator, viewer and operator flows working.
+
 ## Product Goal
 BitRiver Live is a self-hostable live streaming website for communities that need the core Twitch-style loop without depending on a hosted platform: account signup, creator channels, RTMP ingest, live playback, chat, moderation, and published past broadcasts.
 

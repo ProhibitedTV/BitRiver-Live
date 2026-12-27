@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -20,6 +19,7 @@ import (
 	"time"
 
 	"bitriver-live/internal/domain"
+	"bitriver-live/internal/security/mediaurl"
 	"bitriver-live/internal/security/tokenauth"
 )
 
@@ -407,6 +407,9 @@ func (h *Handler) createUploadEntry(r *http.Request, actor domain.User, req crea
 	if channel.OwnerID != actor.ID && !actor.HasRole(roleAdmin) {
 		return domain.Upload{}, http.StatusForbidden, fmt.Errorf("forbidden")
 	}
+	if source := strings.TrimSpace(req.PlaybackURL); source != "" && !mediaurl.ValidExternal(source) {
+		return domain.Upload{}, http.StatusBadRequest, errors.New("playbackUrl must use public HTTPS on port 443")
+	}
 	if err := validateUploadMetadata(req.Metadata); err != nil {
 		return domain.Upload{}, http.StatusBadRequest, err
 	}
@@ -469,6 +472,10 @@ func (h *Handler) createUploadEntry(r *http.Request, actor domain.User, req crea
 func validateUploadMetadata(metadata map[string]string) error {
 	for key := range metadata {
 		switch strings.ToLower(strings.TrimSpace(key)) {
+		case "sourceurl":
+			if raw := strings.TrimSpace(metadata[key]); raw != "" && !mediaurl.ValidExternal(raw) {
+				return errors.New("sourceUrl must use public HTTPS on port 443")
+			}
 		case "mediapath", "mediatoken", "sourceobjectkey", "sourceobjecturl":
 			return fmt.Errorf("upload metadata field %q is server-managed", strings.TrimSpace(key))
 		}
@@ -665,7 +672,7 @@ func (h *Handler) attachMediaToUpload(r *http.Request, upload domain.Upload, bas
 	}
 	token := generateUploadMediaToken()
 	metadata["mediaToken"] = token
-	if stored.PublicURL != "" {
+	if mediaurl.ValidExternal(stored.PublicURL) {
 		metadata["sourceUrl"] = stored.PublicURL
 	} else {
 		metadata["sourceUrl"] = h.uploadMediaURL(r, upload.ID, token)
@@ -867,23 +874,10 @@ func (h *Handler) uploadMediaURL(r *http.Request, uploadID, token string) string
 			return parsed.ResolveReference(&canonicalMediaURL).String()
 		}
 	}
-	trustForwarded := h.shouldTrustForwarded(r)
-	scheme := requestScheme(r, trustForwarded)
-	base := ""
-	if trustForwarded {
-		base = forwardedHost(r)
-	}
-	if base == "" {
-		base = r.Host
-	}
-	if base == "" && r.URL != nil {
-		base = r.URL.Host
-	}
-	if base == "" {
-		base = "localhost"
-	}
-	mediaURL.Scheme = scheme
-	mediaURL.Host = base
+	// This URL carries a read capability. Never derive its destination from
+	// the uploader's Host or forwarding headers.
+	mediaURL.Scheme = "http"
+	mediaURL.Host = "bitriver-live:8080"
 	return mediaURL.String()
 }
 
@@ -912,144 +906,6 @@ func parseUploadMediaBaseURL(raw string) (*url.URL, error) {
 		parsed.Path += "/"
 	}
 	return parsed, nil
-}
-
-// forwardedHost performs forwarded host and propagates validation or dependency failures to the caller.
-func forwardedHost(r *http.Request) string {
-	if r == nil {
-		return ""
-	}
-	if host := firstForwardedValue(r.Header.Get("X-Forwarded-Host")); host != "" {
-		return host
-	}
-	forwarded := strings.TrimSpace(r.Header.Get("Forwarded"))
-	if forwarded == "" {
-		return ""
-	}
-	entries := strings.Split(forwarded, ",")
-	if len(entries) == 0 {
-		return ""
-	}
-	for _, param := range strings.Split(strings.TrimSpace(entries[0]), ";") {
-		key, value, ok := strings.Cut(strings.TrimSpace(param), "=")
-		if !ok {
-			continue
-		}
-		if !strings.EqualFold(strings.TrimSpace(key), "host") {
-			continue
-		}
-		host := strings.TrimSpace(value)
-		host = strings.Trim(host, "\"")
-		if host != "" {
-			return host
-		}
-	}
-	return ""
-}
-
-// firstForwardedValue returns the first non-empty value from the provided candidates.
-func firstForwardedValue(value string) string {
-	value = strings.TrimSpace(value)
-	if value == "" {
-		return ""
-	}
-	parts := strings.Split(value, ",")
-	if len(parts) == 0 {
-		return ""
-	}
-	return strings.TrimSpace(parts[0])
-}
-
-// requestScheme performs request scheme and propagates validation or dependency failures to the caller.
-func requestScheme(r *http.Request, trustForwarded bool) string {
-	if r == nil {
-		return "http"
-	}
-	if trustForwarded {
-		if proto := strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")); proto != "" {
-			parts := strings.Split(proto, ",")
-			return strings.TrimSpace(parts[0])
-		}
-	}
-	if r.TLS != nil {
-		return "https"
-	}
-	return "http"
-}
-
-// shouldTrustForwarded performs should trust forwarded and propagates validation or dependency failures to the caller.
-func (h *Handler) shouldTrustForwarded(r *http.Request) bool {
-	if h == nil || r == nil {
-		return false
-	}
-	if h.TrustForwardedHeaders {
-		return true
-	}
-	if len(h.TrustedProxies) == 0 {
-		return false
-	}
-	h.trustedProxyOnce.Do(func() {
-		networks, err := parseTrustedProxyNetworks(h.TrustedProxies)
-		if err != nil {
-			h.logger().Error("parse trusted proxies", "error", err)
-			return
-		}
-		h.trustedProxyNets = networks
-	})
-	if len(h.trustedProxyNets) == 0 {
-		return false
-	}
-	host := clientIPFromRemoteAddr(r.RemoteAddr)
-	if host == "" {
-		return false
-	}
-	ip := net.ParseIP(host)
-	if ip == nil {
-		return false
-	}
-	for _, network := range h.trustedProxyNets {
-		if network.Contains(ip) {
-			return true
-		}
-	}
-	return false
-}
-
-// parseTrustedProxyNetworks parses trusted proxy networks and returns an error when the input is malformed.
-func parseTrustedProxyNetworks(raw []string) ([]*net.IPNet, error) {
-	var networks []*net.IPNet
-	for _, value := range raw {
-		trimmed := strings.TrimSpace(value)
-		if trimmed == "" {
-			continue
-		}
-		if _, network, err := net.ParseCIDR(trimmed); err == nil {
-			networks = append(networks, network)
-			continue
-		}
-		ip := net.ParseIP(trimmed)
-		if ip == nil {
-			return nil, fmt.Errorf("parse trusted proxy %q: invalid address", trimmed)
-		}
-		maskSize := 128
-		if ip.To4() != nil {
-			maskSize = 32
-		}
-		networks = append(networks, &net.IPNet{IP: ip, Mask: net.CIDRMask(maskSize, maskSize)})
-	}
-	return networks, nil
-}
-
-// clientIPFromRemoteAddr performs client ipfrom remote addr and propagates validation or dependency failures to the caller.
-func clientIPFromRemoteAddr(remoteAddr string) string {
-	if remoteAddr == "" {
-		return ""
-	}
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err != nil {
-		return remoteAddr
-	}
-	return host
 }
 
 // generateUploadMediaToken performs generate upload media token and propagates validation or dependency failures to the caller.

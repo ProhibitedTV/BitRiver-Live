@@ -22,11 +22,15 @@ spec:
           imagePullPolicy: {{ .Values.imagePullPolicy }}
           command:
             - sh
-            - -c
-            - >-
-              redis-server --save "" --appendonly no --requirepass "$BITRIVER_REDIS_PASSWORD"
+            - -ec
+            - |
+              password=$(printf '%s' "$REDISCLI_AUTH" | od -An -tx1 -v | tr -d ' \n' | sed 's/../\\x&/g')
+              test -n "$password"
+              exec docker-entrypoint.sh redis-server - --save "" --appendonly no <<EOF
+              requirepass "$password"
+              EOF
           env:
-            - name: BITRIVER_REDIS_PASSWORD
+            - name: REDISCLI_AUTH
               valueFrom:
                 secretKeyRef:
                   name: {{ include "bitriver-live.fullname" . }}-secrets
@@ -39,7 +43,7 @@ spec:
               command:
                 - sh
                 - -c
-                - redis-cli --no-auth-warning -a "$BITRIVER_REDIS_PASSWORD" ping
+                - redis-cli ping | grep -qx PONG
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5
@@ -49,7 +53,7 @@ spec:
               command:
                 - sh
                 - -c
-                - redis-cli --no-auth-warning -a "$BITRIVER_REDIS_PASSWORD" ping
+                - redis-cli ping | grep -qx PONG
             initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5

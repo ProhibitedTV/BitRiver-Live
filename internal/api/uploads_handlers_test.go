@@ -180,54 +180,14 @@ func TestUploadMediaURLBuildsExpectedSourceURL(t *testing.T) {
 		}
 	})
 
-	t.Run("trusted proxy honors forwarded headers", func(t *testing.T) {
-		h := &Handler{
-			TrustedProxies: []string{"10.0.0.0/8"},
-		}
-		req := httptest.NewRequest(http.MethodGet, "http://internal.local/api/uploads/upload-123/media", nil)
-		req.RemoteAddr = "10.1.2.3:1234"
-		req.Header.Set("X-Forwarded-Host", "cdn.example.com, proxy.local")
-		req.Header.Set("X-Forwarded-Proto", "https")
-
+	t.Run("request headers never direct media credentials", func(t *testing.T) {
+		h := &Handler{TrustForwardedHeaders: true}
+		req := httptest.NewRequest(http.MethodGet, "https://user.example/api/uploads", nil)
+		req.Header.Set("X-Forwarded-Host", "forwarded.example")
+		req.Header.Set("Forwarded", "host=forwarded.example")
 		got := h.uploadMediaURL(req, "upload-123", "token-abc")
-		want := "https://cdn.example.com/api/uploads/upload-123/media?token=token-abc"
-
-		if got != want {
-			t.Fatalf("url = %q, want %q", got, want)
-		}
-	})
-
-	t.Run("untrusted proxy ignores forwarded headers", func(t *testing.T) {
-		h := &Handler{
-			TrustedProxies: []string{"10.0.0.0/8"},
-		}
-		req := httptest.NewRequest(http.MethodGet, "http://internal.local/api/uploads/upload-123/media", nil)
-		req.RemoteAddr = "192.168.1.10:4321"
-		req.Header.Set("Forwarded", `for=192.0.2.60; proto=https; host="media.example.com:8443"`)
-		req.Header.Set("X-Forwarded-Proto", "https")
-
-		got := h.uploadMediaURL(req, "upload-123", "token-abc")
-		want := "http://internal.local/api/uploads/upload-123/media?token=token-abc"
-
-		if got != want {
-			t.Fatalf("url = %q, want %q", got, want)
-		}
-	})
-
-	t.Run("explicit trust flag honors forwarded headers", func(t *testing.T) {
-		h := &Handler{
-			TrustForwardedHeaders: true,
-		}
-		req := httptest.NewRequest(http.MethodGet, "http://internal.local/api/uploads/upload-123/media", nil)
-		req.RemoteAddr = "192.168.1.10:4321"
-		req.Header.Set("Forwarded", `for=192.0.2.60; proto=https; host="media.example.com:8443"`)
-		req.Header.Set("X-Forwarded-Proto", "https")
-
-		got := h.uploadMediaURL(req, "upload-123", "token-abc")
-		want := "https://media.example.com:8443/api/uploads/upload-123/media?token=token-abc"
-
-		if got != want {
-			t.Fatalf("url = %q, want %q", got, want)
+		if got != "http://bitriver-live:8080/api/uploads/upload-123/media?token=token-abc" {
+			t.Fatalf("unexpected media URL %q", got)
 		}
 	})
 }

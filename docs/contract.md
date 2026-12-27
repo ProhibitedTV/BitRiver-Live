@@ -19,6 +19,13 @@ BitRiver Live has one canonical deployment path: an operator `.env` rendered/val
 - `deploy/.env.example`
   - Canonical schema/template for environment variables.
   - Source for placeholder detection in `cmd/bitriver env validate` and seed values in `cmd/bitriver env init`.
+- The viewer receives only its Node runtime, port, host and the three documented
+  Next.js routing settings. Compose reads them from the root `.env` for interpolation.
+  A custom viewer that needs more settings must opt in through an override.
+- Redis reads its password from configuration supplied on standard input.
+  Its health check uses `REDISCLI_AUTH` and requires a PONG response. Keep the
+  existing Redis and chat queue passwords in sync. Protect access to Docker
+  and rendered Compose output, which still contain service environment values.
 - Root `.env`
   - Runtime source of truth consumed by Docker Compose (`env_file: ../.env`) and CLI validators.
   - Must pass `cmd/bitriver env validate` (also wrapped by `deploy/check-env.sh`).

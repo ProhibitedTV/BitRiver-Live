@@ -1,6 +1,8 @@
 package oauth
 
 import (
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -11,6 +13,7 @@ import (
 )
 
 func TestManagerBeginAndComplete(t *testing.T) {
+	verifiers := make(chan string, 1)
 	tokenRequests := 0
 	userinfoRequests := 0
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -23,6 +26,7 @@ func TestManagerBeginAndComplete(t *testing.T) {
 			if got := r.Form.Get("code"); got != "code-xyz" {
 				t.Fatalf("expected code-xyz, got %q", got)
 			}
+			verifiers <- r.Form.Get("code_verifier")
 			payload := map[string]string{"access_token": "token-123", "token_type": "Bearer"}
 			_ = json.NewEncoder(w).Encode(payload)
 		case "/userinfo":
@@ -31,9 +35,10 @@ func TestManagerBeginAndComplete(t *testing.T) {
 				t.Fatalf("expected bearer token, got %q", got)
 			}
 			payload := map[string]any{
-				"sub":   "user-1",
-				"email": "viewer@example.com",
-				"name":  "Viewer",
+				"sub":            "user-1",
+				"email":          "viewer@example.com",
+				"email_verified": true,
+				"name":           "Viewer",
 			}
 			_ = json.NewEncoder(w).Encode(payload)
 		default:
@@ -85,6 +90,17 @@ func TestManagerBeginAndComplete(t *testing.T) {
 	completion, err := mgr.Complete("test", begin.State, "code-xyz")
 	if err != nil {
 		t.Fatalf("Complete returned error: %v", err)
+	}
+	verifier := <-verifiers
+	hash := sha256.Sum256([]byte(verifier))
+	if len(verifier) < 43 || parsed.Query().Get("code_challenge_method") != "S256" || parsed.Query().Get("code_challenge") != base64.RawURLEncoding.EncodeToString(hash[:]) || strings.Contains(begin.URL, verifier) {
+		t.Fatal("invalid PKCE exchange")
+	}
+	if !completion.Profile.EmailVerified {
+		t.Fatal("verified claim missing")
+	}
+	if _, err := mgr.Complete("test", begin.State, "code-xyz"); !errors.Is(err, ErrStateInvalid) {
+		t.Fatal("state was reusable")
 	}
 	if completion.ReturnTo != "/dashboard" {
 		t.Fatalf("expected return path to be preserved, got %q", completion.ReturnTo)

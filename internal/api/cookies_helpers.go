@@ -78,6 +78,11 @@ func (h *Handler) setSessionCookie(w http.ResponseWriter, r *http.Request, token
 	setSessionCookie(w, r, token, expires, h.sessionCookiePolicy())
 }
 
+// SecureCookie applies the session transport policy to companion cookies.
+func (h *Handler) SecureCookie(r *http.Request) bool {
+	return h.sessionCookiePolicy().secure(r)
+}
+
 // RefreshSessionCookie updates the session cookie using the handler's configured policy.
 // It is intended for middleware that extends session lifetimes when idle timeouts are enabled.
 func (h *Handler) RefreshSessionCookie(w http.ResponseWriter, r *http.Request, token string, expires time.Time) {

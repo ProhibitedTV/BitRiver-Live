@@ -494,7 +494,13 @@ func (r *postgresRepository) AuthenticateOAuth(params OAuthLoginParams) (domain.
 			}
 		}
 
-		if userID == "" && normalizedEmail != "" {
+		// Existing provider/subject bindings were handled above. A first
+		// binding may never claim an unverified email or a fallback collision.
+		if strings.TrimSpace(params.Email) != "" && !params.EmailVerified {
+			return fmt.Errorf("OAuth email is not verified")
+		}
+		userID = ""
+		if params.EmailVerified && strings.TrimSpace(params.Email) != "" {
 			if scanErr := tx.QueryRow(ctx, "SELECT id FROM users WHERE email = $1", normalizedEmail).Scan(&userID); scanErr != nil && !errors.Is(scanErr, pgx.ErrNoRows) {
 				return fmt.Errorf("lookup user by email: %w", scanErr)
 			}

@@ -93,8 +93,9 @@ func HashRecoveryCode(code string) (string, error) {
 	if normalized == "" {
 		return "", errMFACodeRequired
 	}
-	sum := sha256.Sum256([]byte(normalized))
-	return hex.EncodeToString(sum[:]), nil
+	salt := rand.Text()
+	sum := sha256.Sum256([]byte(salt + ":" + normalized))
+	return salt + "$" + hex.EncodeToString(sum[:]), nil
 }
 
 // MatchRecoveryCode compares a stored hash to a candidate code.
@@ -102,6 +103,14 @@ func MatchRecoveryCode(hash, candidate string) bool {
 	normalized := NormalizeMFACode(candidate)
 	if normalized == "" || hash == "" {
 		return false
+	}
+	// Legacy hashes remain usable until their single use or re-enrollment.
+	if salt, digest, ok := strings.Cut(hash, "$"); ok {
+		if salt == "" {
+			return false
+		}
+		normalized = salt + ":" + normalized
+		hash = digest
 	}
 	sum := sha256.Sum256([]byte(normalized))
 	expected := hex.EncodeToString(sum[:])

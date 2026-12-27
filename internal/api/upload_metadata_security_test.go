@@ -71,6 +71,39 @@ func uploadSecurityMultipart(t *testing.T, channelID string, metadata map[string
 	return req
 }
 
+func TestUploadRejectsUnsafeSourcesBeforePersistence(t *testing.T) {
+	h, store := newTestHandler(t)
+	h.UploadMediaDir = t.TempDir()
+	queue := &uploadSecurityEnqueuer{}
+	h.UploadProcessor = queue
+	owner, channel := uploadSecurityOwner(t, store, "sources")
+	for _, raw := range []string{"file:///clip.mp4", "http://video.example/clip", "https://localhost/clip", "https://[::1]/clip", "https://10.0.0.1/clip", "https://user@media.example/clip", "https://media.example:8443/clip"} {
+		for _, field := range []string{"playbackUrl", "sourceUrl", "sourceURL", "multipart"} {
+			input := createUploadRequest{ChannelID: channel.ID}
+			if field == "playbackUrl" {
+				input.PlaybackURL = raw
+			} else {
+				input.Metadata = map[string]string{field: raw}
+			}
+			payload, _ := json.Marshal(input)
+			req := httptest.NewRequest(http.MethodPost, "/api/uploads", bytes.NewReader(payload))
+			if field == "multipart" {
+				req = uploadSecurityMultipart(t, channel.ID, map[string]string{"sourceUrl": raw}, true)
+			}
+			rec := httptest.NewRecorder()
+			h.Uploads(rec, withUser(req, owner))
+			if rec.Code != http.StatusBadRequest || strings.Contains(rec.Body.String(), raw) {
+				t.Errorf("%s: status %d or reflected value", field, rec.Code)
+			}
+		}
+	}
+	uploads, err := store.ListUploads(channel.ID)
+	files, fileErr := os.ReadDir(h.UploadMediaDir)
+	if err != nil || fileErr != nil || len(uploads)+len(queue.ids)+len(files) != 0 {
+		t.Fatal("invalid source persisted, enqueued or left a file")
+	}
+}
+
 func TestUploadRejectsServerManagedMetadata(t *testing.T) {
 	var objectCalls atomic.Int32
 	objects := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {

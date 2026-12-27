@@ -53,17 +53,39 @@ export class ViewerApiError extends Error {
   }
 }
 
+let crossOriginCSRF: string | undefined;
+
+function apiOrigin(target: string) {
+  const expected = new URL(API_BASE || "/", window.location.href);
+  return new URL(target, window.location.href).origin === expected.origin;
+}
+
+function csrfToken(target: string) {
+  if (typeof window === "undefined" || !apiOrigin(target)) return undefined;
+  if (new URL(target, window.location.href).origin !== window.location.origin) return crossOriginCSRF;
+  return document.cookie.split("; ").find((entry) => entry.startsWith("bitriver_csrf="))?.slice("bitriver_csrf=".length);
+}
+
 export async function viewerRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers ?? {});
   if (!(init?.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  const response = await fetch(resolveRequestTarget(path), {
+  const target = resolveRequestTarget(path);
+  const csrf = csrfToken(target);
+  if (csrf && /^(POST|PUT|PATCH|DELETE)$/i.test(init?.method ?? "")) {
+    headers.set("X-CSRF-Token", csrf);
+  }
+  const response = await fetch(target, {
     ...init,
     credentials: "include",
     headers,
     cache: "no-store"
   });
+  if (typeof window !== "undefined" && apiOrigin(target)) {
+    const token = response.headers?.get?.("X-CSRF-Token");
+    if (token) crossOriginCSRF = token;
+  }
   if (!response.ok) {
     const rawBody = await response.text();
     let parsedBody: unknown;
@@ -102,7 +124,10 @@ export function multipartRequest<T>(
 
     signal?.addEventListener("abort", onAbortSignal);
 
-    xhr.open("POST", resolveRequestTarget(path));
+    const target = resolveRequestTarget(path);
+    xhr.open("POST", target);
+    const csrf = csrfToken(target);
+    if (csrf) xhr.setRequestHeader("X-CSRF-Token", csrf);
     xhr.withCredentials = true;
     xhr.onload = () => {
       cleanupAbortSignal();

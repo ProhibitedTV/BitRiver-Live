@@ -10,6 +10,7 @@ type AuthRepository interface {
 	UpdateUser(id string, update UserUpdate) (User, error)
 	DeleteUser(id string) error
 	UpsertMFASettings(settings MFASettings) (MFASettings, error)
+	CommitMFA(previous MFASettings, next *MFASettings) (bool, error)
 }
 
 // ChannelsRepository defines channel directory, follow, and subscription operations.

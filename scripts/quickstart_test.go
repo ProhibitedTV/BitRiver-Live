@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -963,6 +964,42 @@ func TestQuickstartSmokeBridgesExternalEnvWithoutReplacingOperatorConfig(t *test
 	} {
 		if !strings.Contains(script, required) {
 			t.Fatalf("quickstart external-env bridge missing %q", required)
+		}
+	}
+}
+
+func TestViewerAndRedisCredentialBoundaries(t *testing.T) {
+	root := filepath.Dir(mustGetwd(t))
+	compose := strings.ReplaceAll(readRepoFile(t, root, "deploy/docker-compose.yml"), "\r\n", "\n")
+	_, services, found := strings.Cut(compose, "\n  viewer:\n")
+	viewer, rest, redisFound := strings.Cut(services, "\n  redis:\n")
+	redis, _, endFound := strings.Cut(rest, "\n  postgres:\n")
+	if !found || !redisFound || !endFound {
+		t.Fatal("missing viewer or Redis service")
+	}
+	if strings.Contains(viewer, "env_file:") || strings.Contains(viewer, "<<:") {
+		t.Fatal("viewer must use explicit environment settings")
+	}
+	env, _, _ := strings.Cut(viewer, "\n    expose:")
+	_, env, _ = strings.Cut(env, "\n    environment:\n")
+	var names []string
+	for _, line := range strings.Split(env, "\n") {
+		name, _, _ := strings.Cut(strings.TrimSpace(line), ":")
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	if strings.Join(names, " ") != "HOSTNAME NEXT_PUBLIC_API_BASE_URL NEXT_PUBLIC_VIEWER_URL NEXT_VIEWER_BASE_PATH NODE_ENV PORT" {
+		t.Fatalf("unexpected viewer environment keys %v", names)
+	}
+	helm := readRepoFile(t, root, "deploy/helm/bitriver-live/templates/deployment-redis.yaml")
+	for name, service := range map[string]string{"Compose": redis, "Helm": helm} {
+		for _, expected := range []string{"REDISCLI_AUTH", "docker-entrypoint.sh redis-server - ", "redis-cli ping | grep -qx PONG"} {
+			if !strings.Contains(service, expected) {
+				t.Errorf("%s Redis missing %q", name, expected)
+			}
+		}
+		if strings.Contains(service, "--requirepass") || strings.Contains(service, " -a ") || strings.Count(service, "BITRIVER_REDIS_PASSWORD") != 1 {
+			t.Errorf("%s must only reference the Redis password in the environment binding", name)
 		}
 	}
 }

@@ -295,12 +295,20 @@ func (s *Storage) AuthenticateOAuth(params OAuthLoginParams) (domain.User, error
 		delete(s.data.OAuthAccounts, key)
 	}
 
+	// Existing provider/subject bindings were handled above. A first
+	// binding may never claim an unverified email or a fallback collision.
+	if strings.TrimSpace(params.Email) != "" && !params.EmailVerified {
+		return domain.User{}, fmt.Errorf("OAuth email is not verified")
+	}
 	var (
 		user   domain.User
 		exists bool
 	)
 	for _, existing := range s.data.Users {
 		if existing.Email == normalizedEmail {
+			if !params.EmailVerified || strings.TrimSpace(params.Email) == "" {
+				return domain.User{}, errors.New("OAuth email unavailable")
+			}
 			user = existing
 			exists = true
 			break

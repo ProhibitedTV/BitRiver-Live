@@ -3,7 +3,6 @@ package api
 import (
 	"context"
 	"log/slog"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -48,6 +47,7 @@ type Handler struct {
 	SRSHookToken          string
 	AllowSelfSignup       bool
 	RateLimiter           healthPinger
+	AllowMFA              func(context.Context, string) (bool, time.Duration, error)
 	ChatQueue             healthPinger
 	UploadMediaDir        string
 	UploadMediaBaseURL    string
@@ -59,8 +59,6 @@ type Handler struct {
 	uploadDir             string
 	uploadSourceOnce      sync.Once
 	uploadSource          uploadSourceStorage
-	trustedProxyOnce      sync.Once
-	trustedProxyNets      []*net.IPNet
 	SessionCookiePolicy   SessionCookiePolicy
 	srsViewers            *srsViewerTracker
 	Logger                *slog.Logger

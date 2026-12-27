@@ -115,3 +115,27 @@ func (r *postgresRepository) DeleteMFASettings(userID string) error {
 		return err
 	})
 }
+
+// CommitMFA conditionally updates or deletes the checked row in one statement.
+func (r *postgresRepository) CommitMFA(previous domain.MFASettings, next *domain.MFASettings) (bool, error) {
+	if r == nil || r.pool == nil {
+		return false, ErrPostgresUnavailable
+	}
+	const match = " WHERE user_id = $1 AND secret = $2 AND updated_at = $3 AND recovery_codes = $4"
+	query := "DELETE FROM auth_mfa" + match
+	args := []any{previous.UserID, previous.Secret, previous.UpdatedAt, previous.RecoveryCodes}
+	if next != nil {
+		query = "UPDATE auth_mfa SET enabled = $5, enabled_at = $6, last_used_at = $7, recovery_codes = $8, updated_at = clock_timestamp()" + match
+		args = append(args, next.Enabled, next.EnabledAt, next.LastUsedAt, next.RecoveryCodes)
+	}
+	var changed bool
+	err := r.withConn(func(ctx context.Context, conn *pgxpool.Conn) error {
+		tag, err := conn.Exec(ctx, query, args...)
+		if err != nil {
+			return fmt.Errorf("commit MFA: %w", err)
+		}
+		changed = tag.RowsAffected() == 1
+		return nil
+	})
+	return changed, err
+}

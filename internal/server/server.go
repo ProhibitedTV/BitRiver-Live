@@ -138,6 +138,7 @@ func New(handler *api.Handler, cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("configure rate limiter: %w", err)
 	}
 	handler.RateLimiter = rl
+	handler.AllowMFA = rl.AllowLogin
 	ipResolver, err := newClientIPResolver(cfg.RateLimit)
 	if err != nil {
 		return nil, fmt.Errorf("configure client ip resolver: %w", err)
@@ -334,16 +335,17 @@ func registerRoutes(mux *http.ServeMux, handler *api.Handler, cfg Config, record
 
 func buildMiddlewareChain(mux *http.ServeMux, handler *api.Handler, cfg Config, recorder *metrics.Recorder, corsPolicy corsPolicy, rl *rateLimiter, ipResolver *clientIPResolver) http.Handler {
 	handlerChain := http.Handler(mux)
-	handlerChain = corsMiddleware(corsPolicy, cfg.Logger, ipResolver, handlerChain)
-	securityCfg := cfg.Security.withDefaults()
-	handlerChain = securityHeadersMiddleware(securityCfg, handlerChain)
+	// An allowlisted browser must be able to preflight the CSRF header.
+	// Resolve the session before audit and CSRF inspect the request context.
+	handlerChain = csrfMiddleware(handler, cfg.Logger, ipResolver, handlerChain)
+	handlerChain = securityHeadersMiddleware(cfg.Security.withDefaults(), handlerChain)
 	handlerChain = requestIDMiddleware(cfg.Logger, handlerChain)
 	handlerChain = tracing.HTTPMiddleware(cfg.Tracer, handlerChain)
+	handlerChain = auditMiddleware(cfg.AuditLogger, ipResolver, handlerChain)
 	handlerChain = authMiddleware(handler, handlerChain)
-	handlerChain = csrfMiddleware(handler, cfg.Logger, ipResolver, handlerChain)
+	handlerChain = corsMiddleware(corsPolicy, cfg.Logger, ipResolver, handlerChain)
 	handlerChain = rateLimitMiddleware(rl, ipResolver, cfg.Logger, handlerChain)
 	handlerChain = metrics.HTTPMiddleware(recorder, handlerChain)
-	handlerChain = auditMiddleware(cfg.AuditLogger, ipResolver, handlerChain)
 	handlerChain = loggingMiddleware(cfg.Logger, ipResolver, handlerChain)
 	return handlerChain
 }
@@ -474,7 +476,11 @@ func rateLimitMiddleware(rl *rateLimiter, resolver *clientIPResolver, logger *sl
 		}
 		if shouldRateLimitAuthRequest(r) {
 			ip, _ := resolveClientIP(r, resolver)
-			key := authRateLimitKey(r, ip)
+			key := ip
+			// A second, per-account budget is applied after challenge resolution.
+			if strings.HasPrefix(r.URL.Path, "/api/auth/mfa/") {
+				key = "mfa-ip:" + ip
+			}
 			requestLogger := loggingWithRequest(logger, resolver, r)
 			allowed, retryAfter, err := rl.AllowLogin(r.Context(), key)
 			if err != nil {
@@ -507,7 +513,7 @@ func shouldRateLimitAuthRequest(r *http.Request) bool {
 	switch r.URL.Path {
 	case "/api/auth/login", "/api/auth/signup":
 		return r.Method == http.MethodPost
-	case "/api/auth/mfa/verify", "/api/auth/mfa/enroll":
+	case "/api/auth/mfa/verify", "/api/auth/mfa/enroll", "/api/auth/mfa/disable":
 		return r.Method == http.MethodPost
 	case "/api/auth/session":
 		return r.Method == http.MethodGet || r.Method == http.MethodDelete
@@ -528,25 +534,6 @@ func shouldRateLimitAuthRequest(r *http.Request) bool {
 	}
 
 	return false
-}
-
-const mfaChallengeRateLimitCookie = "bitriver_mfa_challenge"
-
-// authRateLimitKey performs auth rate limit key and propagates validation or dependency failures to the caller.
-func authRateLimitKey(r *http.Request, clientIP string) string {
-	if r == nil || r.URL == nil {
-		return clientIP
-	}
-
-	if r.URL.Path == "/api/auth/mfa/verify" {
-		if cookie, err := r.Cookie(mfaChallengeRateLimitCookie); err == nil {
-			if challengeID := strings.TrimSpace(cookie.Value); challengeID != "" {
-				return fmt.Sprintf("%s|challenge:%s", clientIP, challengeID)
-			}
-		}
-	}
-
-	return clientIP
 }
 
 // auditMiddleware performs audit middleware and propagates validation or dependency failures to the caller.
@@ -649,17 +636,22 @@ func (r *clientIPResolver) ClientIPFromRequest(req *http.Request) (string, strin
 		return "", ipSourceRemoteAddr
 	}
 	if r != nil && r.shouldTrust(req.RemoteAddr) {
-		if xff := req.Header.Get("X-Forwarded-For"); xff != "" {
-			parts := strings.Split(xff, ",")
-			for _, part := range parts {
-				trimmed := strings.TrimSpace(part)
-				if trimmed != "" {
-					return trimmed, ipSourceXForwardedFor
+		if fields := req.Header.Values("X-Forwarded-For"); len(fields) > 0 {
+			parts := strings.Split(strings.Join(fields, ","), ",")
+			// Walk back from the authenticated proxy, stopping at the first
+			// untrusted hop. An unparseable hop invalidates the chain.
+			for i := len(parts) - 1; i >= 0; i-- {
+				ip := net.ParseIP(strings.TrimSpace(parts[i]))
+				if ip == nil {
+					return clientIP(req.RemoteAddr), ipSourceRemoteAddr
+				}
+				if len(r.trustedNets) == 0 || !r.shouldTrust(ip.String()) || i == 0 {
+					return ip.String(), ipSourceXForwardedFor
 				}
 			}
 		}
-		if xrip := strings.TrimSpace(req.Header.Get("X-Real-IP")); xrip != "" {
-			return xrip, ipSourceXRealIP
+		if ip := net.ParseIP(strings.TrimSpace(req.Header.Get("X-Real-IP"))); ip != nil {
+			return ip.String(), ipSourceXRealIP
 		}
 	}
 	return clientIP(req.RemoteAddr), ipSourceRemoteAddr
@@ -670,7 +662,7 @@ func (r *clientIPResolver) shouldTrust(remoteAddr string) bool {
 	if r == nil {
 		return false
 	}
-	if r.trustForwarded {
+	if r.trustForwarded && len(r.trustedNets) == 0 {
 		return true
 	}
 	if len(r.trustedNets) == 0 {
@@ -716,11 +708,13 @@ func clientIP(remoteAddr string) string {
 func authMiddleware(handler *api.Handler, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		path := r.URL.Path
-		if path == "/healthz" || path == "/metrics" || isSRSHookPath(path) || path == "/api/metrics/qoe" || strings.HasPrefix(path, "/api/auth/") || (path == "/api/legal/dmca" && r.Method == http.MethodPost) || !strings.HasPrefix(path, "/api/") {
+		if path == "/healthz" || path == "/metrics" || isSRSHookPath(path) || path == "/api/metrics/qoe" || (path == "/api/legal/dmca" && r.Method == http.MethodPost) || !strings.HasPrefix(path, "/api/") {
 			next.ServeHTTP(w, r)
 			return
 		}
-		optionalAuth := false
+		// Auth routes can work without a session (login and challenge
+		// verification), but must honor CSRF and audit when one is present.
+		optionalAuth := strings.HasPrefix(path, "/api/auth/")
 		if path == "/api/viewer/me" && (r.Method == http.MethodGet || r.Method == http.MethodDelete) {
 			optionalAuth = true
 		}
@@ -759,7 +753,7 @@ func authMiddleware(handler *api.Handler, next http.Handler) http.Handler {
 			api.WriteError(w, http.StatusUnauthorized, err)
 			return
 		}
-		if _, err := r.Cookie("bitriver_session"); err == nil {
+		if cookieAuthWithoutBearer(r) && !strings.HasPrefix(path, "/api/auth/") {
 			handler.RefreshSessionCookie(w, r, token, expiresAt)
 		}
 		ctx := api.ContextWithUser(r.Context(), user)
