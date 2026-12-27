@@ -19,6 +19,9 @@ deployment contract changes. Implement defensive controls in this order.
    settlement, incident response, rollout and remaining assurance gaps.
    Run the complete verification gate, review the release scorecard and
    use protected integration. The tests cannot certify a production host.
+5. Align the shared donation route classifier with ChannelByID for trailing
+   separators. Check creation, polling, session CSRF and owner-only routes
+   through local middleware and the assembled router. Rerun the full gate.
 
 
 ## First-channel authenticator enrollment

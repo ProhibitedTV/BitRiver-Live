@@ -47,12 +47,14 @@ func TestDonationClientBudgets(t *testing.T) {
 		check("POST", base, proxy, client, "")
 	}
 	check("POST", other, proxy, client, "60")
+	check("POST", other+"/", proxy, client, "60")
 	check("POST", base, client+":4567", "198.51.100.10", "60")
 	check("POST", base, proxy, "198.51.100.10", "")
 	for range 120 {
 		check("POST", base+"/status", proxy, client, "")
 	}
 	check("POST", other+"/status", proxy, client, "60")
+	check("POST", other+"/status/", proxy, client, "60")
 	check("GET", base, proxy, client, "")
 	check("GET", "/api/channels/a/playback", proxy, client, "")
 	check("POST", base+"/store", proxy, client, "")

@@ -25,6 +25,9 @@
   a 1,250 test-sat settlement on two nodes, both UIs, reload and encrypted
   link recovery. The local harness adapted the network prefix, test MFA and
   browser relay. No live funds, production host or on-chain end-to-end run.
+- [x] 5. Apply the same client budgets to both accepted spellings of each
+  donation POST route. Preserve owner access and CSRF checks. The focused
+  server and API tests from step 3 passed with the route consistency cases.
 
 ## First-channel authenticator enrollment
 

@@ -26,7 +26,8 @@ func guestDonationOperation(r *http.Request) donationOperation {
 	if !ok || id == "" {
 		return noDonation
 	}
-	switch action {
+	// ChannelByID discards empty trailing path segments.
+	switch strings.TrimRight(action, "/") {
 	case "monetization/donations":
 		return issueInvoice
 	case "monetization/donations/status":

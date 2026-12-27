@@ -87,6 +87,8 @@ func TestDonationInvoiceRoutes(t *testing.T) {
 	send("POST", base, `{"method":"lightning","sats":500,"status":"confirmed"}`, "", 400, "")
 	send("POST", base, issue, ownerToken, 403, "")
 	send("POST", base+"/status", issue, otherToken, 403, "")
+	send("POST", base+"/status/", issue, otherToken, 403, "")
+	send("POST", base+"/store/", issue, "", 401, "")
 	send("POST", base+"/other", issue, "", 401, "")
 	send("POST", root+"/monetization/tips", issue, "", 401, "")
 	send("GET", base, "", "", 401, "")
@@ -98,6 +100,8 @@ func TestDonationInvoiceRoutes(t *testing.T) {
 		send("POST", base, issue, "", 201, "test-receipt")
 	}
 	send("POST", base, issue, "", 429, "too many donation requests")
+	send("POST", base+"/", issue, ownerToken, 429, "too many donation requests")
+	send("POST", base+"/status/", `{"receipt":"test-receipt"}`, "", 200, "processing")
 	send("POST", base+"/status", `{"receipt":"test-receipt"}`, "", 200, "processing")
 	send("GET", base, "", ownerToken, 200, "owner-only")
 }
