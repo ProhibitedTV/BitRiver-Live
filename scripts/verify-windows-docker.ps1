@@ -138,8 +138,10 @@ if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 
 $envPath = Resolve-RepoPath $EnvFile
 $composePath = Resolve-RepoPath $ComposeFile
-if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) {
-    throw "Environment file not found. From the checkout run: go run ./cmd/bitriver env init --env-file `"$envPath`""
+$hasEnv = Test-Path -LiteralPath $envPath -PathType Leaf
+$defaultEnv = Join-Path $RepoRoot '.env'
+if (-not $hasEnv -and (-not $Start -or $envPath -ne $defaultEnv -or (Test-Path -LiteralPath $envPath))) {
+    throw "Environment file not found at $envPath. Use -Start for a new checkout or restore the saved file for an existing installation."
 }
 if (-not (Test-Path -LiteralPath $composePath -PathType Leaf)) {
     throw "Compose file not found at $composePath."
@@ -168,6 +170,53 @@ $context = $contextOutput[0].ToString().Trim()
 $composeVersionOutput = @(Invoke-CheckedCommand -FilePath 'docker' -Arguments @('compose', 'version', '--short') -FailureMessage 'Docker Compose V2 is unavailable. Enable the Docker Desktop Compose plugin and retry.')
 $composeVersion = $composeVersionOutput[0].ToString().Trim()
 
+if ($Start) {
+    if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
+        throw 'Go 1.26 or newer is required for source-checkout startup. Install it from https://go.dev/dl/ and retry.'
+    }
+    $previousToolchain = [System.Environment]::GetEnvironmentVariable('GOTOOLCHAIN', 'Process')
+    try {
+        [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', 'local', 'Process')
+        $goVersion = (& go env GOVERSION).Trim()
+    } finally {
+        $env:GOTOOLCHAIN = $previousToolchain
+    }
+    if ($LASTEXITCODE -ne 0 -or $goVersion -notmatch '^go(?<major>\d+)\.(?<minor>\d+)') {
+        throw "Unable to determine the installed Go version (reported '$goVersion')."
+    }
+    $goMajor = [int]$Matches.major
+    $goMinor = [int]$Matches.minor
+    if ($goMajor -lt 1 -or ($goMajor -eq 1 -and $goMinor -lt 26)) {
+        throw "Go 1.26 or newer is required for source-checkout startup; found $goVersion."
+    }
+
+    # Save bootstrap credentials before making the disposable development copy.
+    # Only the default file and an untouched sample qualify for automatic setup.
+    if ($envPath -eq $defaultEnv) {
+        $examplePath = Join-Path $RepoRoot 'deploy/.env.example'
+        $initialize = -not $hasEnv
+        if ($hasEnv) {
+            $saved = [System.IO.File]::ReadAllText($envPath).Replace("`r`n", "`n").Trim()
+            $sample = [System.IO.File]::ReadAllText($examplePath).Replace("`r`n", "`n").Trim()
+            $initialize = $saved.Length -eq 0 -or $saved -ceq $sample
+        }
+        if ($initialize) {
+            Write-Host 'Setting up BitRiver Live for this computer...'
+            Push-Location -LiteralPath $RepoRoot
+            try {
+                $env:GOTOOLCHAIN = 'local'
+                & go run ./cmd/bitriver env init --env-file $envPath --example $examplePath
+                if ($LASTEXITCODE -ne 0) {
+                    throw 'Could not initialize the checkout environment. Check file permissions and retry.'
+                }
+            } finally {
+                $env:GOTOOLCHAIN = $previousToolchain
+                Pop-Location
+            }
+        }
+    }
+}
+
 Write-Host 'Validating the canonical Compose contract...'
 $previousPublicRTMP = [System.Environment]::GetEnvironmentVariable('BITRIVER_SRS_PUBLIC_RTMP_BASE_URL', 'Process')
 $previousPublicLLHLS = [System.Environment]::GetEnvironmentVariable('BITRIVER_OME_PUBLIC_LLHLS_BASE_URL', 'Process')
@@ -193,25 +242,6 @@ Write-Host "  Contract: $composePath"
 if (-not $Start) {
     Write-Host 'Run this command again with -Start to build the source checkout and verify the live HTTP routes.'
     exit 0
-}
-
-if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
-    throw 'Go 1.26 or newer is required for source-checkout startup. Install it from https://go.dev/dl/ and retry.'
-}
-$previousToolchain = [System.Environment]::GetEnvironmentVariable('GOTOOLCHAIN', 'Process')
-try {
-    [System.Environment]::SetEnvironmentVariable('GOTOOLCHAIN', 'local', 'Process')
-    $goVersion = (& go env GOVERSION).Trim()
-} finally {
-    $env:GOTOOLCHAIN = $previousToolchain
-}
-if ($LASTEXITCODE -ne 0 -or $goVersion -notmatch '^go(?<major>\d+)\.(?<minor>\d+)') {
-    throw "Unable to determine the installed Go version (reported '$goVersion')."
-}
-$goMajor = [int]$Matches.major
-$goMinor = [int]$Matches.minor
-if ($goMajor -lt 1 -or ($goMajor -eq 1 -and $goMinor -lt 26)) {
-    throw "Go 1.26 or newer is required for source-checkout startup; found $goVersion."
 }
 
 $quickstartPath = Join-Path $ScriptDir 'quickstart.ps1'

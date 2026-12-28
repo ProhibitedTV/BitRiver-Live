@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -15,6 +16,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"bitriver-live/internal/executil"
 )
@@ -35,10 +37,11 @@ type doctorResult struct {
 }
 
 type doctorReport struct {
-	Status      doctorStatus   `json:"status"`
-	Checks      []doctorResult `json:"checks"`
-	EnvFile     string         `json:"env_file"`
-	ComposeFile string         `json:"compose_file"`
+	Recommendation hardwareProfile `json:"recommendation"`
+	Status         doctorStatus    `json:"status"`
+	Checks         []doctorResult  `json:"checks"`
+	EnvFile        string          `json:"env_file"`
+	ComposeFile    string          `json:"compose_file"`
 }
 
 type doctorOptions struct {
@@ -62,8 +65,11 @@ type composeBindMount struct {
 var (
 	doctorLookPath      = executil.LookPath
 	doctorCommandOutput = func(name string, args ...string) (string, error) {
-		cmd := exec.Command(name, args...)
-		out, err := cmd.CombinedOutput()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, name, args...)
+		cmd.WaitDelay = time.Second
+		out, err := cmd.Output()
 		return strings.TrimSpace(string(out)), err
 	}
 	doctorPortRequirementsLoader = quickstartRequiredHostPorts
@@ -136,10 +142,11 @@ func parseDoctorArgs(args []string) (doctorOptions, error) {
 
 func runDoctorChecks(opts doctorOptions) doctorReport {
 	envValues, _ := loadEnvValues(opts.EnvFile, true)
+	profile := recommendHardware()
 	checks := []doctorResult{
 		checkRequiredBinaries(),
 		checkDockerAndCompose(opts),
-		checkHostResources(opts),
+		checkHostResources(opts, profile),
 		checkPortConflicts(opts, envValues),
 		checkWritablePaths(opts, envValues),
 	}
@@ -153,7 +160,7 @@ func runDoctorChecks(opts doctorOptions) doctorReport {
 			status = doctorStatusWarn
 		}
 	}
-	return doctorReport{Status: status, Checks: checks, EnvFile: opts.EnvFile, ComposeFile: opts.ComposeFile}
+	return doctorReport{Recommendation: profile, Status: status, Checks: checks, EnvFile: opts.EnvFile, ComposeFile: opts.ComposeFile}
 }
 
 func printDoctorHuman(report doctorReport) {
@@ -167,6 +174,7 @@ func printDoctorHuman(report doctorReport) {
 			fmt.Fprintf(os.Stdout, "       fix: %s\n", result.Remediation)
 		}
 	}
+	fmt.Fprintf(os.Stdout, "\nSuggested first-run settings: %s\n", report.Recommendation.summary())
 	fmt.Fprintf(os.Stdout, "\nSUMMARY: %s\n", report.Status)
 }
 
@@ -204,7 +212,7 @@ func checkDockerAndCompose(opts doctorOptions) doctorResult {
 	return doctorResult{Name: "Docker/Compose versions", Status: doctorStatusPass, Details: fmt.Sprintf("docker=%s compose=%s (minimums: %s/%s)", dockerVersion, composeVersion, opts.MinDocker, opts.MinCompose)}
 }
 
-func checkHostResources(opts doctorOptions) doctorResult {
+func checkHostResources(opts doctorOptions, profile hardwareProfile) doctorResult {
 	cpus := runtime.NumCPU()
 	ramBytes, ramErr := detectTotalMemoryBytes()
 	diskPath := detectDiskPath(repoRoot())
@@ -212,6 +220,9 @@ func checkHostResources(opts doctorOptions) doctorResult {
 
 	issues := []string{}
 	warnings := []string{}
+	if profile.Source == "docker" && (profile.CPUs < opts.MinCPU || float64(profile.MemoryBytes)/gib < opts.MinRAMGB) {
+		warnings = append(warnings, "Docker has less than the recommended CPU or RAM allocation")
+	}
 	if cpus < opts.MinCPU {
 		issues = append(issues, fmt.Sprintf("CPU %d < %d", cpus, opts.MinCPU))
 	}
@@ -237,7 +248,7 @@ func checkHostResources(opts doctorOptions) doctorResult {
 		return doctorResult{Name: "Host resources", Status: doctorStatusFail, Details: details + " (" + strings.Join(issues, "; ") + ")", Remediation: "Scale host CPU/RAM/disk or reduce expected workload before production."}
 	}
 	if len(warnings) > 0 {
-		return doctorResult{Name: "Host resources", Status: doctorStatusWarn, Details: details + " (" + strings.Join(warnings, "; ") + ")", Remediation: "Validate host sizing manually for this OS before production rollout."}
+		return doctorResult{Name: "Host resources", Status: doctorStatusWarn, Details: details + " (" + strings.Join(warnings, "; ") + ")", Remediation: "Check host resources and Docker resource limits before starting streams."}
 	}
 	return doctorResult{Name: "Host resources", Status: doctorStatusPass, Details: details}
 }
@@ -326,6 +337,10 @@ func checkWritablePaths(opts doctorOptions, envValues map[string]string) doctorR
 }
 
 func detectDiskPath(fallback string) string {
+	// Docker Desktop reports a path inside its VM. Inspect the local install drive instead.
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
+		return fallback
+	}
 	out, err := doctorCommandOutput("docker", "info", "--format", "{{.DockerRootDir}}")
 	if err == nil && strings.TrimSpace(out) != "" {
 		return strings.TrimSpace(out)
@@ -500,31 +515,6 @@ func parseSemverParts(v string) [3]int {
 		out[i] = n
 	}
 	return out
-}
-
-func detectTotalMemoryBytes() (uint64, error) {
-	if runtime.GOOS != "linux" {
-		return 0, fmt.Errorf("unsupported OS %s", runtime.GOOS)
-	}
-	data, err := os.ReadFile("/proc/meminfo")
-	if err != nil {
-		return 0, err
-	}
-	for _, line := range strings.Split(string(data), "\n") {
-		if !strings.HasPrefix(line, "MemTotal:") {
-			continue
-		}
-		fields := strings.Fields(line)
-		if len(fields) < 2 {
-			return 0, fmt.Errorf("unexpected MemTotal format")
-		}
-		kb, err := strconv.ParseUint(fields[1], 10, 64)
-		if err != nil {
-			return 0, err
-		}
-		return kb * 1024, nil
-	}
-	return 0, fmt.Errorf("MemTotal not found")
 }
 
 func checkHostPortAvailable(protocol string, port int) error {

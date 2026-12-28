@@ -469,6 +469,12 @@ func TestWindowsDockerDesktopProofUsesCanonicalQuickstart(t *testing.T) {
 			t.Fatalf("expected Windows Docker Desktop proof script to contain %q", expected)
 		}
 	}
+	start := strings.Index(script, "if ($Start) {")
+	initialize := strings.Index(script, "& go run ./cmd/bitriver env init --env-file $envPath --example $examplePath")
+	validate := strings.Index(script, "'compose', '--env-file', $envPath, '-f', $composePath, 'config', '--quiet'")
+	if start < 0 || initialize < start || initialize > validate || !strings.Contains(script, "if ($envPath -eq $defaultEnv)") || !strings.Contains(script, "$saved -ceq $sample") {
+		t.Fatal("Windows first run must only initialize the default environment on -Start, before validation")
+	}
 	if strings.Contains(script, "docker compose up") {
 		t.Fatal("expected Windows proof script to delegate startup to the canonical quickstart instead of duplicating Compose orchestration")
 	}

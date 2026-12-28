@@ -16,6 +16,14 @@ func TestRunDoctorReturnsFalseWhenThresholdFails(t *testing.T) {
 }
 
 func TestRunDoctorJSONOutput(t *testing.T) {
+	saved := doctorCommandOutput
+	t.Cleanup(func() { doctorCommandOutput = saved })
+	doctorCommandOutput = func(name string, args ...string) (string, error) {
+		if strings.Join(args, " ") == "info --format {{.NCPU}} {{.MemTotal}}" {
+			return "6 12884901888\r\n", nil
+		}
+		return "", nil
+	}
 	origStdout := os.Stdout
 	r, w, err := os.Pipe()
 	if err != nil {
@@ -42,6 +50,9 @@ func TestRunDoctorJSONOutput(t *testing.T) {
 	}
 	if report.Status != doctorStatusFail {
 		t.Fatalf("expected fail status, got %s", report.Status)
+	}
+	if report.Recommendation != sizeHardware("docker", 6, 12*gib) {
+		t.Fatalf("missing or incorrect engine sizing: %+v", report.Recommendation)
 	}
 	if len(report.Checks) == 0 {
 		t.Fatal("expected checks in report")
