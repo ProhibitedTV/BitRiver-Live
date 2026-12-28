@@ -1,5 +1,22 @@
 # PLAN
 
+## Self-hosted payment preflight
+
+Support first-time operators on any supported host, with no domain, wallet
+or running stack required. Keep payments optional and preserve normal
+startup, quickstart, CI and the deployment contract.
+
+1. Add a read-only file check beside the BTCPay service using its parsers
+   and vault reader. Distinguish absent, retained, pending, configured
+   and unusable settings. Test with temporary data, including restore and
+   permissions. Avoid side effects, provider requests and sensitive output.
+2. Expose an explicit payments-only check in the existing doctor command
+   with human and JSON results. Check fresh installs, custom data paths,
+   failures, redaction, offline operation and unchanged normal doctor.
+3. Document the streaming-first path, the scope of local verification and
+   checks deferred to the actual host. Exercise the public CLI, validate
+   docs and run repository verification before protected integration.
+
 ## BTCPay mainnet readiness
 
 Keep payments opt-in. No real keys, funds, deployment, CI, schema or

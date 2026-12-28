@@ -8,6 +8,49 @@ key private. Never provide a wallet seed or spending key to BitRiver.
 
 Before live use, complete the [mainnet preflight](bitcoin-mainnet-readiness.md).
 
+## Check before starting a server
+
+Streaming works without a public domain, wallet or BTCPay store on a
+private test installation. To keep invoice payments off on a new host,
+leave both `deploy/data/btcpay-stores.json` and
+`deploy/data/btcpay-connect.json` absent. Direct Bitcoin addresses on
+creator profiles are separate.
+
+From a current source checkout, run the optional check before starting
+Docker or generating an environment file. The published RC23 package
+predates this feature.
+
+```sh
+go run ./cmd/bitriver doctor --payments
+```
+
+| Local result | Meaning | Next step |
+| --- | --- | --- |
+| `OFF` | Neither invoice settings file was found. | Continue with [streaming setup](quickstart.md). Review retained links before re-enabling a previous installation. |
+| `SETUP` | Dashboard linking is configured, with no eligible store bindings. | If this is intentional, check the approved servers. The API initializes missing storage at first startup. |
+| `CONFIGURED` | The files contain one or more eligible bindings. | Confirm the host, recipients and provider separately before exposing checkout. |
+| `INVALID` | A path, setting, permission or saved link needs attention. | Correct the reported issue. Other bindings could still be active. Preserve existing keys and records. |
+
+The default check uses the stock Compose mount at `deploy/data`. A fresh
+checkout can lack that folder. For a custom mount, pass the existing API
+data directory explicitly. For example, from a checkout with that folder
+already present, run `go run ./cmd/bitriver doctor --payments --data-dir ./deploy/data --json`.
+A missing explicit directory is an error. JSON uses lowercase states and
+reports counts without hostnames, channel IDs or keys. An invalid check
+returns a nonzero exit code.
+
+Use a trusted installation and the account responsible for the files.
+The check reads local credentials to validate configured stores and opens
+encrypted links only when creator setup is configured. It never writes
+files, starts services, calls BTCPay or creates invoices. Removing a server
+from the allowlist or configuring an operator binding can leave saved links
+inactive. The check flags a key without its link folder for restore review.
+
+**A local result cannot verify a running process.** Changes to settings
+take effect on API startup. Verify the actual mount, permissions inside the
+container, channel ownership, key grants and settlement separately. Use
+[the host checklist](bitcoin-mainnet-readiness.md) once you have a target.
+
 ## Connect from Creator
 
 After the operator enables your server, open **Creator → Lightning payments**.

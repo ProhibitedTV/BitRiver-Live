@@ -42,6 +42,8 @@ type doctorReport struct {
 }
 
 type doctorOptions struct {
+	Payments    bool
+	DataDir     string
 	JSON        bool
 	EnvFile     string
 	ComposeFile string
@@ -78,6 +80,9 @@ func runDoctor(args []string) bool {
 		return false
 	}
 
+	if opts.Payments {
+		return runPaymentDoctor(opts, os.Stdout)
+	}
 	report := runDoctorChecks(opts)
 	if opts.JSON {
 		enc := json.NewEncoder(os.Stdout)
@@ -93,6 +98,8 @@ func parseDoctorArgs(args []string) (doctorOptions, error) {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	fs.SetOutput(os.Stdout)
 	opts := doctorOptions{}
+	fs.BoolVar(&opts.Payments, "payments", false, "inspect local BTCPay settings only, without Docker or network access")
+	fs.StringVar(&opts.DataDir, "data-dir", "", "existing API data directory for --payments (default deploy/data)")
 	fs.BoolVar(&opts.JSON, "json", false, "emit machine-readable JSON report")
 	fs.StringVar(&opts.EnvFile, "env-file", defaultEnvFile(), "env file for profile/port checks")
 	fs.StringVar(&opts.ComposeFile, "compose-file", defaultComposeFile(), "compose file for port/path checks")
@@ -107,6 +114,22 @@ func parseDoctorArgs(args []string) (doctorOptions, error) {
 	}
 	if err := fs.Parse(args); err != nil {
 		return doctorOptions{}, err
+	}
+	if fs.NArg() != 0 {
+		return doctorOptions{}, errors.New("unexpected arguments, see doctor --help")
+	}
+	var incompatible bool
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "payments", "json":
+		case "data-dir":
+			incompatible = incompatible || !opts.Payments || strings.TrimSpace(opts.DataDir) == ""
+		default:
+			incompatible = incompatible || opts.Payments
+		}
+	})
+	if incompatible {
+		return doctorOptions{}, errors.New("use doctor --payments with only --json and an optional --data-dir PATH")
 	}
 	return opts, nil
 }

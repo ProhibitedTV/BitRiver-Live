@@ -1,5 +1,12 @@
 # SPEC
 
+## Self-hosted payment preflight
+
+Anyone can prepare a streaming installation without enabling payments.
+An operator can inspect optional BTCPay configuration before startup,
+without contacting a provider, creating secrets or authorizing payments.
+The result must distinguish local file checks from live readiness.
+
 ## BTCPay pre-launch assurance
 
 Only a least-privileged grant for the intended recipient may serve checkout.

@@ -130,6 +130,12 @@ and session data.
 
 ### Accept Bitcoin donations
 
+**Optional.** You can stream and watch without configuring a wallet or
+payment provider. On a fresh source checkout,
+`go run ./cmd/bitriver doctor --payments` should report `OFF` even before
+Docker starts. See [offline payment checks](bitcoin-invoices.md#check-before-starting-a-server)
+to review a new installation or restored data before enabling invoices.
+
 Open **Creator → Lightning payments** and choose **Connect BTCPay**.
 Approve one store, check the store ID in Creator and activate with a fresh
 BitRiver authenticator code. Your operator needs to [enable the server

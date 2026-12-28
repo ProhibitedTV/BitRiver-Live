@@ -68,22 +68,32 @@ func httpsOrigin(raw string) bool {
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && raw == "https://"+u.Host && u.User == nil && !strings.ContainsAny(raw, "\\%?#")
 }
 
-// The owner selects a preapproved origin. A browser request never controls the
-// destination host, callback origin, path, redirects or requested permissions.
-func NewCreatorStores(base *BTCPay, root string, config io.Reader, transport http.RoundTripper) (*CreatorStores, error) {
-	var cfg struct {
-		APIOrigin string   `json:"apiOrigin"`
-		Servers   []string `json:"servers"`
-	}
+type creatorSettings struct {
+	APIOrigin string   `json:"apiOrigin"`
+	Servers   []string `json:"servers"`
+}
+
+func parseCreatorSettings(config io.Reader) (creatorSettings, error) {
+	var cfg creatorSettings
 	dec := json.NewDecoder(config)
 	dec.DisallowUnknownFields()
 	if dec.Decode(&cfg) != nil || dec.Decode(new(any)) != io.EOF || !httpsOrigin(cfg.APIOrigin) || len(cfg.Servers) == 0 {
-		return nil, ErrConnectionInvalid
+		return creatorSettings{}, ErrConnectionInvalid
 	}
 	for i, server := range cfg.Servers {
 		if !httpsOrigin(server) || server == cfg.APIOrigin || slices.Contains(cfg.Servers[:i], server) {
-			return nil, ErrConnectionInvalid
+			return creatorSettings{}, ErrConnectionInvalid
 		}
+	}
+	return cfg, nil
+}
+
+// The owner selects a preapproved origin. A browser request never controls the
+// destination host, callback origin, path, redirects or requested permissions.
+func NewCreatorStores(base *BTCPay, root string, config io.Reader, transport http.RoundTripper) (*CreatorStores, error) {
+	cfg, err := parseCreatorSettings(config)
+	if err != nil {
+		return nil, err
 	}
 	vault, err := openVault(root)
 	if err != nil {
@@ -111,8 +121,12 @@ func NewCreatorStores(base *BTCPay, root string, config io.Reader, transport htt
 	return p, nil
 }
 
+func validCreatorBinding(cfg storeBinding) bool {
+	return invoiceIDPattern.MatchString(cfg.ChannelID) && invoiceIDPattern.MatchString(cfg.OwnerID) && invoiceIDPattern.MatchString(cfg.StoreID) && validStoreKey(cfg.APIKey)
+}
+
 func (p *CreatorStores) createStore(cfg storeBinding) (*donationStore, error) {
-	if !invoiceIDPattern.MatchString(cfg.ChannelID) || !invoiceIDPattern.MatchString(cfg.OwnerID) || !invoiceIDPattern.MatchString(cfg.StoreID) || !validStoreKey(cfg.APIKey) {
+	if !validCreatorBinding(cfg) {
 		return nil, ErrConnectionInvalid
 	}
 	cfg.Methods = []string{"lightning"}
