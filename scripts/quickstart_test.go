@@ -102,7 +102,12 @@ func copyQuickstartScripts(t *testing.T, repoRoot, tempDir string) string {
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
 		}
-		if err := os.WriteFile(destination, contents, 0o755); err != nil {
+		mode := os.FileMode(0o755)
+		if name == "check-go-toolchain.sh" {
+			// Git stores this helper without the executable bit.
+			mode = 0o644
+		}
+		if err := os.WriteFile(destination, contents, mode); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}

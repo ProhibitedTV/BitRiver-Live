@@ -19,6 +19,10 @@ infer public addresses, bandwidth, GPU support or audience capacity.
    entrypoint on a disposable stack.
 4. Document the hardware choices, overrides and single-command trials.
    Run repository verification and release checks before integration.
+5. Review follow-up. Reproduce a cold Linux checkout without cached
+   modules. Invoke the non-executable Go version helper with Bash, retain
+   offline compilation, mirror the helper permissions in wrapper tests
+   and rerun full verification. No workflow changes.
 
 ## Self-hosted payment preflight
 
