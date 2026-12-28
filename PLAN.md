@@ -1,5 +1,29 @@
 # PLAN
 
+## Hardware-aware first run
+
+Use the shared CLI for source quickstart and Ubuntu Compose installation.
+Keep the existing environment schema, Compose, OME, security and image
+policies intact. Do not touch the operator checkout, enable payments or
+infer public addresses, bandwidth, GPU support or audience capacity.
+
+1. Detect the CPU and RAM available to Docker with a bounded local CLI
+   query, fall back to host information, and show a conservative video
+   and database recommendation in doctor. Check profile boundaries,
+   resource reports, Windows support and failed probes.
+2. Apply the recommendation through existing env init keys for first use.
+   Preserve custom values, repeat installs, credentials and production
+   checks. Exercise fresh, sample, wizard, partial and existing configs.
+3. Remove the separate environment creation step for Windows local
+   startup. Keep validation read-only and verify the actual first-run
+   entrypoint on a disposable stack.
+4. Document the hardware choices, overrides and single-command trials.
+   Run repository verification and release checks before integration.
+5. Review follow-up. Reproduce a cold Linux checkout without cached
+   modules. Invoke the non-executable Go version helper with Bash, retain
+   offline compilation, mirror the helper permissions in wrapper tests
+   and rerun full verification. No workflow changes.
+
 ## Self-hosted payment preflight
 
 Support first-time operators on any supported host, with no domain, wallet

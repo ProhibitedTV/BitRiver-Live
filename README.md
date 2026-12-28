@@ -99,13 +99,16 @@ From PowerShell:
 ```powershell
 git clone https://github.com/ProhibitedTV/BitRiver-Live.git
 Set-Location BitRiver-Live
-go run ./cmd/bitriver env init --env-file .\.env
 .\scripts\verify-windows-docker.ps1 -Start
 ```
 
-The final command validates Docker Desktop and Compose, builds the first-party
-images, runs migrations, starts the canonical stack, and requires successful
-responses from:
+On first start, BitRiver checks Docker Desktop and creates `.env` with
+private credentials. It [chooses video qualities and database connection
+limits](docs/quickstart.md#automatic-hardware-settings) using the CPU and
+memory Docker can use. Later starts keep your choices.
+
+The command validates Compose, builds the images, runs migrations and
+checks all four routes before reporting success.
 
 - Viewer: <http://localhost:8080/viewer>
 - Control centre: <http://localhost:8080/admin>
@@ -123,7 +126,6 @@ already in the checkout.
 ```bash
 git clone https://github.com/ProhibitedTV/BitRiver-Live.git
 cd BitRiver-Live
-go run ./cmd/bitriver env init --env-file ./.env
 BITRIVER_LIVE_MODE=development ./scripts/quickstart.sh --image-source build
 ```
 

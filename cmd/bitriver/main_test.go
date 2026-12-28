@@ -1223,6 +1223,7 @@ func TestRunQuickstartBootstrapsAfterReady(t *testing.T) {
 }
 
 func TestRunEnvInitWizardWritesOperatorChoices(t *testing.T) {
+	stubDockerHardware(t, "4 8589934592", nil)
 	envPath := filepath.Join(t.TempDir(), ".env")
 
 	originalInput := interactivePromptInput
@@ -1255,6 +1256,9 @@ func TestRunEnvInitWizardWritesOperatorChoices(t *testing.T) {
 	values, err := loadEnvValues(envPath, false)
 	if err != nil {
 		t.Fatalf("load env: %v", err)
+	}
+	if values[videoLadderKey] != "720p:2800" || values[poolMinKey] != "2" || values[poolMaxKey] != "8" {
+		t.Fatal("wizard did not apply the light profile")
 	}
 	if values["BITRIVER_LIVE_ADMIN_EMAIL"] != "wizard-admin@example.com" {
 		t.Fatalf("unexpected admin email: %q", values["BITRIVER_LIVE_ADMIN_EMAIL"])

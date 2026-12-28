@@ -1,5 +1,19 @@
 # TASKS
 
+## Hardware-aware first run
+
+- [x] 1. Detect resources and preview a tested recommendation in doctor.
+  `go test -p 4 ./cmd/bitriver -run "Hardware|Doctor" -count=1 -timeout=120s` passed. Native `doctor --json` saw 16 Docker CPUs, 23.5 GiB and the full profile. Host RAM and disk passed. Bind paths warned before startup.
+- [x] 2. Initialize video and database settings safely on fresh installs.
+  `go test -p 4 ./cmd/bitriver -run "Hardware|EnvInit|FirstRun|Wizard|Quickstart" -count=1 -timeout=120s` passed for fresh, copied, custom, partial, guided and repeated setup including credential retention.
+- [x] 3. Simplify and exercise Windows first startup and read-only checks.
+  `go test -p 4 ./scripts -run "Windows|Quickstart"` passed. Verified check-only and custom missing files stayed absent. Native `verify-windows-docker.ps1 -Start` passed all four routes on a clean checkout. After a separate build retry with normal module downloads the settings file was unchanged, the running API matched it and smoke passed 7/7. A four-CPU offline Linux container passed installer lifecycle, real CLI install/reinstall with a manual override, permissions and focused race tests.
+- [x] 4. Update the setup guide and run full repository verification.
+  `scripts/check-doc-installer-language.sh`, strict release scorecard and `./scripts/verify.sh --viewer` passed with 8 product stages and 296 viewer tests. The transcoder cancellation test first returned 404, then passed three isolated runs and full verification with `GOFLAGS=-p=2`. Clean Git Bash startup passed 7/7 smoke checks. Production digest enforcement, native Ubuntu systemd and physical host sizing remain unverified.
+
+- [x] 5. Verify cold Linux startup from a Git archive and fix helper execution.
+  Reproduced permission denied on the 0644 helper. Offline Linux with empty Go caches now builds the CLI, reaches the Docker prerequisite check and separately initializes the file without module downloads. Linux wrapper tests, strict scorecard and `./scripts/verify.sh --viewer` passed again with all 8 stages and 296 viewer tests.
+
 ## Self-hosted payment preflight
 
 - [x] 1. Validate optional BTCPay files without writes or network activity.

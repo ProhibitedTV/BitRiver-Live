@@ -1,5 +1,13 @@
 # SPEC
 
+## Hardware-aware first run
+
+A new self-hoster can start a private source installation in one command.
+The installer should explain and apply initial video and connection
+settings for the available machine, without model-specific assumptions.
+Operators can preview the recommendation and keep their own choices.
+Re-running setup must preserve saved tuning and access credentials.
+
 ## Self-hosted payment preflight
 
 Anyone can prepare a streaming installation without enabling payments.

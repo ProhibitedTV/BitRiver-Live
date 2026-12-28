@@ -102,7 +102,12 @@ func copyQuickstartScripts(t *testing.T, repoRoot, tempDir string) string {
 		if err != nil {
 			t.Fatalf("read %s: %v", name, err)
 		}
-		if err := os.WriteFile(destination, contents, 0o755); err != nil {
+		mode := os.FileMode(0o755)
+		if name == "check-go-toolchain.sh" {
+			// Git stores this helper without the executable bit.
+			mode = 0o644
+		}
+		if err := os.WriteFile(destination, contents, mode); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
@@ -468,6 +473,12 @@ func TestWindowsDockerDesktopProofUsesCanonicalQuickstart(t *testing.T) {
 		if !strings.Contains(script, expected) {
 			t.Fatalf("expected Windows Docker Desktop proof script to contain %q", expected)
 		}
+	}
+	start := strings.Index(script, "if ($Start) {")
+	initialize := strings.Index(script, "& go run ./cmd/bitriver env init --env-file $envPath --example $examplePath")
+	validate := strings.Index(script, "'compose', '--env-file', $envPath, '-f', $composePath, 'config', '--quiet'")
+	if start < 0 || initialize < start || initialize > validate || !strings.Contains(script, "if ($envPath -eq $defaultEnv)") || !strings.Contains(script, "$saved -ceq $sample") {
+		t.Fatal("Windows first run must only initialize the default environment on -Start, before validation")
 	}
 	if strings.Contains(script, "docker compose up") {
 		t.Fatal("expected Windows proof script to delegate startup to the canonical quickstart instead of duplicating Compose orchestration")

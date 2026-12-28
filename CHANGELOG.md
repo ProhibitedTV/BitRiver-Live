@@ -8,6 +8,11 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 
 ### Added
 
+- First startup selects [video and database settings](docs/quickstart.md#automatic-hardware-settings)
+  from available CPU and RAM. Preview them with `bitriver doctor`.
+  Windows users can start a fresh checkout with
+  `.\scripts\verify-windows-docker.ps1 -Start` in PowerShell.
+
 - Channel owners can download a [Studio OS profile](docs/studio-os-integration.md)
   from Stream settings without exporting their stream key. The Studio OS
   importer is still under review.

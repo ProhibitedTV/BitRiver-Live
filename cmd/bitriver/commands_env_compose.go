@@ -255,6 +255,7 @@ func runEnvInit(args []string) error {
 		return err
 	}
 
+	profile := firstRunHardware(templateLines, existingValues)
 	if *wizard {
 		if err := promptForQuickstartWizard(existingValues, *envPath); err != nil {
 			return err
@@ -273,6 +274,11 @@ func runEnvInit(args []string) error {
 	}
 
 	fmt.Fprintf(os.Stdout, "Wrote environment file to %s\n", *envPath)
+	if profile != nil {
+		fmt.Fprintf(os.Stdout, "Applied first-run settings: %s\n", profile.summary())
+	} else {
+		fmt.Fprintln(os.Stdout, "Kept video and database settings from your configuration.")
+	}
 	return nil
 }
 

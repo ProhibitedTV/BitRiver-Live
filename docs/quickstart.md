@@ -53,33 +53,69 @@ HTTP and publishes ports on the host. Keep it off the public internet.
 Select Linux containers and wait for the engine to start. In PowerShell run
 
 ```powershell
-go run ./cmd/bitriver env init --env-file .\.env
 .\scripts\verify-windows-docker.ps1 -Start
 ```
 
 Enter your admin email when prompted, or press Enter for the local default.
-The script uses a temporary copy of the saved settings for the build. It
-shows each stage, checks four HTTP routes and leaves the stack running.
-Without `-Start` it only checks Docker and the Compose configuration.
+The script saves first-run settings in the root `.env`, uses a temporary
+copy for the local build, checks four HTTP routes and leaves the stack
+running. Without `-Start` it requires an existing file and only checks
+Docker and Compose. A missing custom `-EnvFile` is never created.
 
 ### Linux, macOS or Git Bash
 
 ```bash
-go run ./cmd/bitriver env init --env-file ./.env
 BITRIVER_LIVE_MODE=development ./scripts/quickstart.sh --image-source build
 ```
 
-Both paths create `.env` in the checkout root, next to `README.md`.
-Keep that file there. Compose services load it directly, even when you
-pass another file with `--env-file` or `-EnvFile`. If Compose reports that
-`.env` is missing, check that you are in the right checkout. Restore the
-original file for an existing installation. On a fresh checkout, run the
-`env init` command above before starting Docker services.
-
-If you copied the sample earlier, rerun `env init` to replace the example
-viewer and CDN addresses. Never copy the template over existing credentials.
-Keep the saved mode at `production`. Warnings about localhost are expected
+Both commands create the root `.env` on a fresh checkout. Keep it private
+and next to `README.md`. Compose services load it even if you specify
+another file. **If you already have data, restore your original `.env`
+before starting.** New credentials cannot open an existing database.
+Keep the saved mode at `production`. Localhost warnings are expected
 during this local evaluation.
+
+### Automatic hardware settings
+
+No hardware questionnaire is required. To preview the recommendation
+without saving anything, start Docker and run `go run ./cmd/bitriver doctor`.
+The JSON report from `doctor --json` includes a `recommendation` object.
+The preview uses the active Docker engine's logical CPU count and total
+memory. If the engine cannot report both, it shows a host estimate.
+Unknown memory selects Light. Windows and macOS check free space on the
+checkout drive. Check Docker Desktop's virtual disk space separately.
+
+BitRiver selects the highest row whose CPU **and** memory thresholds
+are met. The usual host checks for 4 CPUs, 8 GiB of RAM and 20 GiB of
+free disk still apply.
+
+| Profile | Logical CPUs | RAM | Video outputs in kbps | PostgreSQL connections |
+| --- | ---: | ---: | --- | --- |
+| Full | 8+ | 16 GiB | 1080p at 6000, 720p at 4000, 480p at 2500 | 5–15 |
+| Balanced | 6+ | 12 GiB | 720p at 3200, 480p at 1500 | 3–12 |
+| Light | Otherwise | Otherwise | 720p at 2800 | 2–8 |
+
+These starting points reduce simultaneous encoding work on smaller hosts.
+They do not measure CPU generation, GPU support, network upload or audience
+capacity. Test [a private broadcast](#start-a-broadcast-from-overview)
+at your intended frame rate and check [capacity guidance](capacity.md)
+before inviting viewers.
+
+Setup applies the recommendation to a missing or empty file or an
+untouched sample. A preconfigured file keeps its settings. If you edited
+the sample before first start, run `go run ./cmd/bitriver env init`
+once to replace placeholder credentials before using the Windows launcher.
+To choose your own settings, run that same command before starting,
+then edit `BITRIVER_TRANSCODE_LADDER`, `BITRIVER_LIVE_POSTGRES_MIN_CONNS`
+and `BITRIVER_LIVE_POSTGRES_MAX_CONNS` in `.env`. For example,
+`BITRIVER_TRANSCODE_LADDER=720p:3200,480p:1500` produces two qualities.
+An empty ladder uses the built-in three qualities. After hardware changes,
+preview again and edit the saved values if needed. Stop and start the stack
+to apply changes.
+
+The Ubuntu Compose installer built from this source uses the same setup
+when it creates `/etc/bitriver-live/bitriver.env`. The published RC23
+package predates automatic sizing.
 
 ### Verify and sign in
 

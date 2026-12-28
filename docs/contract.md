@@ -4,6 +4,13 @@
 
 BitRiver Live has one canonical deployment path: an operator `.env` rendered/validated from `deploy/.env.example`, then executed with `deploy/docker-compose.yml` through the `cmd/bitriver` flows (`doctor`, `env init`, `env validate`, `quickstart`, and `compose`). Any wrapper (`scripts/quickstart.sh`, platform launchers, the Ubuntu `bitriver-host` systemd manager, or direct `go run ./cmd/bitriver ...`) must converge on this same contract instead of introducing alternate runtime wiring.
 
+The [first-run hardware settings](quickstart.md#automatic-hardware-settings)
+use the existing `BITRIVER_TRANSCODE_LADDER` and
+`BITRIVER_LIVE_POSTGRES_MIN_CONNS` / `BITRIVER_LIVE_POSTGRES_MAX_CONNS`
+keys. Tables below show template defaults. On a new installation,
+`env init` writes the selected values to the operator file. Running
+`doctor` on an existing deployment only previews a recommendation.
+
 ## 2) Required files and roles
 
 - `deploy/docker-compose.yml`

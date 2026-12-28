@@ -26,7 +26,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 CODE_ROOT="${BITRIVER_QUICKSTART_REPO_ROOT:-$REPO_ROOT}"
 
-if ! "$SCRIPT_DIR/check-go-toolchain.sh"; then
+if ! bash "$SCRIPT_DIR/check-go-toolchain.sh"; then
   echo "Install a supported toolchain from https://go.dev/dl/ and ensure it is available in your PATH." >&2
   exit 1
 fi
