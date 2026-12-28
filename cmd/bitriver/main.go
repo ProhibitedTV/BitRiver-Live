@@ -101,7 +101,7 @@ func usage() {
 	fmt.Fprintf(os.Stderr, "Usage: %s <command>\n", os.Args[0])
 	fmt.Fprintln(os.Stderr, "Commands:")
 	fmt.Fprintln(os.Stderr, "  version   Show BitRiver Live version information")
-	fmt.Fprintln(os.Stderr, "  doctor    Check local environment for BitRiver Live")
+	fmt.Fprintln(os.Stderr, "  doctor    Check the local host, or use --payments for offline BTCPay checks")
 	fmt.Fprintln(os.Stderr, "  smoke     Run fast post-install smoke checks against Docker Compose")
 	fmt.Fprintln(os.Stderr, "  verify    Run doctor + compose config + smoke checks for backend/deploy health")
 	fmt.Fprintln(os.Stderr, "  upgrade-plan  Print a best-effort upgrade checklist for a target tag")

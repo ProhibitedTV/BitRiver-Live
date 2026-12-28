@@ -5,6 +5,15 @@ and recipient have been verified.** A green build or an unpaid setup invoice
 alone cannot establish that the right wallet received funds. Use the
 [connection and recovery guide](bitcoin-invoices.md) alongside this review.
 
+## Before you have a host
+
+Start with the [offline payment check](bitcoin-invoices.md#check-before-starting-a-server).
+A new streaming installation should report `OFF`. You can exercise the
+[local streaming path](quickstart.md#first-successful-run) independently.
+Leave deployment checks open until you know the actual host, network,
+release and recipient. Repeat them for each installation. Hardware models
+and test-machine results alone cannot establish production capacity.
+
 ## What the application checks
 
 | Boundary | Control | Remaining dependency |

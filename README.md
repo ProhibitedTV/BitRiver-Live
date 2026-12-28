@@ -36,6 +36,10 @@ capture, not concept art._
   schedules, and published VODs.
 - Creator setup with channel creation, masked OBS credentials, live-state
   monitoring, share links, and uploads.
+- Optional [BTCPay and Lightning donations](docs/bitcoin-invoices.md)
+  with creator-owned stores and settlement notifications. Invoicing is
+  off by default. Check the [local settings](docs/bitcoin-invoices.md#check-before-starting-a-server)
+  before starting a server.
 - A Go API and control centre with session auth, moderation, analytics,
   liveness, readiness, and aggregate dependency health.
 - SRS RTMP ingest with authenticated callbacks and public channel mapping.

@@ -1,5 +1,23 @@
 # TASKS
 
+## Self-hosted payment preflight
+
+- [x] 1. Validate optional BTCPay files without writes or network activity.
+  Passed `go test -p 4 ./internal/service ./cmd/server -run 'BTCPay|CreatorStore|Donation|Lightning' -count=1 -timeout=120s`
+  on Windows, covering first use, operator priority, paused setup, wrong or
+  missing restore keys, and private errors. Unix modes require Linux.
+- [x] 2. Add payments-only doctor output and test the offline CLI.
+  Passed `go test -p 4 ./cmd/bitriver -run 'Doctor|Quickstart' -count=1 -timeout=120s`.
+  `go run ./cmd/bitriver doctor --payments` reported OFF with Docker stopped
+  and no deployment credentials or data directory in the clean checkout.
+- [x] 3. Update onboarding and verify the documented workflow and repository.
+  The built Windows CLI returned all four states without altering fixture
+  files. Linux CLI and service race tests passed without network access.
+  Passed `./scripts/verify.sh --viewer` including migrations, Compose smoke,
+  eight streaming stages with payment settings absent, lint and 296 viewer
+  tests. The strict PR scorecard passed. The local Windows run skipped
+  the Linux installer lifecycle and production digest enforcement.
+
 ## BTCPay pre-launch assurance
 
 - [x] 1. Enforce key scope and storage protections, expire pending grants,

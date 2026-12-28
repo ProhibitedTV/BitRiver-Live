@@ -51,13 +51,17 @@ func OpenBTCPayFile(path string) (*os.File, error) {
 	return file, nil
 }
 
+func privateVaultDirectory(info os.FileInfo) bool {
+	return info.IsDir() && (runtime.GOOS == "windows" || info.Mode().Perm()&0077 == 0)
+}
+
 func openVault(root string) (*storeVault, error) {
 	dir := filepath.Join(root, "btcpay-links")
 	if os.MkdirAll(dir, 0700) != nil {
 		return nil, errVault
 	}
 	info, err := os.Lstat(dir)
-	if err != nil || !info.IsDir() || (runtime.GOOS != "windows" && info.Mode().Perm()&0077 != 0) {
+	if err != nil || !privateVaultDirectory(info) {
 		return nil, errVault
 	}
 	path := filepath.Join(root, "btcpay-links.key")
@@ -81,12 +85,22 @@ func openVault(root string) (*storeVault, error) {
 		if err != nil {
 			return nil, errVault
 		}
-		data, err = io.ReadAll(io.LimitReader(key, 33))
-		key.Close()
-		if err != nil || len(data) != 32 {
-			return nil, errVault
-		}
+		return readExistingVault(dir, key)
 	}
+	return vaultWithKey(dir, data)
+}
+
+// readExistingVault consumes an already opened key without creating any files.
+func readExistingVault(dir string, key *os.File) (*storeVault, error) {
+	defer key.Close()
+	data, err := io.ReadAll(io.LimitReader(key, 33))
+	if err != nil || len(data) != 32 {
+		return nil, errVault
+	}
+	return vaultWithKey(dir, data)
+}
+
+func vaultWithKey(dir string, data []byte) (*storeVault, error) {
 	block, err := aes.NewCipher(data)
 	if err != nil {
 		return nil, errVault
