@@ -40,6 +40,12 @@ printf '<Server>%s</Server>\n' "$secret_sentinel" \
 ln -s "$source_root/etc/bitriver-live/deploy/ome/Server.generated.xml" \
   "$source_root/etc/bitriver-live/Server.generated.xml"
 printf '{"durable":true}\n' >"$source_root/var/lib/bitriver-live/api/state.json"
+# Exercise private file and directory modes with opaque disposable data.
+api="$source_root/var/lib/bitriver-live/api"
+mkdir -m 0700 "$api/btcpay-links"
+openssl rand 32 >"$api/btcpay-links.key"
+printf '%s\n' "$secret_sentinel" >"$api/btcpay-links/fixture.link"
+chmod 0600 "$api/btcpay-links.key" "$api/btcpay-links/fixture.link"
 printf '#EXTM3U\n#EXT-X-ENDLIST\n' \
   >"$source_root/var/lib/bitriver-live/transcoder/public/live/index.m3u8"
 printf 'object-fixture\n' >"$object_root/recordings/fixture.bin"
@@ -64,12 +70,21 @@ postgres_backup="$postgres_dir/bitriver-postgres-${timestamp}.sql.gz"
 printf 'postgres-backup-fixture\n' | gzip -c >"$postgres_backup"
 postgres_sha="$(sha256sum "$postgres_backup")"
 postgres_sha="${postgres_sha%% *}"
+migration_sha="$(printf 'fixture migration\n' | sha256sum)"
+migration_sha="${migration_sha%% *}"
+ledger_sha="$(printf '0001_initial.sql|0001|%s|applied|%s|%s\n' "$migration_sha" "$release" "$commit" | sha256sum)"
 cat >"${postgres_backup}.manifest.json" <<JSON
 {
   "schemaVersion": "bitriver.postgres-backup/v1",
   "source": {"release": "$release", "commit": "$commit"},
   "archive": {"name": "$(basename "$postgres_backup")", "sha256": "$postgres_sha"},
-  "database": {"migrationFingerprintSha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}
+  "database": {
+    "migrationFingerprintSha256": "${ledger_sha%% *}",
+    "migrations": [{
+      "filename": "0001_initial.sql", "version": "0001", "checksumSha256": "$migration_sha",
+      "status": "applied", "release": "$release", "commit": "$commit"
+    }]
+  }
 }
 JSON
 postgres_manifest_sha="$(sha256sum "${postgres_backup}.manifest.json")"
@@ -84,19 +99,29 @@ bash "$repo_root/scripts/python.sh" "$repo_root/scripts/host_recovery.py" \
   --root "$object_root" \
   --output "$object_inventory"
 
+backup_args=(
+  --root-prefix "$source_root"
+  --output-dir "$backup_dir"
+  --postgres-backup "$postgres_backup"
+  --source-release "$release"
+  --source-commit "$commit"
+  --passphrase-file "$passphrase_file"
+  --object-inventory "$object_inventory"
+  --timestamp "$timestamp"
+)
+lock="$backup_dir/.bitriver-host-${timestamp}.tar.gz.enc.lock"
+mkdir -p "$lock"
+if bash "$repo_root/scripts/backup-host-state.sh" "${backup_args[@]}" >/dev/null 2>&1; then
+  fail "concurrent writer unexpectedly acquired a held lock"
+fi
+[[ -d $lock ]] || fail "contending backup removed the active writer's lock"
+rmdir "$lock"
+
 PATH="$fake_bin:$PATH" \
 BITRIVER_TEST_REAL_TAR="$real_tar" \
 BITRIVER_TEST_MUTATE_AFTER_TAR="$source_root/var/lib/bitriver-live/api/state.json" \
 BITRIVER_HOST_BACKUP_CREATED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-  bash "$repo_root/scripts/backup-host-state.sh" \
-  --root-prefix "$source_root" \
-  --output-dir "$backup_dir" \
-  --postgres-backup "$postgres_backup" \
-  --source-release "$release" \
-  --source-commit "$commit" \
-  --passphrase-file "$passphrase_file" \
-  --object-inventory "$object_inventory" \
-  --timestamp "$timestamp"
+  bash "$repo_root/scripts/backup-host-state.sh" "${backup_args[@]}"
 
 archive="$backup_dir/bitriver-host-${timestamp}.tar.gz.enc"
 manifest="${archive}.manifest.json"
@@ -112,14 +137,7 @@ archive_before="$(sha256sum "$archive")"
 manifest_before="$(sha256sum "$manifest")"
 checksum_before="$(sha256sum "$checksum")"
 if BITRIVER_HOST_BACKUP_CREATED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")" \
-  bash "$repo_root/scripts/backup-host-state.sh" \
-    --root-prefix "$source_root" \
-    --output-dir "$backup_dir" \
-    --postgres-backup "$postgres_backup" \
-    --source-release "$release" \
-    --source-commit "$commit" \
-    --passphrase-file "$passphrase_file" \
-    --timestamp "$timestamp" >/dev/null 2>&1; then
+  bash "$repo_root/scripts/backup-host-state.sh" "${backup_args[@]}" >/dev/null 2>&1; then
   fail "same-timestamp host backup collision unexpectedly succeeded"
 fi
 [[ "$(sha256sum "$archive")" == "$archive_before" ]] || fail "collision altered the encrypted archive"
@@ -137,9 +155,17 @@ bash "$repo_root/scripts/restore-host-state.sh" \
 
 cmp "$source_root/etc/bitriver-live/bitriver.env" \
   "$restore_root/etc/bitriver-live/bitriver.env"
+[[ $(stat -c '%a' "$restore_root/etc/bitriver-live/deploy/ome/Server.generated.xml") == 640 ]] ||
+  fail "restore masked the archived OME group read permission"
 grep -Fxq '{"durable":true}' \
   "$restore_root/var/lib/bitriver-live/api/state.json" ||
   fail "restored data did not match the immutable backup snapshot"
+restored_api="$restore_root/var/lib/bitriver-live/api"
+[[ $(stat -c '%a' "$restored_api/btcpay-links") == 700 ]] || fail "private directory mode changed"
+for file in btcpay-links.key btcpay-links/fixture.link; do
+  cmp "$api/$file" "$restored_api/$file"
+  [[ $(stat -c '%a' "$restored_api/$file") == 600 ]] || fail "private file mode changed"
+done
 cmp "$source_root/var/lib/bitriver-live/transcoder/public/live/index.m3u8" \
   "$restore_root/var/lib/bitriver-live/transcoder/public/live/index.m3u8"
 [[ -f $restore_root/var/backups/bitriver-live/recovery/postgres/$(basename "$postgres_backup") ]] ||

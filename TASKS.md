@@ -1,5 +1,29 @@
 # TASKS
 
+## Scheduled PostgreSQL backups (#1299)
+
+- [x] 1. Close snapshot sessions on exit and report upload errors safely.
+  PostgreSQL 15.18 with the rehearsal fixture released its snapshot after
+  success and a failed ledger check. A stub rejected each upload stage in
+  turn. Each exited nonzero with verified local files, no prune and no
+  provider text in output. Bash syntax, Helm drift and
+  `go test ./scripts -run 'TestHelmBackup|TestOffhostBackup' -count=1` passed.
+- [x] 2. Prune expired sets without counting damaged copies toward retention.
+  `go test ./scripts -run TestPruneBackups -count=1` and ShellCheck passed.
+  Repeated the original three valid sets plus a newer orphan archive.
+  All three retained sets now pass checksum verification.
+- [x] 3. Repair the optional scheduler and package its qualification tools.
+  Compose 2.40.3 rendered the staged bundle on the database network with one
+  shell argument. The Linux installer and encrypted recovery drill passed
+  including contention and restored private modes. Three manual PostgreSQL
+  15.18 dumps reached a local Moto S3 emulator via AWS CLI. The packaged
+  verifier passed before and after deleting the local test copies. Download
+  and isolated restore matched row counts and migration history. A missing
+  bucket returned exit 1 with a verified local set. ShellCheck and
+  `./scripts/verify.sh` passed locally. Docker daemon checks, production
+  digest enforcement and unchanged viewer checks were skipped. Actual
+  scheduled, independently stored candidate backups remain open under #1299.
+
 ## Hardware-aware first run
 
 - [x] 1. Detect resources and preview a tested recommendation in doctor.

@@ -1,5 +1,30 @@
 # PLAN
 
+## Scheduled PostgreSQL backups for single-host operators (#1299)
+
+The optional scheduler rendered on a separate network and passed a split
+command to the shell. A disposable PostgreSQL 15 dump left a sleeping
+transaction behind. An incomplete archive displaced a complete local set.
+Keep automatic backups opt-in, the primary Compose and env contract intact,
+and use the existing backup format and verifier.
+
+1. Release the snapshot on success and failure. Propagate upload failures
+   without exposing provider output or pruning after a failed upload.
+   Exercise the real database, staged upload failures and Helm parity.
+2. Protect the local retention floor using complete, checked sets. Preserve
+   suspect files and test incomplete, corrupt, recent and expired fixtures
+   plus invalid policy values in temporary directories.
+3. Repair the optional scheduler, limit its environment, ship the override
+   and verifier in the existing bundle and document operation and rollback.
+   Check the rendered command and network, staged assets, restore, remote
+   verification with disposable fixtures and repository verification.
+   The encrypted restore drill still supplies a pre-ledger manifest.
+   Give it a valid ledger, check private API files and permissions, and
+   ensure competing host backups cannot remove an active writer's lock.
+   Non-root extraction masked the archived modes and failed the inventory
+   comparison. Preserve them after archive validation and rerun the drill.
+   Live scheduler and independent off-host evidence still require a target.
+
 ## Hardware-aware first run
 
 Use the shared CLI for source quickstart and Ubuntu Compose installation.

@@ -89,9 +89,13 @@ Use these category entrypoints from the repository root:
   - Uses a disposable Postgres 15 container to prove fresh apply, previous-schema upgrade, no-op rerun, checksum drift refusal, failed retry, interrupted-state acknowledgment, and non-sensitive status output.
   - Runs automatically inside `./scripts/verify.sh` when Docker is available.
 - **Postgres backup/restore rehearsal:** `./scripts/test-backup-restore.sh`
+  - Checks that completed and failed runs release their snapshots. A simulated
+    upload refusal checks the exit status, log privacy and retained local files.
   - Uses a disposable Postgres 15 container to prove atomic manifest-bound backup, isolated restore, migration and row-count invariant checks, sanitized reporting, and pre-mutation refusal of mismatched or incomplete evidence.
   - Run this focused gate after backup/restore script changes. It remains separate from `./scripts/verify.sh` so the required CI workflow is unchanged.
 - **Encrypted packaged-host recovery rehearsal:** `./scripts/test-host-backup-restore.sh`
+  - Covers lock contention, private API file contents and modes, and the
+    group-readable OME file. Payment fixtures are opaque test bytes.
   - Uses real OpenSSL streaming to prove atomic encrypted host sets, canonical member validation, exact config/data/media/Postgres/object invariants, fresh-target restore, secret-safe RPO/RTO reporting, and pre-mutation refusal of wrong release/passphrase, corruption, collisions, and non-fresh targets.
 - **Source-free disaster-recovery foundation:** `./scripts/test-disaster-recovery.sh`
   - Requires Docker plus network access. It exports the real non-empty Postgres rehearsal set, stages only source-free package assets, deletes its disposable source host, reinstalls a fresh packaged-host layout, and restores Postgres through a disposable read-only helper using the same exact-digest Postgres 15 image as the unmodified database container before comparing local/external object invariants.

@@ -366,6 +366,7 @@ A Postgres dump is necessary, but it is not a complete host backup. Inventory an
 | Postgres backup set | Accounts, channels, schedules, auth state, moderation/legal records, settings, and media metadata | Keep the archive, manifest, and checksum together; rehearse the exact set before promotion. |
 | `/etc/bitriver-live` on packaged hosts | Operator environment, secrets, and generated SRS/OME configuration | Store encrypted with restricted access. Restore to the same path; never attach its contents to public evidence. |
 | `/var/lib/bitriver-live` on packaged hosts | Durable application and local media data | Snapshot with filesystem ownership and permissions preserved. |
+| `deploy/data` on a checkout or `/var/lib/bitriver-live/api` on a packaged host | API files, including optional BTCPay settings, link key and encrypted links | Protect this directory as a unit. Restore private file modes and verify the intended recipients before enabling checkout. A PostgreSQL dump alone cannot recover these files. |
 | `deploy/transcoder-data` on checkout-based Compose hosts | HLS, upload, and recording objects stored locally | Snapshot in the same recovery window as Postgres so metadata and objects agree. |
 | External object storage | Upload and recording objects when object storage is enabled | Enable provider versioning/replication and record bucket, prefix, and retention policy without recording credentials. |
 | Immutable release set | The launcher/package, Compose bundle, images, signatures, and release-set digests used by the recovered host | Retain or reference the exact verified release set; do not rebuild a historical release during recovery. |
@@ -382,7 +383,14 @@ commands under `/opt/bitriver-live/scripts/`; a source checkout exposes the same
 paths under `./scripts/`:
 
 - `./scripts/backup-postgres.sh`: atomically publishes a gzip-compressed logical dump, JSON manifest, and SHA-256 checksum set, and can upload all three to S3-compatible object storage.
-- `./scripts/prune-backups.sh`: prunes complete local backup sets older than the configured retention window while preserving a minimum backup count.
+- `./scripts/prune-backups.sh` keeps the newest checksum-verified local sets
+  and removes older verified sets only after the retention window. Incomplete,
+  empty, linked or mismatched sets stay on disk for investigation and never
+  count toward the minimum. Verification reads the archive and manifest, so
+  allow for disk I/O. This check does not replace a restore rehearsal.
+- `./scripts/qualify_offhost_backup.py` checks remote retention and verifies
+  the newest set. Run it with Python 3 and the AWS CLI using the
+  [off-host qualification procedure](offhost-backup-qualification.md).
 - `./scripts/restore-postgres.sh`: verifies the backup set before mutation, restores into a fresh isolated database, compares migration and exact public-table row-count invariants, and writes a non-secret JSON report.
 - `./scripts/backup-host-state.sh`: encrypts packaged configuration, local API/media data, the verified Postgres set, and an optional aggregate object inventory into one atomic host recovery set.
 - `./scripts/restore-host-state.sh`: validates release/checksum/archive-member identity before streaming a host recovery set into fresh canonical paths and writing a secret-safe invariant/RPO/RTO report.
@@ -399,8 +407,10 @@ copy, upload, retain, and prune the three files as one set.
 Common environment variables:
 
 - `BITRIVER_BACKUP_DIR` (default `./data/backups/postgres`)
-- `BITRIVER_BACKUP_RETENTION_DAYS` (default `14`)
-- `BITRIVER_BACKUP_KEEP_MIN` (default `3`)
+- `BITRIVER_BACKUP_RETENTION_DAYS` (default `14`, non-negative)
+- `BITRIVER_BACKUP_KEEP_MIN` (default `3`, positive). Both retention settings
+  take up to nine decimal digits without leading zeros. Pruning requires
+  Bash, `find`, `sha256sum` and `cmp`.
 - `BITRIVER_BACKUP_SOURCE_RELEASE` (exact `vMAJOR.MINOR.PATCH[-PRERELEASE]`; release evidence must not use `unknown`)
 - `BITRIVER_BACKUP_SOURCE_COMMIT` (full lowercase 40-character commit SHA; release evidence must not use `unknown`)
 - `BITRIVER_BACKUP_UPLOAD_ENABLED` (`1` to enable upload)
@@ -629,7 +639,9 @@ acceptance and must not be inferred from this stop/start report.
 
 ### Scheduling examples (Compose + Kubernetes + Helm)
 
-- Compose cron override example: `deploy/docker-compose.backups.yml`
+- [Enable and monitor nightly Compose backups](offhost-backup-qualification.md#nightly-compose-backups)
+  with `deploy/docker-compose.backups.yml`. The optional service prunes after
+  a successful run. A failed upload leaves the local set in place.
 - Kubernetes CronJob examples: `deploy/kubernetes/postgres-backup-cronjob.yaml`
 - Helm scheduling hooks: set `backups.enabled=true`, require durable object upload with `backups.objectStorage.enabled=true` plus its bucket/connection settings, and set `backups.sourceRelease` / the full release `backups.sourceCommit` in `deploy/helm/bitriver-live/values.yaml`. The chart mounts the synchronized canonical backup runner and uploads the same archive, manifest, and checksum contract; it refuses to render an enabled scheduler without object storage because pod-local output would disappear with the Job.
 

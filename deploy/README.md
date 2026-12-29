@@ -127,7 +127,7 @@ If drift is reported, re-run the sync command and commit the regenerated Helm fi
 
 Backup automation examples are provided for operators who want scheduled Postgres dumps and retention pruning:
 
-- `deploy/docker-compose.backups.yml` – Compose override with a cron sidecar that executes `scripts/backup-postgres.sh` and `scripts/prune-backups.sh`.
+- `deploy/docker-compose.backups.yml` – [Optional nightly PostgreSQL backup](../docs/offhost-backup-qualification.md#nightly-compose-backups) with pruning after successful completion.
 - `deploy/kubernetes/postgres-backup-cronjob.yaml` – Kubernetes CronJob examples for backup + prune workflows.
 - `deploy/helm/bitriver-live/templates/cronjob-postgres-backup.yaml` + `deploy/helm/bitriver-live/values.yaml` (`backups.*`) – Helm-native backup scheduling hook.
 

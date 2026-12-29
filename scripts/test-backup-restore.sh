@@ -77,6 +77,18 @@ assert_database_absent() {
   [[ "$count" == "0" ]] || fail "database '$database' exists after pre-mutation refusal"
 }
 
+assert_snapshot_released() {
+  local active
+  for _ in {1..20}; do
+    active="$(psql_admin -c "SELECT count(*) FROM pg_stat_activity
+      WHERE datname = '$source_database' AND backend_type = 'client backend'
+        AND backend_xmin IS NOT NULL;")"
+    [[ "$active" == 0 ]] && return
+    sleep 0.1
+  done
+  fail "a database snapshot is still held after backup exit"
+}
+
 run_restore() {
   local rehearsal_database="$1"
   local report_path="$2"
@@ -194,6 +206,7 @@ docker_exec \
   -e BITRIVER_BACKUP_SOURCE_COMMIT="$source_commit" \
   -e BITRIVER_BACKUP_RUN_PRUNE=0 \
   "$container" /bin/sh /backup-postgres.sh
+assert_snapshot_released
 
 archive="$(docker_exec "$container" /bin/sh -c 'ls /backups/bitriver-postgres-*.sql.gz')"
 [[ -n "$archive" ]] || fail "backup archive was not published"
@@ -219,9 +232,8 @@ case "$*" in
   *) exec /bin/date "$@" ;;
 esac
 SH
-collision_args=(
+fixed_time_args=(
   -e PATH=/fixed-bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-  -e BITRIVER_BACKUP_DIR=/collision
   -e BITRIVER_BACKUP_POSTGRES_HOST=127.0.0.1
   -e BITRIVER_BACKUP_POSTGRES_USER=postgres
   -e BITRIVER_BACKUP_POSTGRES_PASSWORD="$password"
@@ -230,6 +242,7 @@ collision_args=(
   -e BITRIVER_BACKUP_SOURCE_COMMIT="$source_commit"
   -e BITRIVER_BACKUP_RUN_PRUNE=0
 )
+collision_args=("${fixed_time_args[@]}" -e BITRIVER_BACKUP_DIR=/collision)
 docker_exec "${collision_args[@]}" "$container" /bin/sh /backup-postgres.sh
 collision_archive=/collision/bitriver-postgres-20260815T010203Z.sql.gz
 collision_manifest="${collision_archive}.manifest.json"
@@ -260,6 +273,31 @@ docker_exec -w /collision "$container" sha256sum -c "${collision_checksum##*/}"
 if docker_exec "$container" test -d "${collision_archive}.lock"; then
   fail "same-second collision left its lock directory"
 fi
+
+# A rejected manifest must fail the run without publishing a checksum,
+# discarding the local set or forwarding provider details into scheduler logs.
+docker_exec -i "$container" /bin/sh -c 'cat >/fixed-bin/aws && chmod 0755 /fixed-bin/aws' <<'SH'
+#!/bin/sh
+echo "provider-secret-sentinel" >&2
+case "$4" in
+  *.manifest.json) exit 17 ;;
+  *.sha256) touch /upload/unexpected-checksum ;;
+  *.sql.gz) touch /upload/archive-sent ;;
+esac
+SH
+if upload_output="$(docker_exec "${fixed_time_args[@]}" \
+    -e BITRIVER_BACKUP_DIR=/upload -e BITRIVER_BACKUP_UPLOAD_ENABLED=1 \
+    -e BITRIVER_BACKUP_UPLOAD_BUCKET=test-bucket \
+    "$container" /bin/sh /backup-postgres.sh 2>&1)"; then
+  fail "failed upload unexpectedly succeeded"
+fi
+assert_contains "$upload_output" "upload failed for ${collision_manifest##*/}"
+assert_contains "$upload_output" "finished with exit status 1"
+[[ "$upload_output" != *provider-secret-sentinel* ]] || fail "provider output leaked"
+docker_exec "$container" test -f /upload/archive-sent
+docker_exec "$container" test ! -e /upload/unexpected-checksum
+docker_exec -w /upload "$container" sha256sum -c "${collision_checksum##*/}"
+assert_snapshot_released
 
 fingerprint="$(
   docker_exec "$container" grep -oE '"migrationFingerprintSha256": "[0-9a-f]{64}"' "$manifest" |
@@ -416,6 +454,7 @@ blocked_backup_rc=$?
 set -e
 [[ "$blocked_backup_rc" -ne 0 ]] || fail "non-applied migration ledger unexpectedly backed up"
 assert_contains "$blocked_backup_output" "migration ledger contains applying or failed rows"
+assert_snapshot_released
 [[ "$(docker_exec "$container" find /backups -maxdepth 1 -name 'bitriver-postgres-*.sql.gz' | wc -l | tr -d '[:space:]')" == "1" ]] ||
   fail "failed backup left an apparently valid archive"
 [[ -z "$(docker_exec "$container" find /backups -name '*.partial.*' -print -quit)" ]] ||
