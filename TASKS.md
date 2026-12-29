@@ -23,6 +23,11 @@
   `./scripts/verify.sh` passed locally. Docker daemon checks, production
   digest enforcement and unchanged viewer checks were skipped. Actual
   scheduled, independently stored candidate backups remain open under #1299.
+- [x] 4. Remove the version-probe pipeline flagged by the quickstart job.
+  Reproduced SC2337 with ShellCheck 0.12.0 and then passed all 67 tracked
+  shell scripts under `scripts/`. The bundle check passed with standalone
+  Compose and with Compose absent. `./scripts/verify.sh` passed again
+  with the same local skips.
 
 ## Hardware-aware first run
 

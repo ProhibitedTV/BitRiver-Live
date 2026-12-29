@@ -139,7 +139,7 @@ grep -q 'dst: /usr/local/sbin/bitriver-host' "$repo_root/deploy/installers/nfpm.
 compose=()
 if docker compose version >/dev/null 2>&1; then
   compose=(docker compose)
-elif docker-compose version --short 2>/dev/null | grep -Eq '^v?[2-9]\.'; then
+elif [[ $(docker-compose version --short 2>/dev/null) =~ ^v?([2-9]|[1-9][0-9]+)\. ]]; then
   compose=(docker-compose)
 fi
 if (( ${#compose[@]} )); then

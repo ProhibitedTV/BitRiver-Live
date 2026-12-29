@@ -24,6 +24,9 @@ and use the existing backup format and verifier.
    Non-root extraction masked the archived modes and failed the inventory
    comparison. Preserve them after archive validation and rerun the drill.
    Live scheduler and independent off-host evidence still require a target.
+4. The quickstart job uses ShellCheck 0.12 and caught a possible early
+   pipe close in standalone Compose detection. Match the captured version
+   directly and retest rendering, absent Compose and the full local gate.
 
 ## Hardware-aware first run
 
