@@ -75,6 +75,7 @@ fi
 
 required=(
   deploy/docker-compose.yml
+  deploy/docker-compose.backups.yml
   deploy/.env.example
   deploy/postgres-migrate.sh
   deploy/migrations/0011_channel_schedule.sql
@@ -88,12 +89,14 @@ required=(
   scripts/backup-postgres.sh
   scripts/restore-postgres.sh
   scripts/prune-backups.sh
+  scripts/qualify_offhost_backup.py
   scripts/backup-host-state.sh
   scripts/restore-host-state.sh
   scripts/host_recovery.py
   scripts/python.sh
   scripts/stage-release-assets.sh
   docs/installing-on-ubuntu.md
+  docs/offhost-backup-qualification.md
 )
 for relative in "${required[@]}"; do
   [[ -f $bundle_root/$relative ]] || { echo "required release asset missing: $relative" >&2; exit 1; }
@@ -130,5 +133,45 @@ grep -Fq "scripts/stage-release-assets.sh --output \"\$launcher_root/share/bitri
 grep -q 'image_name: bitriver-ome-config' "$repo_root/.github/workflows/release.yml"
 grep -q 'BITRIVER_IMAGE_NAMESPACE:-ghcr.io/prohibitedtv}/bitriver-ome-config' "$repo_root/deploy/docker-compose.yml"
 grep -q 'dst: /usr/local/sbin/bitriver-host' "$repo_root/deploy/installers/nfpm.yaml"
+
+# Check actual Compose interpolation and command splitting without a daemon.
+# Keep the rendered environment private, even with disposable fixture values.
+compose=()
+if docker compose version >/dev/null 2>&1; then
+  compose=(docker compose)
+elif [[ $(docker-compose version --short 2>/dev/null) =~ ^v?([2-9]|[1-9][0-9]+)\. ]]; then
+  compose=(docker-compose)
+fi
+if (( ${#compose[@]} )); then
+  cp "$tagged_env" "$tagged_bundle_root/.env"
+  printf '\nBITRIVER_UNRELATED_SENTINEL=omitted\n' >> "$tagged_bundle_root/.env"
+  BITRIVER_BACKUP_SOURCE_RELEASE="$release_tag" \
+    BITRIVER_BACKUP_SOURCE_COMMIT=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \
+    BITRIVER_POSTGRES_IMAGE_DIGEST="@sha256:$(printf '%064d' 1)" \
+    "${compose[@]}" -p backup-check --env-file "$tagged_bundle_root/.env" \
+      -f "$tagged_bundle_root/deploy/docker-compose.yml" \
+      -f "$tagged_bundle_root/deploy/docker-compose.backups.yml" \
+      config --format json > "$tmp_root/compose.json"
+  bash "$bundle_root/scripts/python.sh" - "$tmp_root/compose.json" "$release_tag" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+services = json.loads(Path(sys.argv[1]).read_text())["services"]
+cron, db = services["backup-cron"], services["postgres"]
+env = cron["environment"]
+assert "BITRIVER_UNRELATED_SENTINEL" not in env and "BITRIVER_LIVE_ADMIN_PASSWORD" not in env
+assert env["BITRIVER_BACKUP_SOURCE_RELEASE"] == sys.argv[2]
+assert env["BITRIVER_BACKUP_SOURCE_COMMIT"] == "a" * 40
+assert cron["image"] == db["image"] and "@sha256:" in cron["image"]
+assert set(cron["networks"]) == set(db["networks"]) == {"internal"}
+assert cron["entrypoint"] == ["/bin/sh", "-ec"]
+script, = cron["command"]
+assert "0 2 * * * /bin/bash /opt/bitriver/scripts/backup-postgres.sh" in script
+assert "prune-backups.sh" not in script and "exec crond -f" in script
+PY
+else
+  echo "Skipping backup scheduler render: Docker Compose v2 unavailable."
+fi
 
 echo "PASS: release bundle is complete, source-free, tag-correct, and excludes generated credentials"

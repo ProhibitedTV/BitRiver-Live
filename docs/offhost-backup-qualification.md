@@ -43,6 +43,67 @@ does **not** infer scheduler provenance: a manual invocation of
 `backup-postgres.sh` can produce the same valid trio as a scheduled invocation.
 Scheduler execution evidence is therefore retained separately.
 
+## Nightly Compose backups
+
+Use a checkout or a package that includes `deploy/docker-compose.backups.yml`
+and `scripts/qualify_offhost_backup.py`. RC23 predates this packaging change.
+Start the main stack first and check that PostgreSQL is healthy and migrated.
+The optional service shares the database network and image pin. At startup
+it needs Alpine package access for the shell tools and, when enabled, the
+AWS CLI. It exposes no host port.
+
+For a local-only trial, use the first `--env-file` below and omit the
+second. For off-host operation, create a private mode-0600 file at
+`$HOME/.config/bitriver-backup.env` outside the shared application
+environment. In that file set the following values.
+
+- Set `BITRIVER_BACKUP_SOURCE_RELEASE` and `BITRIVER_BACKUP_SOURCE_COMMIT`
+  from the verified deployment tag and full commit. Update both on upgrade.
+- Set `BITRIVER_BACKUP_UPLOAD_ENABLED=1`, `BITRIVER_BACKUP_UPLOAD_BUCKET`
+  and the intended prefix, region and optional HTTPS endpoint using the
+  [backup settings](operations.md#packaged-recovery-commands).
+- Supply a scoped workload role or dedicated upload credentials
+  (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, optionally `AWS_SESSION_TOKEN`).
+  Avoid unrelated AWS variables in the launching shell. Keep credentials and
+  rendered Compose output private. Restrict access to the bucket and encrypt
+  it at rest. The PostgreSQL dump is compressed and contains sensitive data.
+
+From the project root (`/opt/bitriver-live` on a packaged host), use Bash
+with the main stack's Compose project name and operator account.
+
+```bash
+backup_compose=(docker compose --env-file ./.env
+  --env-file "$HOME/.config/bitriver-backup.env"
+  -f deploy/docker-compose.yml -f deploy/docker-compose.backups.yml)
+"${backup_compose[@]}" up -d --no-deps backup-cron
+"${backup_compose[@]}" logs --timestamps --tail 50 backup-cron
+```
+
+Once cron starts, run a canary against a disposable destination outside
+the scheduled window. The command runs a real backup and can prune old
+local copies. Pass `-e BITRIVER_BACKUP_RUN_PRUNE=0` to `exec` as shown
+to keep them during this check.
+
+```bash
+"${backup_compose[@]}" exec -T -e BITRIVER_BACKUP_RUN_PRUNE=0 backup-cron \
+  /bin/bash /opt/bitriver/scripts/backup-postgres.sh
+```
+
+The job runs at **02:00 UTC**. Monitor the timestamped service logs for
+`finished with exit status 0` and, when enabled, `uploaded backup set`.
+Alert on nonzero exits, missing runs, or backups approaching 24 hours old.
+The daemon stays up after job failures. Check free space on the
+`postgres-backups` volume. Upload failures leave the local set there and
+skip pruning. Reconcile any partial remote set from that exact local copy
+before rechecking the prefix. A newer success cannot fix a missing sidecar.
+
+Recreate the sidecar after switching from a test destination, rotating
+credentials or upgrading scripts with
+`"${backup_compose[@]}" up -d --no-deps --force-recreate backup-cron`.
+To disable it or before bringing the main stack down, let any active job
+finish and use `"${backup_compose[@]}" rm -s -f backup-cron`. Keep the named
+volume. Arrange alternative coverage while the scheduler is disabled.
+
 ## Production-like qualification
 
 Configure the existing scheduled producer first. The Compose example is
@@ -52,8 +113,9 @@ in `scripts/backup-postgres.sh` and use an off-host bucket independent of the
 BitRiver host's local backup volume.
 
 Run the scheduler through at least three successful backup cycles so remote
-retention is observable. Then run the verifier from a trusted operator host
-with AWS CLI credentials provided through the normal AWS credential chain:
+retention is observable. On a separate trusted host with the packaged
+verifier, set the same bucket, prefix and region in the shell. Use read-only
+AWS CLI access and replace the example release and commit with verified values.
 
 ```bash
 python3 scripts/qualify_offhost_backup.py \

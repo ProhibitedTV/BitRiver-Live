@@ -42,6 +42,12 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 
 ### Fixed
 
+- Repaired the optional [nightly PostgreSQL backup](docs/offhost-backup-qualification.md#nightly-compose-backups)
+  and included it and its off-host verifier in release bundles. Completed
+  dumps release their snapshots. Failed uploads retain local copies and
+  damaged sets no longer count toward the pruning minimum. Host restores
+  preserve archived permissions during non-root rehearsals.
+
 - Fixed local source setup from a new or copied environment file. Windows
   shows build progress and keeps the saved login path. Bash keeps offline
   compilation settings out of Docker. Admin sign-in returns to the control

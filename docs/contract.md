@@ -23,6 +23,10 @@ keys. Tables below show template defaults. On a new installation,
 - `deploy/docker-compose.monitoring.yml` (optional overlay)
   - Adds Prometheus, Alertmanager, and Grafana for observability quickstart.
   - Activated explicitly via a second `-f` compose file.
+- `deploy/docker-compose.backups.yml` (optional overlay)
+  - Runs the [nightly PostgreSQL backup](offhost-backup-qualification.md#nightly-compose-backups)
+    on the internal network with the database image and a separate backup volume.
+    The default stack starts no scheduler and requires no object storage credentials.
 - `deploy/.env.example`
   - Canonical schema/template for environment variables.
   - Source for placeholder detection in `cmd/bitriver env validate` and seed values in `cmd/bitriver env init`.

@@ -5,6 +5,7 @@ README.md
 deploy/.env.example
 deploy/check-env.sh
 deploy/docker-compose.yml
+deploy/docker-compose.backups.yml
 deploy/docker-compose.limits.yml
 deploy/docker-compose.tls.yml
 deploy/install
@@ -18,6 +19,7 @@ deploy/systemd
 docs/contract.md
 docs/installing-on-ubuntu.md
 docs/operations.md
+docs/offhost-backup-qualification.md
 docs/production-release.md
 docs/quickstart.md
 docs/reverse-proxy-npm-cloudflare.md
@@ -27,6 +29,7 @@ scripts/bitriver-live-wrapper.sh
 scripts/backup-postgres.sh
 scripts/restore-postgres.sh
 scripts/prune-backups.sh
+scripts/qualify_offhost_backup.py
 scripts/backup-host-state.sh
 scripts/restore-host-state.sh
 scripts/host_recovery.py

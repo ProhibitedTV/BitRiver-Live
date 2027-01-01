@@ -67,7 +67,7 @@ validate_source_identity() {
 }
 
 psql_source() {
-  PGPASSWORD="$POSTGRES_PASSWORD" psql -X \
+  PGPASSWORD="$POSTGRES_PASSWORD" psql -X -w \
     --host "$POSTGRES_HOST" \
     --port "$POSTGRES_PORT" \
     --username "$POSTGRES_USER" \
@@ -78,17 +78,20 @@ psql_source() {
 
 stop_snapshot_exporter() {
   if [ -n "$snapshot_pid" ]; then
-    kill "$snapshot_pid" >/dev/null 2>&1 || true
+    # EOF closes psql and rolls back its read-only transaction. Killing the
+    # background shell alone can leave its psql child holding the snapshot.
+    exec 3>&-
     wait "$snapshot_pid" >/dev/null 2>&1 || true
     snapshot_pid=""
   fi
   if [ -n "$snapshot_pipe" ]; then
-    rm -f "$snapshot_pipe"
+    rm -f "$snapshot_pipe" "$snapshot_pipe.in"
     snapshot_pipe=""
   fi
 }
 
 cleanup() {
+  local result=$?
   stop_snapshot_exporter
   rm -f \
     "$partial_backup" \
@@ -102,6 +105,7 @@ cleanup() {
   if [ "$collision_lock_acquired" = "true" ]; then
     rmdir "$COLLISION_LOCK" >/dev/null 2>&1 || true
   fi
+  echo "Postgres backup $TIMESTAMP finished with exit status $result" >&2
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -109,20 +113,18 @@ trap 'exit 143' TERM
 
 start_snapshot_exporter() {
   snapshot_pipe="$BACKUP_DIR/.bitriver-snapshot-${TIMESTAMP}-$$.fifo"
-  rm -f "$snapshot_pipe"
-  mkfifo "$snapshot_pipe"
-  psql_source -qAt >"$snapshot_pipe" <<'SQL' &
-BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;
-SELECT pg_export_snapshot();
-SELECT pg_sleep(86400);
-ROLLBACK;
-SQL
+  mkfifo "$snapshot_pipe" "$snapshot_pipe.in"
+  psql_source -qAt <"$snapshot_pipe.in" >"$snapshot_pipe" &
   snapshot_pid=$!
+  # Keep the exporter reading until all snapshot consumers have finished.
+  exec 3>"$snapshot_pipe.in"
+  printf '%s\n' 'BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY;' \
+    'SELECT pg_export_snapshot();' >&3
   if ! IFS= read -r snapshot_id <"$snapshot_pipe"; then
     echo "error: could not export a consistent Postgres snapshot" >&2
     exit 1
   fi
-  rm -f "$snapshot_pipe"
+  rm -f "$snapshot_pipe" "$snapshot_pipe.in"
   snapshot_pipe=""
   if ! printf '%s\n' "$snapshot_id" | grep -E '^[0-9A-Fa-f-]+$' >/dev/null; then
     echo "error: Postgres returned an invalid snapshot identifier" >&2
@@ -280,7 +282,7 @@ upload_backup() {
   fi
 
   if [ "$UPLOAD_PROVIDER" != "s3" ]; then
-    echo "error: unsupported BITRIVER_BACKUP_UPLOAD_PROVIDER: $UPLOAD_PROVIDER" >&2
+    echo "error: BITRIVER_BACKUP_UPLOAD_PROVIDER must be s3" >&2
     exit 1
   fi
 
@@ -291,18 +293,20 @@ upload_backup() {
 
   require_command aws
 
-  local destination="s3://${UPLOAD_BUCKET}/${UPLOAD_PREFIX}/${BACKUP_BASENAME}"
-
-  echo "uploading backup set to ${destination}" >&2
+  local asset
+  set -- --region "$UPLOAD_REGION" --only-show-errors
   if [ -n "$UPLOAD_ENDPOINT" ]; then
-    aws s3 cp "$BACKUP_PATH" "$destination" --region "$UPLOAD_REGION" --endpoint-url "$UPLOAD_ENDPOINT"
-    aws s3 cp "$MANIFEST_PATH" "${destination}.manifest.json" --region "$UPLOAD_REGION" --endpoint-url "$UPLOAD_ENDPOINT"
-    aws s3 cp "$CHECKSUM_PATH" "${destination}.sha256" --region "$UPLOAD_REGION" --endpoint-url "$UPLOAD_ENDPOINT"
-  else
-    aws s3 cp "$BACKUP_PATH" "$destination" --region "$UPLOAD_REGION"
-    aws s3 cp "$MANIFEST_PATH" "${destination}.manifest.json" --region "$UPLOAD_REGION"
-    aws s3 cp "$CHECKSUM_PATH" "${destination}.sha256" --region "$UPLOAD_REGION"
+    set -- "$@" --endpoint-url "$UPLOAD_ENDPOINT"
   fi
+  # Publish the checksum last. Provider errors can contain credentials or
+  # signed URLs, so log only the failing asset and preserve the local trio.
+  for asset in "$BACKUP_PATH" "$MANIFEST_PATH" "$CHECKSUM_PATH"; do
+    if ! aws s3 cp "$asset" "s3://${UPLOAD_BUCKET}/${UPLOAD_PREFIX}/${asset##*/}" "$@" >/dev/null 2>&1; then
+      echo "error: upload failed for ${asset##*/}. Local set retained. Check endpoint and bucket permissions." >&2
+      exit 1
+    fi
+  done
+  echo "uploaded backup set: $BACKUP_BASENAME" >&2
 }
 
 main() {
@@ -312,6 +316,10 @@ main() {
   require_command sha256sum
   require_command mkfifo
   validate_source_identity
+  case "$UPLOAD_ENABLED" in
+    0|1) ;;
+    *) echo "error: BITRIVER_BACKUP_UPLOAD_ENABLED must be 0 or 1" >&2; exit 1 ;;
+  esac
 
   mkdir -p "$BACKUP_DIR"
   if ! mkdir "$COLLISION_LOCK" 2>/dev/null; then
@@ -328,7 +336,7 @@ main() {
   start_snapshot_exporter
 
   echo "creating consistent Postgres backup at $BACKUP_PATH" >&2
-  PGPASSWORD="$POSTGRES_PASSWORD" pg_dump \
+  PGPASSWORD="$POSTGRES_PASSWORD" pg_dump --no-password \
     --host "$POSTGRES_HOST" \
     --port "$POSTGRES_PORT" \
     --username "$POSTGRES_USER" \
@@ -367,7 +375,7 @@ main() {
   mv "$partial_manifest" "$MANIFEST_PATH"
   mv "$partial_checksum" "$CHECKSUM_PATH"
   published=true
-  echo "backup set complete: $BACKUP_PATH" >&2
+  echo "local backup set complete: $BACKUP_BASENAME" >&2
 
   upload_backup
 

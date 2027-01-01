@@ -100,7 +100,9 @@ decrypt=(
   bash "$script_dir/python.sh" "$helper" validate-archive \
     --manifest "${archive}.manifest.json"
 
-"${decrypt[@]}" | tar -xzf - -C "$root_prefix"
+# The verified inventory includes file and directory modes. Keep umask 077
+# for new reports but do not apply it to archived modes in a non-root drill.
+"${decrypt[@]}" | tar --same-permissions -xzf - -C "$root_prefix"
 
 bash "$script_dir/python.sh" "$helper" restore-report \
   --archive "$archive" \

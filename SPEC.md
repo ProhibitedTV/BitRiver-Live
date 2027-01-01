@@ -1,5 +1,12 @@
 # SPEC
 
+## Scheduled PostgreSQL backups
+
+Operators can opt into nightly backups on a packaged single host, tell when
+an upload fails, and verify remote copies independently. A finished dump
+must release its database snapshot. An incomplete or damaged local copy
+must never displace a verified set from the retention minimum.
+
 ## Hardware-aware first run
 
 A new self-hoster can start a private source installation in one command.

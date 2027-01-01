@@ -117,14 +117,14 @@ owns_final_assets=false
 
 cleanup() {
   rm -rf -- "$workdir"
-  rmdir -- "$lock_path" 2>/dev/null || true
   if [[ $owns_final_assets == true && $published != true ]]; then
     rm -f -- "$archive_path" "$manifest_path" "$checksum_path"
   fi
+  rmdir -- "$lock_path" 2>/dev/null || true
 }
-trap cleanup EXIT
 
 mkdir "$lock_path" 2>/dev/null || fail "refusing concurrent host backup set for timestamp $timestamp"
+trap cleanup EXIT
 if [[ -e $archive_path || -e $manifest_path || -e $checksum_path ]]; then
   fail "refusing to replace an existing host backup set for timestamp $timestamp"
 fi
