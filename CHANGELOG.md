@@ -8,6 +8,11 @@ The format is inspired by Keep a Changelog and the project follows the SemVer po
 
 ### Added
 
+- [PostgreSQL restore rehearsals](docs/operations.md#restore-rehearsal-isolated-db--invariant-report)
+  can require an approved source commit with `BITRIVER_RESTORE_EXPECT_COMMIT`.
+  They now verify the listed migrations against the recorded fingerprint
+  before creating the isolated database.
+
 - First startup selects [video and database settings](docs/quickstart.md#automatic-hardware-settings)
   from available CPU and RAM. Preview them with `bitriver doctor`.
   Windows users can start a fresh checkout with

@@ -469,6 +469,7 @@ docker_run --rm --name "$postgres_restore_helper" \
   -e BITRIVER_RESTORE_REHEARSAL_DB=bitr_disaster_recovered \
   -e BITRIVER_RESTORE_KEEP_DB=1 \
   -e BITRIVER_RESTORE_EXPECT_RELEASE="$source_release" \
+  -e BITRIVER_RESTORE_EXPECT_COMMIT="$source_commit" \
   -e BITRIVER_RESTORE_REPORT_PATH=/evidence/postgres-restore-report.json \
   --entrypoint /bin/sh \
   "$postgres_image" /restore-postgres.sh "/recovery/$postgres_name"

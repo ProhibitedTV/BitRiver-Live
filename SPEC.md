@@ -1,5 +1,13 @@
 # SPEC
 
+## Restore identity and migration history
+
+An operator rehearsing a rollback or disaster recovery can require the
+exact approved source commit. The restore command must reject conflicting
+migration history before it creates a database and report which identity
+checks it performed. Preserve existing backup formats and the post-restore
+comparison against the actual database.
+
 ## Scheduled PostgreSQL backups
 
 Operators can opt into nightly backups on a packaged single host, tell when

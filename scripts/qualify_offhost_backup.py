@@ -286,12 +286,16 @@ def validate_database_contract(database: Mapping[str, Any]) -> None:
     migrations = database.get("migrations")
     if not isinstance(migrations, list) or not migrations:
         raise QualificationError("remote backup manifest migrations must be a non-empty array")
+    filenames: set[str] = set()
     for index, migration in enumerate(migrations):
         if not isinstance(migration, Mapping):
             raise QualificationError(f"remote backup manifest migration[{index}] must be an object")
         if migration.get("status") != "applied":
             raise QualificationError(f"remote backup manifest migration[{index}] is not applied")
-        _require_nonempty_string(migration.get("filename"), f"migration[{index}].filename")
+        filename = _require_nonempty_string(migration.get("filename"), f"migration[{index}].filename")
+        if filename in filenames:
+            raise QualificationError("remote backup manifest contains a duplicate migration filename")
+        filenames.add(filename)
         checksum = migration.get("checksumSha256")
         if not isinstance(checksum, str) or not SHA256_RE.fullmatch(checksum):
             raise QualificationError(f"remote backup manifest migration[{index}] checksum is invalid")

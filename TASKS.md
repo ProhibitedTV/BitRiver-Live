@@ -1,5 +1,14 @@
 # TASKS
 
+## Restore preflight (#1298, #1299)
+
+- [x] 1. Pin and report the expected source commit during restore.
+  Bash syntax and `bash scripts/test-backup-restore.sh` passed on PostgreSQL 15. A correct commit matched, an omitted pin stayed unverified, and malformed or different pins left no database or report.
+- [x] 2. Check the manifest ledger before creating a database and reject duplicate filenames in remote verification.
+  All 24 off-host tests passed. `bash scripts/test-backup-restore.sh` rejected changed and delimiter-bearing migration rows with valid sidecars before creating a retained DB. `bash scripts/test-stateful-upgrade.sh` passed on PostgreSQL 15 with the multi-row RC19/RC20 fixture, including verified rollback and secret scan.
+- [x] 3. Document and verify the recovery and upgrade procedures.
+  `bash scripts/test-disaster-recovery.sh` passed, including secret scans and five stages. The local drill recorded a 55 s backup age and 71 s recovery time. Linux installer and encrypted host recovery, ShellCheck 0.11.0, doc links, strict scorecard and `./scripts/verify.sh --viewer` passed with 8 product stages and 296 viewer tests. Published artifacts, off-host retention and recovered-stack playback remain open.
+
 ## Scheduled PostgreSQL backups (#1299)
 
 - [x] 1. Close snapshot sessions on exit and report upload errors safely.
