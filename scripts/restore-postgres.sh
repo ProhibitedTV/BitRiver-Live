@@ -18,6 +18,7 @@ POSTGRES_ADMIN_DB="${BITRIVER_BACKUP_POSTGRES_ADMIN_DB:-postgres}"
 REHEARSAL_DB="${BITRIVER_RESTORE_REHEARSAL_DB:-bitr_restore_$(date -u +"%Y%m%d%H%M%S")}"
 KEEP_REHEARSAL_DB="${BITRIVER_RESTORE_KEEP_DB:-0}"
 EXPECTED_RELEASE="${BITRIVER_RESTORE_EXPECT_RELEASE:-}"
+EXPECTED_COMMIT="${BITRIVER_RESTORE_EXPECT_COMMIT:-}"
 EXPECTED_SCHEMA_FINGERPRINT="${BITRIVER_RESTORE_EXPECT_SCHEMA_FINGERPRINT:-}"
 RUN_ID="$(date -u +"%Y%m%dT%H%M%SZ")"
 STARTED_AT="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
@@ -59,11 +60,22 @@ validate_database_name() {
   fi
 }
 
+is_commit() {
+  case "$1" in
+    *[!0123456789abcdef]*) return 1 ;;
+  esac
+  [ "${#1}" -eq 40 ]
+}
+
 validate_expected_identity() {
   if [ -n "$EXPECTED_RELEASE" ] &&
      ! printf '%s\n' "$EXPECTED_RELEASE" |
        grep -E '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$' >/dev/null; then
     echo "error: BITRIVER_RESTORE_EXPECT_RELEASE must be an exact v-prefixed release" >&2
+    exit 1
+  fi
+  if [ -n "$EXPECTED_COMMIT" ] && ! is_commit "$EXPECTED_COMMIT"; then
+    echo "error: BITRIVER_RESTORE_EXPECT_COMMIT must be 40 lowercase hex characters" >&2
     exit 1
   fi
   if [ -n "$EXPECTED_SCHEMA_FINGERPRINT" ] &&
@@ -94,7 +106,7 @@ psql_rehearsal() {
 }
 
 manifest_value() {
-  printf '%s\n' "$1" | psql_admin -qAt -v manifest_json="$manifest_json"
+  printf '%s\n' "$1" | psql_admin -qAt -F '|' -v manifest_json="$manifest_json"
 }
 
 drop_rehearsal_database() {
@@ -174,6 +186,7 @@ validate_manifest() {
   local manifest_archive_size
   local manifest_checksum
   local actual_archive_size
+  local ledger_digest
 
   manifest_json="$(cat "$manifest_file")"
   shape="$(manifest_value "
@@ -184,6 +197,7 @@ SELECT CASE WHEN
   AND jsonb_typeof(doc->'source') = 'object'
   AND jsonb_typeof(doc->'source'->'release') = 'string'
   AND jsonb_typeof(doc->'source'->'commit') = 'string'
+  AND doc #>> '{source,commit}' ~ '^(unknown|[0-9a-f]{40})$'
   AND jsonb_typeof(doc->'archive') = 'object'
   AND doc #>> '{archive,format}' = 'postgresql-plain-sql+gzip'
   AND doc #>> '{archive,sha256}' ~ '^[0-9a-f]{64}$'
@@ -197,12 +211,22 @@ SELECT CASE WHEN
   AND doc #>> '{database,migrationFingerprintSha256}' ~ '^[0-9a-f]{64}$'
   AND jsonb_typeof(doc->'database'->'migrations') = 'array'
   AND jsonb_array_length(doc->'database'->'migrations') > 0
+  AND jsonb_array_length(doc->'database'->'migrations') = (
+    SELECT count(DISTINCT migration->>'filename')
+    FROM jsonb_array_elements(doc->'database'->'migrations') AS migration
+  )
   AND NOT EXISTS (
     SELECT 1
     FROM jsonb_array_elements(doc->'database'->'migrations') AS migration
     WHERE migration->>'status' IS DISTINCT FROM 'applied'
        OR COALESCE(migration->>'filename', '') = ''
        OR COALESCE(migration->>'checksumSha256', '') !~ '^[0-9a-f]{64}$'
+       OR EXISTS (
+         SELECT 1
+         FROM unnest(ARRAY['filename','version','checksumSha256','status','release','commit']) AS fields(key)
+         WHERE jsonb_typeof(migration->key) IS DISTINCT FROM 'string'
+            OR migration->>key ~ E'[|\r\n]'
+       )
   )
   AND jsonb_typeof(doc->'database'->'rowCounts') = 'object'
   AND EXISTS (
@@ -265,9 +289,8 @@ FROM manifest;")"
     echo "error: backup manifest source release is invalid" >&2
     exit 1
   fi
-  if [ "$source_commit" != "unknown" ] &&
-     ! printf '%s\n' "$source_commit" | grep -E '^[0-9a-f]{40}$' >/dev/null; then
-    echo "error: backup manifest source commit is invalid" >&2
+  if [ -n "$EXPECTED_COMMIT" ] && [ "$source_commit" != "$EXPECTED_COMMIT" ]; then
+    echo "error: backup source commit does not match the expected release commit" >&2
     exit 1
   fi
   if [ -n "$EXPECTED_RELEASE" ] && [ "$source_release" != "$EXPECTED_RELEASE" ]; then
@@ -277,6 +300,17 @@ FROM manifest;")"
   if [ -n "$EXPECTED_SCHEMA_FINGERPRINT" ] &&
      [ "$manifest_schema_fingerprint" != "$EXPECTED_SCHEMA_FINGERPRINT" ]; then
     echo "error: backup schema fingerprint does not match the expected release schema" >&2
+    exit 1
+  fi
+  # Reproduce the producer's sorted psql -qAt -F '|' rows before creating
+  # a database. The restored database is checked independently after replay.
+  ledger_digest="$(manifest_value "
+SELECT migration->>'filename', migration->>'version', migration->>'checksumSha256',
+       migration->>'status', migration->>'release', migration->>'commit'
+FROM jsonb_array_elements(:'manifest_json'::jsonb #> '{database,migrations}') AS migration
+ORDER BY migration->>'filename';" | sha256sum)"
+  if [ "${ledger_digest%% *}" != "$manifest_schema_fingerprint" ]; then
+    echo "error: backup manifest migration ledger does not match its fingerprint" >&2
     exit 1
   fi
   if [ "$REHEARSAL_DB" = "$source_database" ]; then
@@ -355,6 +389,7 @@ write_report() {
   local manifest_sha_line
   local manifest_sha
   local release_check="not-requested"
+  local commit_check="not-requested"
   local schema_check="not-requested"
 
   completed_at="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
@@ -364,6 +399,9 @@ write_report() {
   manifest_sha="${manifest_sha_line%% *}"
   if [ -n "$EXPECTED_RELEASE" ]; then
     release_check="matched"
+  fi
+  if [ -n "$EXPECTED_COMMIT" ]; then
+    commit_check="matched"
   fi
   if [ -n "$EXPECTED_SCHEMA_FINGERPRINT" ]; then
     schema_check="matched"
@@ -385,6 +423,7 @@ write_report() {
     -v rehearsal_db="$REHEARSAL_DB" \
     -v cleanup_state="$cleanup_state" \
     -v release_check="$release_check" \
+    -v commit_check="$commit_check" \
     -v schema_check="$schema_check" >"$partial_report" <<'SQL'
 SELECT jsonb_pretty(jsonb_build_object(
   'schemaVersion', 'bitriver.postgres-restore-report/v1',
@@ -411,6 +450,7 @@ SELECT jsonb_pretty(jsonb_build_object(
   ),
   'compatibility', jsonb_build_object(
     'release', :'release_check',
+    'commit', :'commit_check',
     'schemaFingerprint', :'schema_check'
   ),
   'invariants', jsonb_build_object(

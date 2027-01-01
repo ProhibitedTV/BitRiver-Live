@@ -439,6 +439,7 @@ docker_run --rm --name "$restore_helper_name" \
   -e BITRIVER_RESTORE_REHEARSAL_DB=bitr_recovered \
   -e BITRIVER_RESTORE_KEEP_DB=1 \
   -e BITRIVER_RESTORE_EXPECT_RELEASE="$release" \
+  -e BITRIVER_RESTORE_EXPECT_COMMIT="$source_commit" \
   -e BITRIVER_RESTORE_REPORT_PATH=/evidence/runtime-postgres-restore-report.json \
   --entrypoint /bin/sh \
   "$runtime_postgres_image" /restore-postgres.sh \

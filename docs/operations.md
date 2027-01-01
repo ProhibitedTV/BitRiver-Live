@@ -354,8 +354,20 @@ Use these defaults unless compliance or customer SLAs demand stricter controls:
 - **RTO target:** 2 hours (restore latest backup, run smoke checks, re-point API).
 - **Restore drill cadence:** at least once every 30 days and after any schema-heavy release.
 
-The restore report records observed RPO (backup age) and RTO (script runtime). Attach the report and operator sign-off to the
-release or recovery ticket; the targets above remain the pass/fail thresholds even when the script itself succeeds.
+The restore report records observed RPO (backup age) and RTO (script runtime).
+Attach the report and operator sign-off to the release or recovery ticket.
+Compare both measurements with the targets even when the script succeeds.
+
+**Local rehearsal for [#1299](https://github.com/ProhibitedTV/BitRiver-Live/issues/1299).**
+On Docker Desktop with Linux containers, `./scripts/test-disaster-recovery.sh`
+staged a source-free bundle, restored encrypted host files, external object
+fixtures and a four-user PostgreSQL database. The report recorded a backup
+age of 55 seconds and a recovery time of 71 seconds. A separate local cron
+test accelerated the schedule to one minute, observed a failed run during a
+database outage and verified two automatic successes after restart. These
+figures cover small disposable fixtures. Measure again with a signed release,
+independent off-host storage, representative data and the recovered streaming
+stack before signing off on production recovery.
 
 ### Durable recovery inventory
 
@@ -435,28 +447,46 @@ A backup is not valid release evidence until the archive, manifest, and checksum
 
 ### Restore rehearsal (isolated DB + invariant report)
 
-Keep the matching `.manifest.json` and `.sha256` files beside the selected archive. Read the migration fingerprint from the
-manifest approved for the release, choose a fresh rehearsal database name, and require both release and schema identity:
+Keep the matching `.manifest.json` and `.sha256` files beside the selected
+archive. Use the approved **source** release tag and full lowercase commit for
+`release_version` and `release_commit`. During rollback these identify the
+pre-upgrade build. Set `expected_fingerprint` from the independently approved
+migration ledger for that release. Only restore trusted dumps. Recomputing
+checksums on a modified set does not establish who produced it.
+
+Use an isolated PostgreSQL server and a fresh rehearsal database name.
 
 ```bash
 backup=./data/backups/postgres/bitriver-postgres-20260815T020000Z.sql.gz
-expected_fingerprint=<64-lowercase-hex-from-approved-manifest>
+: "${release_version:?Set the approved source release tag}"
+: "${release_commit:?Set the 40-character source commit}"
+: "${expected_fingerprint:?Set the approved 64-character migration fingerprint}"
 
 BITRIVER_BACKUP_POSTGRES_HOST=postgres \
 BITRIVER_BACKUP_POSTGRES_USER="$BITRIVER_POSTGRES_USER" \
 BITRIVER_BACKUP_POSTGRES_PASSWORD="$BITRIVER_POSTGRES_PASSWORD" \
 BITRIVER_RESTORE_REHEARSAL_DB=bitr_restore_20260815 \
 BITRIVER_RESTORE_EXPECT_RELEASE="$release_version" \
+BITRIVER_RESTORE_EXPECT_COMMIT="$release_commit" \
 BITRIVER_RESTORE_EXPECT_SCHEMA_FINGERPRINT="$expected_fingerprint" \
 BITRIVER_RESTORE_REPORT_PATH=./data/backups/postgres/restore-20260815.json \
 ./scripts/restore-postgres.sh "$backup"
 ```
 
-The script validates the checksum and manifest before creating the rehearsal database, refuses an existing/protected/source
-database, restores into the isolated database, and compares every public-table row count plus the migration fingerprint. It
-drops the rehearsal database by default and atomically writes a `bitriver.postgres-restore-report/v1` report containing
-release/schema compatibility, hashes, invariant results, table count, and observed RPO/RTO. Set
-`BITRIVER_RESTORE_KEEP_DB=1` only when an operator needs the isolated database for further inspection.
+Before creating a database the script checks both files against the checksum
+list, reconstructs the migration fingerprint from the six fields of each
+filename-sorted row and checks the requested release, commit and schema.
+A mismatch stops the rehearsal. Check the backup set and approved inputs
+before retrying. Existing, protected and source databases are refused.
+
+After replay the script separately checks the restored migration history and
+every public-table row count. It drops the rehearsal database by default and
+writes a `bitriver.postgres-restore-report/v1` report with hashes, invariant
+results, table count and observed RPO/RTO. Check that `compatibility.release`,
+`compatibility.commit` and `compatibility.schemaFingerprint` all say
+`matched` for the example above. Omitting a pin leaves it `not-requested`.
+Older packages may omit the commit check entirely. Set
+`BITRIVER_RESTORE_KEEP_DB=1` only for further inspection of the isolated database.
 
 Backups created by the old archive-only workflow are intentionally refused because their source identity and consistency
 cannot be proved. Create a fresh manifest-bound backup and rehearse it outside production. Never point the script at the

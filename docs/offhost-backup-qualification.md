@@ -29,7 +29,7 @@ S3-compatible bucket/prefix it:
 5. Verifies the complete `bitriver.postgres-backup/v1` manifest contract used by
    restore: archive identity/hash/size, exact candidate release and full commit,
    database/server identity, a non-empty applied migration set with valid
-   checksums, the migration fingerprint **recomputed from the producer's
+   checksums and unique filenames, the migration fingerprint **recomputed from the producer's
    six-column, filename-sorted migration ledger**, numeric non-empty table row
    counts, pg_dump/psql identity, and exported-snapshot/exact-row-count consistency.
 6. Measures backup age from manifest `createdAt` and fails when it exceeds the

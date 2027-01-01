@@ -252,6 +252,7 @@ docker_exec \
   -e BITRIVER_BACKUP_POSTGRES_PASSWORD="$password" \
   -e BITRIVER_RESTORE_REHEARSAL_DB="$restored_database" \
   -e BITRIVER_RESTORE_EXPECT_RELEASE="$source_release" \
+  -e BITRIVER_RESTORE_EXPECT_COMMIT="$source_commit" \
   -e BITRIVER_RESTORE_EXPECT_SCHEMA_FINGERPRINT="$source_schema_fingerprint" \
   -e BITRIVER_RESTORE_KEEP_DB=1 \
   -e BITRIVER_RESTORE_REPORT_PATH=/backups/upgrade-restore-report.json \

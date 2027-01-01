@@ -311,7 +311,7 @@ class OffhostBackupQualificationTests(unittest.TestCase):
             "20260912T020000Z",
             lambda payload: payload["database"]["migrations"][0].__setitem__("checksumSha256", "bad"),
         )
-        with self.assertRaisesRegex(proof.QualificationError, "migration\[0\] checksum is invalid"):
+        with self.assertRaisesRegex(proof.QualificationError, r"migration\[0\] checksum is invalid"):
             self.qualify(objects)
 
     def test_migration_fingerprint_matches_producer_ledger_bytes(self) -> None:
@@ -348,6 +348,22 @@ class OffhostBackupQualificationTests(unittest.TestCase):
             ),
         )
         with self.assertRaisesRegex(proof.QualificationError, "does not match migration ledger"):
+            self.qualify(objects)
+
+    def test_refuses_duplicate_filename_even_with_consistent_fingerprint(self) -> None:
+        objects = fixture_remote()
+
+        def duplicate(payload: dict[str, Any]) -> None:
+            database = payload["database"]
+            row = database["migrations"][0]
+            database["migrations"].append(dict(row))
+            database["rowCounts"]["schema_migrations"] = 2
+            fields = ("filename", "version", "checksumSha256", "status", "release", "commit")
+            line = "|".join(row[field] for field in fields) + "\n"
+            database["migrationFingerprintSha256"] = sha256((line * 2).encode())
+
+        mutate_manifest(objects, "20260912T020000Z", duplicate)
+        with self.assertRaisesRegex(proof.QualificationError, "duplicate migration filename"):
             self.qualify(objects)
 
     def test_accepts_multiple_manifest_rows_in_filename_order(self) -> None:

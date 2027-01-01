@@ -1,5 +1,23 @@
 # PLAN
 
+## PostgreSQL restore preflight (#1298, #1299)
+
+Standalone restores accept a release tag and schema fingerprint but cannot
+pin the commit. They check the database after replay without first comparing
+the manifest's migration rows to its own fingerprint. Keep older invocations
+working and use existing producer bytes and v1 evidence. No deployment,
+workflow, archive or credential changes.
+
+1. Add an optional expected source commit, record whether it matched and
+   use it in recovery and upgrade rehearsals. Check successful, omitted,
+   malformed and mismatched inputs on disposable PostgreSQL.
+2. Validate all six fields and unique filenames before database creation.
+   Compare the sorted rows to the manifest fingerprint with the producer's
+   psql format. Check changed sidecars with updated checksums, off-host
+   duplicate rejection, a real multi-row ledger and rollback.
+3. Document trusted inputs and limits. Verify packaging, focused tests,
+   Docker and the full local gate. Keep production host sign-off separate.
+
 ## Scheduled PostgreSQL backups for single-host operators (#1299)
 
 The optional scheduler rendered on a separate network and passed a split

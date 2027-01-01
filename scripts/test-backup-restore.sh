@@ -96,6 +96,7 @@ run_restore() {
   local expected_release="${4:-}"
   local expected_schema="${5:-}"
   local keep_database="${6:-0}"
+  local expected_commit="${7:-}"
   local docker_args=(
     -e BITRIVER_BACKUP_POSTGRES_HOST=127.0.0.1 \
     -e BITRIVER_BACKUP_POSTGRES_USER=postgres \
@@ -105,6 +106,9 @@ run_restore() {
   )
   if [ -n "$expected_release" ]; then
     docker_args+=(-e BITRIVER_RESTORE_EXPECT_RELEASE="$expected_release")
+  fi
+  if [ -n "$expected_commit" ]; then
+    docker_args+=(-e BITRIVER_RESTORE_EXPECT_COMMIT="$expected_commit")
   fi
   if [ -n "$expected_schema" ]; then
     docker_args+=(-e BITRIVER_RESTORE_EXPECT_SCHEMA_FINGERPRINT="$expected_schema")
@@ -312,8 +316,11 @@ run_restore \
   "$success_report" \
   "$archive" \
   "$source_release" \
-  "$fingerprint"
+  "$fingerprint" \
+  0 \
+  "$source_commit"
 assert_database_absent bitr_restore_success
+docker_exec "$container" grep -Fq '"commit": "matched"' "$success_report" || fail "commit check missing"
 docker_exec "$container" grep -Fq '"result": "passed"' "$success_report" || fail "restore result missing"
 docker_exec "$container" grep -Fq '"cleanup": "dropped"' "$success_report" || fail "cleanup result missing"
 docker_exec "$container" grep -Fq '"rowCounts": "matched"' "$success_report" || fail "row invariant result missing"
@@ -341,6 +348,8 @@ run_restore \
   "non-default-fixture" ]] || fail "restored operator setting differs from the source"
 docker_exec "$container" grep -Fq '"cleanup": "retained"' "$retained_report" ||
   fail "retained restore report is incorrect"
+docker_exec "$container" grep -Fq '"commit": "not-requested"' "$retained_report" ||
+  fail "restore without a commit pin claimed a verified identity"
 psql_admin -c 'DROP DATABASE bitr_restore_retained;' >/dev/null
 assert_database_absent bitr_restore_retained
 
@@ -358,6 +367,24 @@ set -e
 assert_contains "$wrong_release_output" "backup release mismatch"
 assert_database_absent bitr_restore_wrong_release
 
+wrong_commit=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+if [[ $wrong_commit == "$source_commit" ]]; then
+  wrong_commit=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+fi
+for pin in "$wrong_commit" "short" "$source_commit"$'\n'"extra"; do
+  if output="$(run_restore bitr_restore_wrong_commit /backups/wrong-commit.json \
+    "$archive" "$source_release" "$fingerprint" 1 "$pin" 2>&1)"; then
+    fail "unexpectedly accepted a wrong or malformed source commit"
+  fi
+  if [[ "$pin" == "$wrong_commit" ]]; then
+    assert_contains "$output" "backup source commit does not match"
+  else
+    assert_contains "$output" "BITRIVER_RESTORE_EXPECT_COMMIT must be"
+  fi
+  assert_database_absent bitr_restore_wrong_commit
+  docker_exec "$container" test ! -e /backups/wrong-commit.json
+done
+
 set +e
 wrong_schema_output="$(
   run_restore \
@@ -372,6 +399,31 @@ set -e
 [[ "$wrong_schema_rc" -ne 0 ]] || fail "schema mismatch unexpectedly restored"
 assert_contains "$wrong_schema_output" "schema fingerprint does not match"
 assert_database_absent bitr_restore_wrong_schema
+
+# An internally inconsistent manifest can still have a valid sidecar.
+# Keep the database on failure so late rejection cannot satisfy this test.
+for version in 9999 '00|01'; do
+  docker_exec -i "$container" /bin/sh -s -- "$archive" "$version" <<'SH'
+set -eu
+mkdir -p /backups/changed-ledger
+cd /backups/changed-ledger
+name=${1##*/}
+cp "$1" "$name"
+sed "s/\"version\": \"0001\"/\"version\": \"$2\"/" "$1.manifest.json" >"$name.manifest.json"
+sha256sum "$name" "$name.manifest.json" >"$name.sha256"
+SH
+  if output="$(run_restore bitr_restore_changed_ledger /backups/changed-ledger.json \
+    "/backups/changed-ledger/$archive_name" "$source_release" "$fingerprint" 1 "$source_commit" 2>&1)"; then
+    fail "inconsistent migration evidence unexpectedly restored"
+  fi
+  if [[ "$version" == 9999 ]]; then
+    assert_contains "$output" "migration ledger does not match its fingerprint"
+  else
+    assert_contains "$output" "migration/row-count evidence is invalid"
+  fi
+  assert_database_absent bitr_restore_changed_ledger
+  docker_exec "$container" test ! -e /backups/changed-ledger.json
+done
 
 docker_exec "$container" mkdir -p /backups/corrupt
 docker_exec "$container" cp "$archive" "$manifest" "$checksum" /backups/corrupt/
