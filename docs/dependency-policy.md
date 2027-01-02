@@ -118,8 +118,11 @@ and both supported semver lines (6.3.2 and 7.8.6). Keep Browserslist 4.28.9,
 PostCSS 8.5.28 and the brace-expansion 5.1.6 CommonJS adapter in place.
 
 Jest, test-exclude and TypeScript ESLint still request older glob or
-minimatch versions. The scoped overrides select glob 14.0.9 and minimatch
-11.0.18 for those consumers while preserving ESLint's callable minimatch 3.
+minimatch versions. The scoped overrides select glob 15.0.21 and minimatch
+11.0.33 for those consumers while preserving ESLint's callable minimatch 3.
+The lockfile also resolves @isaacs/nonrecursive-glob-match 1.1.15 and
+keeps js-yaml on 3.16.1 for Istanbul and 4.4.1 for ESLint. Check both
+js-yaml copies when refreshing the lockfile.
 Recheck the overrides when the parent ranges change. Test file discovery,
 lint, the browser suite and a clean Alpine build before removing them.
 Windows lockfile updates can drop optional @emnapi/core and @emnapi/runtime

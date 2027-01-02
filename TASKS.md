@@ -1,5 +1,12 @@
 # TASKS
 
+## Viewer development dependencies (PR #1495)
+
+- [x] 1. Refresh the affected packages, test the lock and document pins.
+  npm ci and npm audit --audit-level=high reported zero findings. Both Go lock tests passed, including optional WASM dependencies. Jest found 32 suites and test-exclude found the same 40 components synchronously and asynchronously.
+- [x] 2. Recheck browser compatibility and the complete repository gate.
+  Clean production build and Playwright passed 77 with three mobile-only skips on desktop. ./scripts/verify.sh --viewer passed with native Windows FFmpeg, 299 Jest tests, eight golden-path stages, the evidence scan and the rebuilt Compose viewer.
+
 ## Viewer quality and product documentation
 
 - [x] 1. Implement and test player quality, stats and fallback states. Document controls.

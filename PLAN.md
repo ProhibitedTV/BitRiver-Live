@@ -1,5 +1,15 @@
 # PLAN
 
+## Viewer audit follow-up (PR #1495)
+
+The hosted dependency audit stopped the merge after integration and build
+passed. Update only the affected viewer development dependency trees.
+Keep js-yaml on the majors used by Istanbul and ESLint. Glob needs a major
+upgrade, so verify Jest discovery and test-exclude, preserve the legacy
+minimatch API and check optional platform entries. Keep CI and the audit
+threshold unchanged. Verify npm ci, audit, the lock regression, browser
+tests and the full Compose gate again before merging.
+
 ## Playback controls and product captures (#1277, #1307)
 
 Work in the public viewer and its documentation. Preserve native media
