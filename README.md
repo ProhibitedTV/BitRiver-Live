@@ -75,9 +75,11 @@ See the [mobile layouts](web/viewer/README.md#watch-on-a-phone) and the
 | Evaluate the Ubuntu installer | RC23 `.deb` or launcher archive on an isolated Ubuntu Server 24.04 amd64 VM | Signed release set, package install/remove, anonymous exact-image pulls, and pull-only media/API product gate |
 | Develop or contribute | Source checkout on Windows, macOS, or Linux | Cross-platform Go and entrypoint CI plus the canonical repository gate |
 
-The Ubuntu package and archive are real public downloads. Clean XOA VM reboot,
-Nginx Proxy Manager browser access, and repeated OME failure/recovery are still
-operator acceptance checks; see [Production evidence boundary](#production-evidence-boundary).
+**Ubuntu RC23 has a known playback issue.** In a clean Ubuntu VM the package
+passed all seven smoke checks after reboot, but nginx returned HTTP 403 on
+transcoder HLS. The [installer fix and reboot check](docs/installing-on-ubuntu.md#7-reboot-acceptance-on-xoa)
+passed locally with the same images. RC23 does not include them. See the
+[production evidence boundary](#production-evidence-boundary) before deployment.
 
 ## How a release is trusted
 

@@ -353,18 +353,20 @@ stage_install() {
 
   install -d -m 0755 "$install_dir" "$install_dir/bin" "$unit_dir" "$(dirname "$manager_path")"
 
+  local -a owner_args=()
   if [[ ${EUID:-$(id -u)} -eq 0 ]]; then
-    install -d -m 0750 -o "$operator_user" -g "$operator_group" \
-      "$config_dir" "$config_dir/deploy" "$config_dir/deploy/ome" \
-      "$config_dir/deploy/srs" "$config_dir/deploy/srs/conf" \
-      "$data_dir" "$data_dir/api" "$data_dir/transcoder"
+    owner_args=(-o "$operator_user" -g "$operator_group")
   else
     [[ $operator_user == "$(id -un)" ]] || die "non-root --root-prefix tests must use the current operator user"
-    install -d -m 0750 \
-      "$config_dir" "$config_dir/deploy" "$config_dir/deploy/ome" \
-      "$config_dir/deploy/srs" "$config_dir/deploy/srs/conf" \
-      "$data_dir" "$data_dir/api" "$data_dir/transcoder"
   fi
+  [[ ! -L $data_dir && ! -L $data_dir/transcoder ]] || die "data and transcoder directories cannot be symlinks"
+  install -d -m 0750 "${owner_args[@]}" \
+    "$config_dir" "$config_dir/deploy" "$config_dir/deploy/ome" \
+    "$config_dir/deploy/srs" "$config_dir/deploy/srs/conf" \
+    "$data_dir" "$data_dir/api"
+  # nginx mounts this directory read-only as /work under a different UID.
+  # Allow traversal to /work/public without granting listing or write access.
+  install -d -m 0751 "${owner_args[@]}" "$data_dir/transcoder"
 
   migrate_generated_config OME \
     "$legacy_ome_config_file" "$ome_config_file" \

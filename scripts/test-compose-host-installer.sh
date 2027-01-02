@@ -106,6 +106,7 @@ test -x "$install_root/scripts/backup-postgres.sh"
 test -x "$install_root/scripts/restore-postgres.sh"
 test -x "$install_root/scripts/prune-backups.sh"
 test -f "$install_root/scripts/qualify_offhost_backup.py"
+test -f "$install_root/scripts/verify_host_reboot.py"
 test -f "$install_root/deploy/docker-compose.backups.yml"
 test -f "$install_root/docs/offhost-backup-qualification.md"
 test -x "$install_root/scripts/backup-host-state.sh"
@@ -115,6 +116,14 @@ test -f "$install_root/scripts/python.sh"
 test -L "$install_root/.env"
 test -L "$install_root/deploy/data"
 test -L "$install_root/deploy/transcoder-data"
+check_media_permissions() {
+  test "$(stat -Lc '%a' "$install_root/deploy/transcoder-data")" = 751
+  test "$(stat -c '%u:%g' "$data_root/transcoder")" = "$operator_uid:$operator_gid"
+  test "$(stat -c '%a' "$data_root")" = 750
+  test "$(stat -c '%a' "$data_root/api")" = 750
+  test "$(stat -c '%a' "$config_root/bitriver.env")" = 600
+}
+check_media_permissions
 test -L "$install_root/deploy/ome/Server.generated.xml"
 test -L "$install_root/deploy/srs/conf/srs.generated.conf"
 test "$(readlink "$install_root/deploy/ome/Server.generated.xml")" = "$ome_config"
@@ -174,6 +183,26 @@ grep -Fxq "BITRIVER_HOST_UID=$operator_uid" "$config_root/bitriver.env"
 grep -Fxq "BITRIVER_HOST_GID=$operator_gid" "$config_root/bitriver.env"
 test "$(sha256sum "$ome_config" | awk '{print $1}')" = "$legacy_ome_sha"
 test "$(sha256sum "$srs_config" | awk '{print $1}')" = "$legacy_srs_sha"
+
+# Upgrade a legacy mount without touching existing private content.
+chmod 0750 "$data_root/transcoder"
+mkdir -m 0700 "$data_root/transcoder/private"
+touch "$data_root/transcoder/private/keep"
+"$installer" upgrade "${common_args[@]}"
+check_media_permissions
+test "$(stat -c '%a' "$data_root/transcoder/private")" = 700
+test -f "$data_root/transcoder/private/keep"
+
+# Refuse to relax permissions outside the media tree.
+mv "$data_root/transcoder" "$data_root/saved"
+ln -s "$data_root/api" "$data_root/transcoder"
+if "$installer" upgrade "${common_args[@]}"; then
+  echo "installer unexpectedly followed a media symlink" >&2
+  exit 1
+fi
+test "$(stat -c '%a' "$data_root/api")" = 750
+unlink "$data_root/transcoder"
+mv "$data_root/saved" "$data_root/transcoder"
 
 # A fresh host without legacy files creates the same canonical tree and bounded
 # compatibility links.
