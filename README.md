@@ -24,16 +24,18 @@ exposure, uploads and administrator sign-in. Keep it off the public
 Internet. See the [release notes](docs/releases/v1.2.3-rc.23.md) and
 [precautions for existing installations](docs/production-release.md).
 
-![BitRiver Live viewer home showing one live channel](docs/assets/screenshots/viewer-home.png)
+![Live 720p video of a mountain sunset with playback statistics and channel chat](docs/assets/screenshots/watch-stats.png)
 
-_The shipped viewer running from the canonical Compose stack on Docker Desktop
-for Windows. The account and channel are local demo data; this is a product
-capture, not concept art._
+_The public viewer playing a synthetic broadcast through the local Docker
+Compose stack. Riverlight Studio and the chat participants are demo accounts._
 
 ## What you get
 
 - A public Next.js viewer with live discovery, channel pages, chat, follows,
   schedules, and published VODs.
+- [Playback stats and quality selection](docs/viewer-compatibility.md#quality-selection).
+  Auto adapts to your connection. When hls.js offers multiple resolutions,
+  you can choose one and check the picture size below the video.
 - Creator setup with channel creation, masked OBS credentials, live-state
   monitoring, share links, and uploads.
 - Optional [BTCPay and Lightning donations](docs/bitcoin-invoices.md)
@@ -48,9 +50,22 @@ capture, not concept art._
 - Postgres persistence, Redis coordination, checksummed installers, SBOMs, and
   a boot-managed Ubuntu Compose lifecycle.
 
-![BitRiver Live live directory](docs/assets/screenshots/live-directory.png)
+### Explore the viewer
 
-[Refresh these product captures](docs/assets/screenshots/README.md) using a disposable demo stack.
+![Viewer home with search and a featured live channel](docs/assets/screenshots/viewer-home.png)
+
+Select **Browse** to filter by category or tag, then **Open channel** to
+[watch and chat](docs/assets/screenshots/channel-watch.png).
+
+<details>
+<summary>Browse live channels on desktop</summary>
+
+![Live directory with channel search, filters and a live channel card](docs/assets/screenshots/live-directory.png)
+
+</details>
+
+See the [mobile layouts](web/viewer/README.md#watch-on-a-phone) and the
+[guide to refreshing screenshots](docs/assets/screenshots/README.md).
 
 ## Choose your path
 
@@ -143,8 +158,8 @@ go run ./cmd/bitriver env admin --env-file ./.env --show-password
    the email and password from the terminal in the sign-in dialog.
 2. Add the displayed secret to your authenticator app and store the recovery
    codes somewhere private. Enter the current code and choose **Verify**.
-3. Check **Overview** in the control centre, then open
-   <http://localhost:8080/viewer> for the public site.
+3. Check [Overview](deploy/README.md#first-sign-in) in the control centre,
+   then open <http://localhost:8080/viewer> for the public site.
 
 To stop and keep your data, run
 `docker compose --env-file .env -f deploy/docker-compose.yml down`.

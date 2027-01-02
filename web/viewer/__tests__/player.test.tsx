@@ -24,7 +24,10 @@ jest.mock("hls.js", () => ({
     const attachMedia = jest.fn();
     const destroy = jest.fn();
     const on = jest.fn();
-    const constructor = jest.fn(() => ({ loadSource, attachMedia, destroy, on, levels: [] }));
+    const constructor = jest.fn(() => ({
+      loadSource, attachMedia, destroy, on, off: jest.fn(), levels: [], currentLevel: -1, manualLevel: -1,
+      set nextLevel(value: number) { this.manualLevel = value; }
+    }));
     return Object.assign(constructor, {
       supported: false,
       loadSource,
@@ -32,7 +35,7 @@ jest.mock("hls.js", () => ({
       destroy,
       on,
       isSupported: () => constructor.supported,
-      Events: { LEVEL_SWITCHED: "levelSwitched", ERROR: "error" }
+      Events: { LEVELS_UPDATED: "levelsUpdated", MANIFEST_PARSED: "manifestParsed", LEVEL_SWITCHED: "levelSwitched", ERROR: "error" }
     });
   })()
 }));
@@ -54,6 +57,104 @@ describe("Player", () => {
 		mockHlsConstructor.destroy.mockClear();
 		mockHlsConstructor.on.mockClear();
 	});
+
+  const playlist = {
+    sessionId: "demo", startedAt: "2026-01-01", protocol: "hls", playbackUrl: "https://example.test/live.m3u8"
+  };
+
+  function emit(event: string, data = {}) {
+    act(() => {
+      for (const [name, callback] of mockHlsConstructor.on.mock.calls) {
+        if (name === event) callback(event, data);
+      }
+    });
+  }
+
+  test("keeps Auto, manual selection and the actual picture distinct across polls and sessions", async () => {
+    mockHlsConstructor.supported = true;
+    const user = userEvent.setup();
+    const { container, rerender } = render(<Player channelId="chan-1" playback={playlist} />);
+    const hls = mockHlsConstructor.mock.results[0].value;
+    expect(screen.queryByRole("combobox")).toBeNull();
+    hls.levels = [{ height: 720, bitrate: 2400000 }, { height: 2160, bitrate: 16000000 }];
+    emit(Hls.Events.MANIFEST_PARSED);
+    const select = screen.getByRole("combobox", { name: "Video quality" });
+    expect(select).toHaveDisplayValue("Auto");
+    hls.currentLevel = 0;
+    emit(Hls.Events.LEVEL_SWITCHED, { level: 0 });
+    const video = container.querySelector("video")!;
+    Object.defineProperties(video, {
+      videoWidth: { value: 1280 }, videoHeight: { value: 720, configurable: true }
+    });
+    act(() => { video.dispatchEvent(new Event("resize")); });
+    await user.selectOptions(select, "1");
+    expect(hls.manualLevel).toBe(1);
+    expect(select).toHaveDisplayValue("2160p (4K) · 16.0 Mbps");
+    expect(screen.getByText("Playing 720p")).toBeVisible();
+    await user.click(screen.getByText("Playback stats"));
+    expect(screen.getByText(/2160p requested/)).toBeVisible();
+    expect(screen.getByText("720p · 2.4 Mbps", { selector: "dd" })).toBeVisible();
+    rerender(<Player channelId="chan-1" playback={{ ...playlist }} />);
+    expect(select).toHaveValue("1");
+    Object.defineProperty(video, "videoHeight", { value: 2160 });
+    act(() => { video.dispatchEvent(new Event("resize")); });
+    expect(screen.getByText("Playing 2160p (4K)")).toBeVisible();
+    await user.selectOptions(select, "-1");
+    expect(hls.manualLevel).toBe(-1);
+    await user.selectOptions(select, "1");
+    hls.levels.pop();
+    emit(Hls.Events.LEVELS_UPDATED);
+    expect(hls.manualLevel).toBe(-1);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    rerender(<Player channelId="chan-1" playback={{ ...playlist, sessionId: "other" }} />);
+    expect(screen.queryByText(/Playing 2160p/)).toBeNull();
+    expect(mockHlsConstructor).toHaveBeenCalledTimes(2);
+  });
+
+  test("reports only contiguous buffer, distinguishes server metadata and hides unavailable choices", async () => {
+    mockHlsConstructor.supported = true;
+    const user = userEvent.setup();
+    const renditions = [{ name: "2160p", manifestUrl: "https://example.test/private" }];
+    const { container } = render(<Player channelId="chan-1" playback={{ ...playlist, renditions }} />);
+    const hls = mockHlsConstructor.mock.results[0].value;
+    Object.assign(hls, {
+      levels: [{ height: 480 }], latestLevelDetails: { live: true }, latency: 4.2, bandwidthEstimate: 5600000
+    });
+    emit(Hls.Events.MANIFEST_PARSED);
+    const video = container.querySelector("video")!;
+    Object.defineProperties(video, {
+      currentTime: { value: 2 },
+      buffered: { value: { length: 2, start: (i: number) => [0, 20][i], end: (i: number) => [5, 30][i] } },
+      getVideoPlaybackQuality: { value: () => ({ droppedVideoFrames: 12 }) }
+    });
+    await user.click(screen.getByText("Playback stats"));
+    expect(await screen.findByText("3.0 s")).toBeVisible();
+    expect(screen.getByText("12")).toBeVisible();
+    expect(screen.getByText("4.2 s")).toBeVisible();
+    expect(screen.getByText("5.6 Mbps")).toBeVisible();
+    expect(screen.getByText(/server reports 2160p/)).toBeVisible();
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(container.innerHTML).not.toContain("private");
+  });
+
+  test("keeps native controls usable when autoplay needs a gesture", async () => {
+    jest.spyOn(HTMLMediaElement.prototype, "canPlayType").mockReturnValue("probably");
+    jest.spyOn(HTMLMediaElement.prototype, "play").mockRejectedValue(new DOMException("blocked", "NotAllowedError"));
+    jest.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    jest.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
+    try {
+      const { container, unmount } = render(<Player channelId="chan-1" playback={playlist} />);
+      expect(await screen.findByText(/Press Play/)).toBeVisible();
+      expect(screen.getByText("Browser-managed quality")).toBeVisible();
+      expect(screen.queryByRole("combobox")).toBeNull();
+      act(() => { container.querySelector("video")!.dispatchEvent(new Event("playing")); });
+      expect(screen.queryByText(/Press Play/)).toBeNull();
+      expect(screen.getByText("Live")).toBeVisible();
+      unmount();
+    } finally {
+      jest.restoreAllMocks();
+    }
+  });
 
   test("renders loading state copy", () => {
     render(<Player channelId="chan-1" loading />);

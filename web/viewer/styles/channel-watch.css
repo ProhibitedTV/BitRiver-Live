@@ -884,6 +884,59 @@ body:not(:has(.local-setup-banner)) .workspace-page.channel-page {
   height: 100%;
 }
 
+.playback-quality {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.85rem;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.playback-quality select,
+.playback-quality summary {
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.playback-quality select {
+  max-width: 100%;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+  font: inherit;
+  padding: 0 0.5rem;
+}
+
+.playback-quality summary {
+  line-height: 44px;
+}
+
+.playback-quality details {
+  margin-left: auto;
+}
+
+.playback-quality details[open] {
+  flex-basis: 100%;
+}
+
+.playback-quality dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-md);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.playback-quality dt {
+  color: var(--text-muted);
+}
+
+.playback-quality dd {
+  margin: 0;
+}
+
 .player-state-actions {
   display: flex;
   flex-wrap: wrap;

@@ -68,7 +68,49 @@ HLS playback uses the browser's native video controls. Fullscreen and picture-in
 
 ### Quality selection
 
-The HLS path uses `hls.js` automatic adaptive bitrate behavior and records rendition changes for QoE telemetry. A manual cross-browser rendition selector is not part of the v1.2.3 support claim. The viewer may display rendition/debug information, but operators should not advertise manual quality selection as uniformly supported until a dedicated qualified control is shipped.
+On a live channel press **Play**. **Auto** lets hls.js adapt to the connection.
+When the playlist offers multiple playable levels, use **Video quality** below
+the video to choose one. Choose **Auto** again if playback stalls. Changing
+the stream or retrying playback resets the choice. Native HLS delegates quality
+to the browser. Single-level streams and WebRTC have no manual selector.
+
+To check UHD playback, select **2160p (4K)** if offered. Allow buffered video
+to finish, then open **Playback stats**. Check **Video size** for 3840 × 2160.
+**Active quality** shows the current playlist level and its advertised bitrate.
+**Playing** reports the video element's actual picture height. A menu selection
+alone does not prove that the browser decoded a UHD picture.
+
+- If the server reports 2160p but the menu omits it, compare the published
+  playlist with the codecs the device can play. A single 2160p level needs no menu.
+- If both omit it, check the encoder's input dimensions, the transcoder's
+  configured outputs and the published master playlist in order. The viewer
+  cannot establish the original source size or whether an output was upscaled.
+- If playback fails, try **Retry playback**. A browser without either HLS
+  path shows a compatibility message. This feature does not certify UHD delivery.
+
+While stats are open the viewer samples contiguous buffered seconds, dropped
+frames, estimated network bandwidth and distance from the live edge once a
+second where available. Live delay excludes upstream production time.
+
+### Local playback evidence
+
+On 1 January 2027 (Mountain time), a Windows Docker Desktop source build
+received a synthetic 1280 × 720 RTMP stream. The viewer opened the OME
+LL-HLS playlist on the same `localhost:8080` origin. The table records
+observations from Playwright on that host.
+
+| Browser profile | Live channel result |
+| --- | --- |
+| Chromium 161.0.8219.4 desktop and emulated Pixel 7 | Video advanced at 1280 × 720. Playback stats opened. |
+| Firefox 162.0.1 desktop | Video advanced at 1280 × 720. Playback stats opened. |
+| Windows WebKit 27.2 desktop and emulated iPhone 15 | The browser lacked a usable HLS path and displayed the compatibility message. |
+
+All five layouts fit the viewport. The [screenshots](assets/screenshots/README.md)
+show the single-level live playlist. In a separate standalone viewer test with
+fixture channel metadata and real FFmpeg HLS segments, Chromium desktop and
+Pixel 7 emulation started in Auto, decoded 360p, switched to 720p and back
+to 360p, then returned to Auto. These checks leave physical phones, shipping
+Safari, 2160p delivery and production networking unverified.
 
 ## Mobile behavior
 

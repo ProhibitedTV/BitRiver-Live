@@ -15,22 +15,31 @@ This directory contains everything used to start BitRiver Live locally (Docker C
 - `systemd/` – Unit files for running the services outside of Docker; see `systemd/README.md` for installation steps.
 
 ## Docker Compose
-The Compose stack provides a one-command bootstrap for development and demos:
+For a private test on a new host, install Git, Go 1.26+ and Docker with
+Compose V2. Run from the repository root. The first start generates a
+local `.env`. Keep that file private and reuse it on subsequent starts.
+
+On Linux, macOS or Git Bash, run
 
 ```bash
-./scripts/quickstart.sh
+BITRIVER_LIVE_MODE=development ./scripts/quickstart.sh --image-source build
 ```
 
-PowerShell:
+On Docker Desktop for Windows, use PowerShell to build and check the local routes.
 
 ```powershell
-.\scripts\quickstart.ps1
+.\scripts\verify-windows-docker.ps1 -Start
 ```
 
-Both wrappers are thin shims around `go run ./cmd/bitriver quickstart`, so source checkouts require Go 1.26+
-available on `PATH` (they do not provide a pure-Docker startup path with no local Go toolchain). On Windows, use
-PowerShell or Git Bash for repository scripts; a broken WSL `bash` can fail before the quickstart reaches Docker or
-BitRiver validation.
+### First sign-in
+
+Follow the [admin sign-in steps](../README.md#sign-in-for-the-first-time).
+Open [Overview](http://localhost:8080/admin) and check system health before
+creating your first channel.
+
+![Control centre Overview on a fresh local installation](../docs/assets/screenshots/control-centre.png)
+
+### Other startup paths
 
 If you're operating from an installed package rather than a source checkout, use the installed `bitriver-live` launcher flow in
 [`docs/quickstart.md`](../docs/quickstart.md) instead of invoking the repository wrapper script directly.
