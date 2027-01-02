@@ -19,7 +19,9 @@ host, real account, real broadcast or saved browser profile for a public capture
    real playback works. Keep the stream running throughout the capture.
 4. Use Node/npm versions declared in [the viewer package](../../../web/viewer/package.json).
 
-From the repository root, with the demo stack serving port 8080:
+From the repository root, with the demo viewer and `/live/` both served
+from `http://localhost:8080`, run the following commands. Using a different
+loopback name for media can cause a cross-origin rejection.
 
 ```bash
 cd web/viewer

@@ -11,7 +11,9 @@ if (confirmation !== "--demo-only" || !demoTitle?.trim() ||
     (mode !== undefined && mode !== "--smoke") || extra.length) {
   throw new Error('Usage: node test/capture-product.mjs --demo-only "Demo channel title" [--smoke]');
 }
-const origin = mode === "--smoke" ? "http://127.0.0.1:18080" : "http://127.0.0.1:8080";
+// Match the public LL-HLS origin from quickstart. A numeric loopback alias
+// would turn the playlist fetch into a cross-origin request.
+const origin = mode === "--smoke" ? "http://localhost:18080" : "http://localhost:8080";
 function git(...args) {
   return execFileSync("git", args, { encoding: "utf8" }).trimEnd();
 }
@@ -90,9 +92,7 @@ try {
       // Prevent remote content and authenticated browser profiles from entering the capture.
       await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
-        const localMedia = capture.watch && url.origin === origin.replace("127.0.0.1", "localhost")
-          && url.pathname.startsWith("/live/") && route.request().method() === "GET";
-        if (url.origin === origin || localMedia) await route.continue();
+        if (url.origin === origin) await route.continue();
         else await route.abort();
       });
       const page = await context.newPage();
