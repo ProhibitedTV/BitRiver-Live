@@ -2,6 +2,24 @@
 
 This directory hosts the public-facing Next.js application that lets viewers browse channels and watch streams.
 
+![A live 720p broadcast beside the channel chat](../../docs/assets/screenshots/channel-watch.png)
+
+Press **Play** if the stream is paused. Open **Playback stats** below the
+picture to see the video size, buffer and dropped frames. **Video quality**
+starts on **Auto** and appears when hls.js can switch levels. The live
+playlist pictured here exposed one level. [Check quality and browser
+support](../../docs/viewer-compatibility.md#quality-selection).
+
+## Watch on a phone
+
+| Find a stream | Filter live channels | Watch and chat |
+| --- | --- | --- |
+| ![Home with a featured broadcast](../../docs/assets/screenshots/viewer-mobile.png) | ![Browse by category or tag](../../docs/assets/screenshots/live-directory-mobile.png) | ![Playing 720p with chat below the player](../../docs/assets/screenshots/channel-watch-mobile.png) |
+
+These [product captures](../../docs/assets/screenshots/README.md) use
+a 390 × 844 Chromium touch viewport. **Chat**, **Details** and **Videos**
+jump to sections below the player.
+
 ## How it fits in
 
 ```mermaid
@@ -29,14 +47,14 @@ The viewer baseline is Next.js 16 with React 19 and TypeScript 6. Use `npm ci` s
 - App Router `params` and `searchParams` follow the Next.js 16 asynchronous request API. Client routes read dynamic segments with `useParams`.
 - Components that read search parameters are enclosed by stable Suspense boundaries so static prerendering does not fall back to an implicit client-only page.
 - React 19 tests use an explicit act environment and a browser-navigation boundary instead of redefining jsdom's immutable `window.location` object.
-- A running BitRiver Live API (follow the [root quickstart](../../README.md#quickstart) or the more detailed manual workflow in the root docs)
+- A running BitRiver Live API (follow the [source quickstart](../../docs/quickstart.md#first-successful-run) or the more detailed manual workflow in the root docs)
 
 ## Quick preview
 
 1. Change into the viewer directory and install dependencies:
    ```bash
    cd web/viewer
-   npm install
+   npm ci
    ```
 2. Point the client at your API and start the development server:
    ```bash

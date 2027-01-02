@@ -181,6 +181,19 @@ Use these category entrypoints from the repository root:
   - Boots the canonical Compose stack, creates real account/channel state, publishes deterministic 1080p RTMP with audio, requires advancing and decodable OME and transcoder HLS, observes offline state, exercises chat/moderation, uploads and decodes a published VOD, checks aggregate health, scans retained evidence, and tears down.
   - `scripts/test-ingest-e2e.sh` remains a compatibility alias for branch protection and existing callers; it now runs this real product gate.
   - CI: [`.github/workflows/ingest-e2e.yml`](../.github/workflows/ingest-e2e.yml) and the path-gated Ubuntu job in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
+  - In Git Bash on Windows, if the Docker client cannot reach
+    `host.docker.internal`, run the full gate with native Python, FFmpeg
+    and FFprobe on `PATH`. Use the same disposable test host. Excluding
+    `/viewer` from Git Bash path conversion keeps it a URL path when Python
+    starts. If multiple FFmpeg installations exist, set
+    `BITRIVER_GOLDEN_PATH_FFMPEG` and `BITRIVER_GOLDEN_PATH_FFPROBE`
+    to the intended executables.
+
+    ```bash
+    MSYS2_ARG_CONV_EXCL=/viewer BITRIVER_TEST_GOLDEN_PATH=1 \
+      BITRIVER_GOLDEN_PATH_CLIENT=host ./scripts/verify.sh --viewer
+    ```
+
 - **Viewer integration / Playwright:** `npm --prefix web/viewer run test:integration`
   - Runs viewer lint + Jest + Playwright integration checks.
   - CI: [`.github/workflows/viewer-ci.yml`](../.github/workflows/viewer-ci.yml) is the reusable/manual source called by [`.github/workflows/ci.yml`](../.github/workflows/ci.yml); release viewer validation remains in [`.github/workflows/release.yml`](../.github/workflows/release.yml).

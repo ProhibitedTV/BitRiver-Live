@@ -4,8 +4,10 @@
 
 - [x] 1. Implement and test player quality, stats and fallback states. Document controls.
   Viewer lint, tsc --noEmit, all 15 player tests and git diff --check passed. Covered switches, metadata refresh, source changes, native autoplay restrictions and buffer gaps.
-- [ ] 2. Extend and test local capture of real video and responsive layouts.
-- [ ] 3. Review live screenshots, refresh relevant READMEs and run release checks.
+- [x] 2. Extend and test local capture of real video and responsive layouts.
+  node --check and usage/dirty-checkout guards passed. Numeric loopback caused HTTP 403 for the localhost playlist. Matching the documented origin fixed capture. The helper collected six PNGs with no horizontal overflow and 43 desktop / 45 mobile advancing frames at 1280 x 720.
+- [x] 3. Review live screenshots, refresh relevant READMEs and run release checks.
+  Inspected eight real screenshots and verified dimensions, hashes and README paths. Windows Compose startup, admin MFA, live 720p and separate 360p/720p selection passed. Playwright passed 77 with three desktop skips for mobile-only tests. Windows WebKit showed the HLS fallback. After a Docker client route failure and Git Bash path conversion, the documented native Windows run of ./scripts/verify.sh --viewer passed with 299 Jest tests, all eight golden-path stages and the evidence scan. Linux installer and production digest enforcement were outside this local run.
 
 ## Restore preflight (#1298, #1299)
 
