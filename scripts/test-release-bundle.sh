@@ -90,6 +90,7 @@ required=(
   scripts/restore-postgres.sh
   scripts/prune-backups.sh
   scripts/qualify_offhost_backup.py
+  scripts/verify_host_reboot.py
   scripts/backup-host-state.sh
   scripts/restore-host-state.sh
   scripts/host_recovery.py

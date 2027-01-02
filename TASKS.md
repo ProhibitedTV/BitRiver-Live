@@ -1,5 +1,16 @@
 # TASKS
 
+## Ubuntu package and host reboot (#1297)
+
+- [x] 1. Rehearse published package installation and reboot on isolated Ubuntu.
+  Verified RC23 release set, package and image pins. Ubuntu 24.04 amd64 recovered automatically after reboot with unchanged environment, 7/7 smoke checks and authenticated OME. OME played, but nginx returned 403 on transcoder HLS before and after reboot.
+- [x] 2. Fix media traversal on install and upgrade, test permissions and decode all renditions.
+  Ubuntu lifecycle fixture passed. Installer-only upgrade with RC23 runtime preserved the environment and restored traversal without listing or writing as nginx. FFmpeg decoded 45 frames with audio per path on OME, 1080p, 720p and 480p. Channel returned offline.
+- [x] 3. Implement and test repeatable before/after reboot verification.
+  Packaged script staged and bundle test passed. Five Python tests passed on Linux, plus the focused Go wrapper on Windows. Guest rejected same-boot evidence, then recovered automatically on a new boot with unchanged inputs. Original channel, authenticated OME, all four audio/video decodes and offline transition passed again.
+- [x] 4. Check package lifecycle, publish sanitized operator guidance and run gates.
+  Normal removal preserved config hashes, API/media markers and both volumes. Disposed of the VM and temporary credentials. Updated the Ubuntu guide, README, contract notes and draft release limits. Installer wording and ./scripts/verify.sh passed with migrations, Compose, quickstart, media and evidence scan. No viewer changes. Fresh signed package and XOA/NPM tests remain open.
+
 ## Viewer development dependencies (PR #1495)
 
 - [x] 1. Refresh the affected packages, test the lock and document pins.

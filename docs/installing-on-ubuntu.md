@@ -24,6 +24,9 @@ publishes the GitHub prerelease.
   RTMP, decoded OME/transcoder media, chat/moderation, VOD, and aggregate
   status checks. The release set binds that evidence to source commit
   `98d36dd3e344b83c6c1b949de9081a395625ad07` and workflow run `37222962594`.
+- **Known RC23 package issue.** On a fresh Ubuntu VM, OME played but the
+  installed media mount blocked nginx. See the [reboot test and HTTP 403
+  diagnosis](#7-reboot-acceptance-on-xoa) before relying on smoke results.
 - Provisional until target-host evidence is recorded: Debian/Rocky production
   support, arm64, clean XOA/XCP-ng installation, NPM browser access, reboot
   recovery, and repeated OME failure/media recovery.
@@ -185,7 +188,7 @@ The filesystem contract is:
 | `/etc/bitriver-live/bitriver.env` | Operator environment and secrets, mode `0600` | Preserved by default |
 | `/etc/bitriver-live/deploy/ome/Server.generated.xml` | Deployment-time OME config, mode `0640`, operator UID/GID | Preserved by default; never publish it |
 | `/etc/bitriver-live/deploy/srs/conf/srs.generated.conf` | Deployment-time SRS config, mode `0640`, operator UID/GID | Preserved by default; never publish it |
-| `/var/lib/bitriver-live` | Postgres-backed application/media state mounted by the stack | Preserved by default |
+| `/var/lib/bitriver-live` | API and transcoder bind mounts. Postgres and Redis use separate Docker volumes. | Preserved by default |
 | `/etc/systemd/system/bitriver-live-compose.service` | Bounded Compose lifecycle unit | Removed on uninstall |
 
 The packaged installer persists `BITRIVER_CONFIG_ROOT=/etc/bitriver-live` and
@@ -322,13 +325,24 @@ Do not paste the environment or generated OME XML into public logs. A green cont
 
 ## 7. Reboot acceptance on XOA
 
-Run this against the actual installed tag, not a source checkout:
+Run the media checks in section 6 first. On a release containing
+`scripts/verify_host_reboot.py`, run the following as the Docker operator.
+Use a fresh path on persistent storage for each rehearsal. The helper
+requires Python 3, the local default Docker context, all 13 image references
+pinned by digest, and the standard packaged paths. RC23 lacks the helper
+and the installer correction. On that tag use the manual checks below and
+record a change of kernel boot ID on the same host privately.
 
 ```bash
-sudo reboot
+python3 /opt/bitriver-live/scripts/verify_host_reboot.py before \
+  --state "$HOME/bitriver-reboot.json"
 ```
 
-After the VM returns:
+Stop on failure. Schedule downtime, stop publishing and run `sudo reboot`
+from the guest when ready. The helper never starts or restarts services.
+After reconnecting, wait for startup to finish without manual intervention.
+Check the service and public endpoint on every release, replacing the example
+hostname with your own.
 
 ```bash
 systemctl is-enabled bitriver-live-compose.service
@@ -337,7 +351,63 @@ sudo bitriver-host status
 curl -fsS https://stream.example.com/readyz
 ```
 
-Repeat the authenticated OME, ingest, and playback checks. Attach the release tag, VM architecture, Ubuntu version, Docker/Compose versions, timestamps, and redacted command results to the release evidence. Until this is recorded, reboot recovery remains unproved.
+If you captured a baseline, finish within 24 hours as the same operator.
+
+```bash
+python3 /opt/bitriver-live/scripts/verify_host_reboot.py after \
+  --state "$HOME/bitriver-reboot.json"
+```
+
+Both phases check service enablement and activity, Compose health and
+completed jobs, nginx traversal, environment validation and smoke. The second
+phase checks for a different kernel boot on the same machine with unchanged
+environment, Compose file, binaries and image references. Keep the mode
+`0600` baseline private. It contains fingerprints of sensitive inputs.
+Record any manual recovery as a failed automatic restart even if later
+checks pass.
+
+Publish to the same channel again. Repeat authenticated OME control and
+decode audio and video through the public proxy for OME and **every**
+advertised rendition. Stop the encoder and confirm the channel goes offline.
+Retain only the summary lines, tag, architecture, OS, Docker and Compose
+versions, timestamps and redacted results.
+
+### When OME plays but transcoder HLS returns HTTP 403
+
+Check traversal as the actual nginx worker, after the first stream.
+
+```bash
+docker compose --file /opt/bitriver-live/deploy/docker-compose.yml \
+  --env-file /etc/bitriver-live/bitriver.env \
+  exec -T --user nginx transcoder-public sh -ec 'test -x /work && test -x /work/public'
+```
+
+The RC23 installer sets the mount root to `0750`. The corrected installer
+sets only `/var/lib/bitriver-live/transcoder` to `0751` during install or
+upgrade. This lets nginx reach public files without listing or writing to
+the mount root. Keep the host parent and API directory at `0750`. Avoid
+recursive permission changes. Check for symlinks at the data and transcoder
+roots before upgrading. The installer refuses those layouts. Follow the
+normal upgrade steps below with a verified package containing the fix,
+then repeat the media and reboot checks.
+
+### Local VM results on 2027-01-02
+
+A disposable, NAT-isolated VirtualBox guest ran Ubuntu 24.04.5 amd64 with
+four vCPUs, 9 GiB RAM, Docker Engine 29.10.2 and Compose v5.8.1. The host
+had no checkout. We verified the RC23 release set, package checksum, five
+first-party image signatures and all 13 image pins.
+
+| Stage | Observed result |
+| --- | --- |
+| Published RC23 `.deb` | Install left the unit disabled. Doctor and activation passed. The unit recovered automatically on reboot. All seven smoke checks and authenticated OME passed. OME decoded, but the first transcoder playlist returned 403. The permission failure persisted after reboot. |
+| Local installer upgrade with the same RC23 runtime | Traversal passed as nginx. Listing and writing the mount root remained blocked. The environment was unchanged. The helper rejected a same-boot comparison. |
+| Second guest reboot | Nine services recovered and four initialization jobs succeeded. Before and after reboot, the same channel accepted synthetic RTMP. FFmpeg decoded three seconds with audio on OME and all three advertised renditions (1080p, 720p, 480p). The first post-reboot playlist request timed out and succeeded on retry. The channel returned offline. |
+| Normal uninstall and package removal | The unit, binaries and running stack were gone. Configuration hashes, API and media markers, and the original Postgres and Redis volumes were retained. |
+
+The corrected installer and helper were tested separately from the signed
+package. A new signed candidate still needs a clean install and the target
+XOA, TLS, browser and firewall checks.
 
 ## Operations
 

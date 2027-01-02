@@ -14,7 +14,7 @@ func TestHostRecoveryPythonSuite(t *testing.T) {
 
 	root := offhostRepoRoot(t)
 	python, prefix := offhostPython(t)
-	args := append(prefix, "-m", "unittest", "scripts.host_recovery_test")
+	args := append(prefix, "-m", "unittest", "scripts.host_recovery_test", "scripts.verify_host_reboot_test")
 	cmd := exec.Command(python, args...)
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "PYTHONDONTWRITEBYTECODE=1")

@@ -1,5 +1,27 @@
 # PLAN
 
+## Ubuntu package and host reboot (#1297)
+
+Use a new disposable VirtualBox Ubuntu 24.04 amd64 guest with NAT and
+loopback-only SSH. Leave existing VMs alone. Verify the Ubuntu disk and
+published RC23 release set and package. Use only release assets for the
+application. Keep credentials, raw logs and generated config private.
+RC23 predates security fixes, so keep services isolated. No mainnet,
+release, CI or deployment contract changes.
+
+1. Install and exercise the signed package on an empty guest. Check systemd,
+   service readiness and actual reboot behavior. Record blockers precisely.
+2. RC23 recovered after reboot but served HTTP 403 on transcoder HLS.
+   Permit traversal of only the media mount by nginx during install and
+   upgrade. Keep parent and API data private. Test existing content and
+   symlinks, then rehearse the installer change with RC23 assets and decode
+   synthetic video. Report this separately from published package results.
+3. Make reboot checks repeatable for other operators. Add a standalone
+   read-only check and regressions for stale evidence, wrong machine or
+   release, failed health and data drift. Verify in the guest.
+4. Exercise upgrade and retention on removal where possible. Document
+   evidence and limitations. Run focused checks and the repository gate.
+
 ## Viewer audit follow-up (PR #1495)
 
 The hosted dependency audit stopped the merge after integration and build

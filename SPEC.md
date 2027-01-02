@@ -1,5 +1,13 @@
 # SPEC
 
+## Ubuntu reboot acceptance
+
+An operator can distinguish a real reboot of the installed BitRiver host
+from restarting a container, verify recovery without exporting secrets,
+and see which checks still require a target production deployment.
+Fresh and upgraded installs must let the media server reach public HLS
+without exposing private host directories or changing stored media.
+
 ## Viewer quality and product documentation
 
 Viewers can see what quality is playing, choose an available HLS level or
