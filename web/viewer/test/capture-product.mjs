@@ -28,7 +28,50 @@ const captures = [
   { file: "live-directory.png", path: "/viewer/browse", width: 1600, height: 1000, selector: ".browse-controls" },
   { file: "viewer-mobile.png", path: "/viewer", width: 390, height: 844, selector: ".home-hero:visible" },
   { file: "live-directory-mobile.png", path: "/viewer/browse", width: 390, height: 844, selector: ".browse-controls" },
+  { file: "channel-watch.png", path: "/viewer/browse", width: 1600, height: 1000, selector: ".browse-controls", watch: true },
+  { file: "channel-watch-mobile.png", path: "/viewer/browse", width: 390, height: 844, selector: ".browse-controls", watch: true },
 ];
+
+async function watchChannel(page) {
+  const card = page.locator(".directory-card__link").filter({
+    has: page.getByRole("heading", { name: demoTitle, exact: true }),
+  });
+  const target = new URL(await card.getAttribute("href"), origin);
+  if (target.origin !== origin || !/^\/viewer\/channels\/[\w-]+$/.test(target.pathname) || target.search || target.hash) {
+    throw new Error("Expected a local channel link.");
+  }
+  await card.click();
+  await page.waitForURL(target.href);
+  await page.getByRole("heading", { name: demoTitle, exact: true, level: 1 }).waitFor();
+  const video = page.locator(".channel-player video");
+  await video.waitFor({ state: "visible" });
+  await video.scrollIntoViewIfNeeded();
+  await page.mouse.move(0, 0);
+  // Require advancing presented frames, not just a poster or attached playlist.
+  const media = await video.evaluate((el) => new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("Timed out waiting for live frames.")), 45000);
+    el.muted = true;
+    el.play().catch(reject);
+    let first;
+    function frame(_, info) {
+      first ??= info;
+      if (info.mediaTime - first.mediaTime < 3) {
+        el.requestVideoFrameCallback(frame);
+        return;
+      }
+      clearTimeout(timer);
+      if (!el.videoWidth || !el.videoHeight || info.presentedFrames <= first.presentedFrames) {
+        reject(new Error("Expected decoded video frames."));
+        return;
+      }
+      resolve({ width: el.videoWidth, height: el.videoHeight, frames: info.presentedFrames - first.presentedFrames });
+    }
+    el.requestVideoFrameCallback(frame);
+  }));
+  await page.getByTestId("playback-quality").getByText("Live", { exact: true }).waitFor();
+  return media;
+}
+
 const browser = await chromium.launch();
 const results = [];
 try {
@@ -47,7 +90,9 @@ try {
       // Prevent remote content and authenticated browser profiles from entering the capture.
       await context.route("**/*", async (route) => {
         const url = new URL(route.request().url());
-        if (url.origin === origin) await route.continue();
+        const localMedia = capture.watch && url.origin === origin.replace("127.0.0.1", "localhost")
+          && url.pathname.startsWith("/live/") && route.request().method() === "GET";
+        if (url.origin === origin || localMedia) await route.continue();
         else await route.abort();
       });
       const page = await context.newPage();
@@ -63,13 +108,17 @@ try {
       await page.locator('body[data-theme="light"]').waitFor({ timeout: 20000 });
       const title = page.getByRole("heading", { name: demoTitle, exact: true }).first();
       await title.waitFor({ state: "visible", timeout: 20000 });
+      const media = capture.watch ? await watchChannel(page) : undefined;
       if (await page.locator(".state-panel--error:visible").count()) {
         throw new Error("Resolve viewer errors before capture.");
       }
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)) {
+        throw new Error("Horizontal overflow in " + capture.file);
+      }
       const image = await page.screenshot({ animations: "disabled", caret: "hide", timeout: 20000 });
       if (errors.length) throw new Error("Browser error during " + capture.file + "; inspect locally.");
-      results.push({ capture, image });
+      results.push({ capture, image, media });
     } finally {
       await context.close();
     }
@@ -77,10 +126,10 @@ try {
 } finally {
   await browser.close();
 }
-// Publish nothing automatically, and write only after all four pages succeeded.
+// Publish nothing automatically, and write only after all pages succeeded.
 const output = await mkdtemp(join(tmpdir(), "bitriver-product-capture-"));
 const manifest = {
-  schema: 1,
+  schema: 2,
   checkoutCommit,
   generatedConfigChanged,
   origin,
@@ -90,10 +139,11 @@ const manifest = {
   reviewRequired: true,
   files: [],
 };
-for (const { capture, image } of results) {
+for (const { capture, image, media } of results) {
   await writeFile(join(output, capture.file), image, { flag: "wx" });
   manifest.files.push({
     ...capture,
+    ...(media && { path: "/viewer/channels/[id]", media }),
     sha256: createHash("sha256").update(image).digest("hex"),
   });
 }

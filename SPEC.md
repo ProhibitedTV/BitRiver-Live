@@ -1,5 +1,12 @@
 # SPEC
 
+## Viewer quality and product documentation
+
+Viewers can see what quality is playing, choose an available HLS level or
+return to Auto, and check the decoded video and playback health on a phone
+or desktop. A browser that manages its own video should explain the limit.
+READMEs should show the running product with real, safe demo content.
+
 ## Restore identity and migration history
 
 An operator rehearsing a rollback or disaster recovery can require the

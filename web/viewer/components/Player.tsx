@@ -6,6 +6,7 @@ import Hls from "hls.js";
 import { reportViewerQoE } from "../lib/viewer-api";
 import type { Playback } from "../lib/viewer-api";
 import { Button } from "./ui/Button";
+import { bufferAhead, PlaybackQuality, type PlaybackEngine } from "./PlaybackQuality";
 import { UIState } from "./player-ui-state";
 
 type PlayerProps = {
@@ -43,6 +44,8 @@ export function Player({
     () => sessionId === undefined ? undefined : { sessionId, playbackUrl, protocol, latencyMode },
     [sessionId, playbackUrl, protocol, latencyMode]
   );
+  const [engine, setEngine] = useState<PlaybackEngine | "unsupported" | null>(null);
+  const [needsPlay, setNeedsPlay] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const playbackSourceKey = playbackUrl
     ? JSON.stringify([channelId, sessionId, playbackUrl, protocol, latencyMode, attempt])
@@ -73,6 +76,8 @@ export function Player({
     }
 
     setRuntimeSourceKey(playbackSourceKey);
+    setEngine(null);
+    setNeedsPlay(false);
     setRuntimeState(UIState.LoadingStream);
 
     if (playback.protocol === "webrtc") {
@@ -124,8 +129,14 @@ export function Player({
 
     if (Hls.isSupported()) {
       const hls = new Hls({ lowLatencyMode: playback.latencyMode === "low-latency" });
-      hls.loadSource(playback.playbackUrl);
-      hls.attachMedia(video);
+      const selectLevel = (index: number) => {
+        hls.nextLevel = index;
+      };
+      // Indices can change when hls.js removes an incompatible variant.
+      hls.on(Hls.Events.LEVELS_UPDATED, () => {
+        if (hls.manualLevel >= 0) selectLevel(-1);
+      });
+      setEngine({ hls, selectLevel });
       void reportViewerQoE({
         channelId,
         sessionId: playback.sessionId,
@@ -150,6 +161,7 @@ export function Player({
       });
       hls.on(Hls.Events.ERROR, (_, data) => {
         if (data.fatal) {
+          setEngine(null);
           scheduleUnavailableWithGrace();
           hls.destroy();
         }
@@ -163,6 +175,8 @@ export function Player({
           error: data?.type ? String(data.type) : undefined
         });
       });
+      hls.loadSource(playback.playbackUrl);
+      hls.attachMedia(video);
       return () => {
         clearErrorTimeout();
         hls.destroy();
@@ -170,9 +184,13 @@ export function Player({
     }
 
     if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      let active = true;
+      setEngine("native");
       video.src = playback.playbackUrl;
-      void video.play().catch(() => {
-        scheduleUnavailableWithGrace();
+      void video.play().catch((error) => {
+        if (!active) return;
+        if (error?.name === "NotAllowedError") setNeedsPlay(true);
+        else scheduleUnavailableWithGrace();
       });
       void reportViewerQoE({
         channelId,
@@ -185,6 +203,7 @@ export function Player({
       });
       return () => {
         clearErrorTimeout();
+        active = false;
         video.pause();
         video.removeAttribute("src");
         video.load();
@@ -193,6 +212,7 @@ export function Player({
 
     // Some engines/builds expose neither MSE support usable by hls.js nor native HLS.
     // Do not leave viewers parked on an indefinite loading state when playback is impossible.
+    setEngine("unsupported");
     setRuntimeState(UIState.StreamUnavailable);
     return undefined;
   }, [channelId, playback, playbackSourceKey, playerId, scheduleUnavailableWithGrace, clearErrorTimeout]);
@@ -216,14 +236,6 @@ export function Player({
       playbackUrl: playback.playbackUrl
     };
 
-    const bufferedSeconds = () => {
-      if (!video.buffered || video.buffered.length === 0) {
-        return 0;
-      }
-      const end = video.buffered.end(video.buffered.length - 1);
-      return Math.max(0, end - video.currentTime);
-    };
-
     const report = (event: string, extra: Record<string, unknown> = {}) => {
       const droppedFrames =
         typeof video.getVideoPlaybackQuality === "function"
@@ -234,13 +246,14 @@ export function Player({
         event,
         currentTime: video.currentTime,
         duration: video.duration,
-        bufferedSeconds: bufferedSeconds(),
+        bufferedSeconds: bufferAhead(video),
         droppedFrames,
         ...extra
       });
     };
 
     const onPlaying = () => {
+      setNeedsPlay(false);
       clearErrorTimeout();
       setRuntimeState(UIState.LiveHealthy);
       report("playing");
@@ -352,7 +365,9 @@ export function Player({
     [UIState.StreamUnavailable]: {
       icon: "⚠️",
       title: "Stream unavailable",
-      body: "We couldn't play this stream right now. Please refresh or try again shortly."
+      body: engine === "unsupported"
+        ? "This browser cannot play HLS video. Try a browser or device with HLS support."
+        : "We couldn't play this stream. Retry playback to start with automatic quality."
     }
   };
 
@@ -441,10 +456,15 @@ export function Player({
 
   return (
     <div className="stack">
-      {renderConfidenceStatus()}
       <div className="video-container">
-        <video ref={videoRef} controls playsInline muted={false} poster={details?.originUrl} />
+        <video key={playbackSourceKey} ref={videoRef} controls playsInline muted={false} poster={details?.originUrl} />
       </div>
+      {needsPlay && !playbackSourceChanged && <p role="status">Press Play to start the stream.</p>}
+      {engine && engine !== "unsupported" && !playbackSourceChanged ? (
+        <PlaybackQuality key={playbackSourceKey} engine={engine} videoRef={videoRef} renditions={details?.renditions}>
+          {renderConfidenceStatus()}
+        </PlaybackQuality>
+      ) : renderConfidenceStatus()}
     </div>
   );
 }

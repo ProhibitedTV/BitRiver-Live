@@ -1,5 +1,12 @@
 # TASKS
 
+## Viewer quality and product documentation
+
+- [x] 1. Implement and test player quality, stats and fallback states. Document controls.
+  Viewer lint, tsc --noEmit, all 15 player tests and git diff --check passed. Covered switches, metadata refresh, source changes, native autoplay restrictions and buffer gaps.
+- [ ] 2. Extend and test local capture of real video and responsive layouts.
+- [ ] 3. Review live screenshots, refresh relevant READMEs and run release checks.
+
 ## Restore preflight (#1298, #1299)
 
 - [x] 1. Pin and report the expected source commit during restore.

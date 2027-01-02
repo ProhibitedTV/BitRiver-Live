@@ -1,5 +1,25 @@
 # PLAN
 
+## Playback controls and product captures (#1277, #1307)
+
+Work in the public viewer and its documentation. Preserve native media
+controls, existing telemetry, WebRTC and the deployment contract. Use
+a private disposable stack, generated accounts and synthetic video.
+No credentials, stream keys, URLs with tokens or personal data in captures.
+
+1. Expose Auto and hls.js levels with current vs selected quality. Add
+   compact decoded media stats, capability guidance and tests for fallback,
+   switching, polling and media changes. Update compatibility docs.
+2. Extend the local capture helper for a playing channel. Exercise real
+   playback and mobile layout. Check screenshot failures and evidence.
+3. Build the tested revision on an empty Compose project. Inspect and
+   publish reviewed desktop, mobile, player and operator screenshots in
+   relevant READMEs with provenance. Run link, browser and repository gates.
+
+A manifest describes offered variants, not encoder inputs or physical
+device support. Keep those claims separate, including UHD. Do not replace
+any capture until actual playback and public content are checked.
+
 ## PostgreSQL restore preflight (#1298, #1299)
 
 Standalone restores accept a release tag and schema fingerprint but cannot

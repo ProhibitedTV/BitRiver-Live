@@ -68,7 +68,29 @@ HLS playback uses the browser's native video controls. Fullscreen and picture-in
 
 ### Quality selection
 
-The HLS path uses `hls.js` automatic adaptive bitrate behavior and records rendition changes for QoE telemetry. A manual cross-browser rendition selector is not part of the v1.2.3 support claim. The viewer may display rendition/debug information, but operators should not advertise manual quality selection as uniformly supported until a dedicated qualified control is shipped.
+On a live channel press **Play**. **Auto** lets hls.js adapt to the connection.
+When the playlist offers multiple playable levels, use **Video quality** below
+the video to choose one. Choose **Auto** again if playback stalls. Changing
+the stream or retrying playback resets the choice. Native HLS delegates quality
+to the browser. Single-level streams and WebRTC have no manual selector.
+
+To check UHD playback, select **2160p (4K)** if offered. Allow buffered video
+to finish, then open **Playback stats**. Check **Video size** for 3840 × 2160.
+**Active quality** shows the current playlist level and its advertised bitrate.
+**Playing** reports the video element's actual picture height. A menu selection
+alone does not prove that the browser decoded a UHD picture.
+
+- If the server reports 2160p but the menu omits it, compare the published
+  playlist with the codecs the device can play. A single 2160p level needs no menu.
+- If both omit it, check the encoder's input dimensions, the transcoder's
+  configured outputs and the published master playlist in order. The viewer
+  cannot establish the original source size or whether an output was upscaled.
+- If playback fails, try **Retry playback**. A browser without either HLS
+  path shows a compatibility message. This feature does not certify UHD delivery.
+
+While stats are open the viewer samples contiguous buffered seconds, dropped
+frames, estimated network bandwidth and distance from the live edge once a
+second where available. Live delay excludes upstream production time.
 
 ## Mobile behavior
 
